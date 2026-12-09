@@ -63,9 +63,13 @@ async def test_every_message_is_stored_once_and_rereading_adds_nothing(engine: A
                 {"d": DAY},
             )
         ).all()
-        files = (
+        files = (  # only these two days: an earlier reprocess job with every source also read 3 November
             await conn.execute(
-                text("SELECT cdp_id, day, found, messages FROM aftn_file ORDER BY day, cdp_id")
+                text(
+                    "SELECT cdp_id, day, found, messages FROM aftn_file"
+                    " WHERE day IN (:d, :n) ORDER BY day, cdp_id"
+                ),
+                {"d": DAY, "n": NEXT},
             )
         ).all()
     assert [r.seq for r in stored] == list(range(1, n + 1))
