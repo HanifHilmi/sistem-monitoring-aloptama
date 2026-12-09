@@ -6,9 +6,9 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 1.8 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22) |
-| **Date** | 2026-11-22 |
+| **Version** | 1.9 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29) |
+| **Date** | 2026-11-29 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
 | **Related documents** | `ASSESSMENT.md` (existing-system assessment; private, not in the public repository) · [`QUESTIONS.md`](QUESTIONS.md) (Stage 3 decisions) |
@@ -28,6 +28,7 @@
 | 1.6 | 2026-11-20 | Product Owner (recorded by Claude) | **FR-ADM-001: the Admin area names the system it changes** (screens approved 2026-11-20). A chooser at the top of the Admin menu picks the monitored system. The sections that belong to one system (review queue, flags, validity rules, jobs, registry and metadata, calibration, alarm mapping, mandatory fields) work on it, and each of their pages names it; settings, users, the audit log and system health are for all of SIMOLA and say so. AWOS CAT.I, AWS Digi and AWS / ARG are listed as coming soon: AWOS CAT. III stays the only choice until a second system is added. No requirement IDs change |
 | 1.7 | 2026-11-21 | Product Owner (recorded by Claude) | **Hostnames moved to `stamet-rhf.com`** (A5, OPEN-15, §12.1, §12.4, §14.6): production is `simola.stamet-rhf.com` and staging `simola-staging.stamet-rhf.com`, still behind Cloudflare Access with the same email allow-list. The new domain has its own Cloudflare account with its own tunnel and Access setup; a second `cloudflared` host service connects it. The old `hilmihanif.my.id` names get permanent redirects: each SIMOLA name to its new name, and `rhf-monitoring` to production (the deferred §14.6 step 4). No requirement IDs change |
 | 1.8 | 2026-11-22 | Product Owner (recorded by Claude) | **Backups on request** written into the requirements, as accepted with v1.3 (decided 2026-11-04): NFR-BAK-001, NFR-BAK-002, NFR-BAK-004, SM-5, PG-5, §9.6, §11.9, §12.8. A backup is made only when the Product Owner asks, with no schedule, and every backup is kept until removed by hand; the RPO target and the 7/4/12 retention go, the quarterly restore drill and RTO ≤ 4 h stay. Off-host copy still open (OPEN-01). No requirement IDs change |
+| 1.9 | 2026-11-29 | Product Owner (recorded by Claude) | **AFTN check** (release R3.12, before Tambelan). For each issued report, SIMOLA shows whether the AWOS handed it to AFTN, when and by which CDP, and the Problems panel warns when reports are not going out. A read-only study of CDP1's files found 365 reports issued from 2 to 5 November 2026 that were never sent, with no AWOS alarm. New: FR-ING-015, FR-RPT-005, FR-RPT-006, E16, E17. Changed: FR-ING-010 (source "AFTN"), FR-DSH-010 (two items), FR-EXP-001 (item 9), §5.4 (one row), §17.2 (order). `[D:AFTN-D1]`…`[D:AFTN-D8]` are the decisions in `docs/design/aftn.md` §3, taken as recommended on 2026-11-29; `[D:AFTN-D9]` (2026-11-30): AFTN goes out from the default CDP only, so only its reports are checked and a message from another CDP is a fault. No existing requirement ID changes |
 
 ### 1.2 How to read this document
 
@@ -268,6 +269,7 @@ Decided roles: **Viewer** and **Admin** **[D:C3]**, plus the anonymous public **
 | View AWOS alarm **message text** [D:OPEN-13] | – | ✓ | ✓ |
 | View infrastructure details (IP addresses, share paths, health internals, ingestion diagnostics) | – | ✓ | ✓ |
 | View METAR / METREPORT / TAF | ✓ | ✓ | ✓ |
+| See whether each report was sent over AFTN, and a day's AFTN messages [D:AFTN-D5] | – | ✓ | ✓ |
 | View asset metadata: names, types, calibration status [P] | ✓ | ✓ | ✓ |
 | View serial and part numbers [D:OPEN-13] | – | ✓ | ✓ |
 | View suspect detections (unconfirmed) [D:OPEN-13] | – | ✓ | ✓ |
@@ -584,7 +586,7 @@ It skips header lines and stores each issued report with its log timestamp (UTC)
 1. Every METAR line in a reference day's file appears exactly once.
 
 **FR-ING-010 · Reprocess jobs** — `Must · R1 (command line) / R2 (Admin UI) · BO-1, BO-5 · [V] D-15`
-An Admin shall be able to re-ingest a UTC date range for chosen sources (1-minute, alarm, report) from the CDP files.
+An Admin shall be able to re-ingest a UTC date range for chosen sources (1-minute, alarm, report, AFTN) from the CDP files.
 - Jobs are persisted and run in the worker.
 - They are idempotent, report progress, and can be cancelled.
 - Only one reprocess job per source runs at a time.
@@ -622,6 +624,17 @@ At cutover, v2's live probe samples (2026-08-14 → cutover) shall be imported a
 v2's backfill rows (minute-aligned, derived from file presence) are excluded, because they are not probe results (ASSESSMENT D-03).
 1. Reachability for September 2026 shows a "legacy (v2)" label and its probe coverage.
 2. No imported row has a minute-aligned original timestamp.
+
+**FR-ING-015 · AFTN log ingestion** — `Must · R3.12 · BO-2 · [D:AFTN-D3] [D:AFTN-D6]`
+The worker shall read `reports/AFTN.<date>.log` from both CDPs on the report reader's schedule: today's file, and yesterday's for the first hours of the day. It stores each message as logged, never edited:
+- source CDP and file day;
+- channel ID (e.g. `MCA012`), priority and addressees;
+- filing time (UTC, to the minute) and originator;
+- bulletin heading and text.
+
+A message the AWOS has not finished writing is read again in the next cycle. The history is loaded by a reprocess job with the source "AFTN" (FR-ING-010).
+1. Every message in a reference day's file is stored exactly once per CDP.
+2. A message filed just after midnight is matched to a report issued just before it (FR-RPT-005).
 
 ---
 
@@ -740,6 +753,9 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | Ingestion stale or source share unavailable | lag > 5 min | Major |
 | Active AWOS alarms (Viewer/Admin) | ≥ 1: count, linking to the alarm list [D:OPEN-13] | Info / by type |
 | Pending suspect detections (Viewer/Admin) | ≥ 1 | Info |
+| Reports not sent over AFTN (Viewer/Admin) [D:AFTN-D4] | ≥ 1 report "not sent" (FR-RPT-005) in the last 24 h: count, linking to them | Major |
+| AFTN not sending (Viewer/Admin) [D:AFTN-D4] | the last 2 or more issued reports "not sent", and nothing sent since: "nothing sent since *hh:mm*" | Critical |
+| AFTN sent from another CDP (Viewer/Admin) [D:AFTN-D9] | ≥ 1 AFTN message filed by a CDP other than the default CDP in the last 24 h: count, linking to the day's messages | Major |
 | Calibration overdue | any | Minor |
 
 Each item links to its detail. Resolved items disappear automatically. There are no push notifications [D:D1].
@@ -789,6 +805,23 @@ Text search within a type and date range (e.g. `SPECI`, `TS`).
 **FR-RPT-004 · Decoding** — `Won't (now)`
 No decoding of reports into structured fields.
 
+**FR-RPT-005 · AFTN status per report** — `Must · R3.12 · BO-2 · [D:AFTN-D1] [D:AFTN-D2] [D:AFTN-D3] [D:AFTN-D5] [D:AFTN-D9]`
+For Viewers and Admins, every report in Latest, the daily archive and search shows whether the AWOS sent it over AFTN. This covers METAR, SPECI, MET REPORT, SPECIAL and TAF, AUTO reports included:
+- **sent**: either CDP filed a message with the same text between 5 min before and 30 min after the report was issued. Spaces, the AWOS's notes and the TAF bulletin heading are ignored. The filing time, the CDP and the channel ID are shown.
+- **waiting**: no such message yet, and the report is less than 10 min old.
+- **not sent**: no such message 10 min after it was issued. AUTO reports are marked AUTO.
+- **unknown**: no CDP shows it sent, and the default CDP's AFTN log for that time could not be read.
+- **not checked**: only a CDP other than the default CDP (CDP1) logged the report. AFTN goes out from the default CDP only [D:AFTN-D9], so these reports are not counted anywhere.
+
+The archive shows "*x* of *y* sent" for the day (reports not checked left out) and can be filtered to "not sent". The status is worked out when it is shown, so a reprocess or a late file changes it without editing any report. The public sees the reports without it. SIMOLA cannot see whether the message switch or the recipients received a message.
+1. On 3 November 2026 no report shows "sent".
+2. With CDP1's share unavailable, a report from that time shows "unknown" unless CDP2 shows it sent; with CDP2's share unavailable, statuses are unchanged.
+3. A report only CDP2 logged shows "not checked".
+
+**FR-RPT-006 · AFTN messages of a day** — `Should · R3.12 · BO-2 · [D:AFTN-D5]`
+Viewers and Admins can list a UTC day's AFTN messages per CDP, as logged: channel ID, priority, addressees, filing time, originator, heading and text, with the report each one matches. Messages that match no issued report are marked. Channel numbers, addresses and headings are shown, not judged.
+1. The list has as many messages per CDP as that day's file.
+
 ---
 
 ### 7.9 Exports (FR-EXP)
@@ -803,6 +836,7 @@ For a system and a UTC calendar month, generate a PDF in Indonesian or English (
 6. Alarm summary: counts by type, most frequent alarm names.
 7. Data-quality summary (FR-DQ-008).
 8. Calibration status table.
+9. AFTN: reports sent over AFTN, *x* of *y* (*p* %), and the longest run not sent (FR-RPT-005) [D:AFTN-D7]; messages sent from another CDP, if any [D:AFTN-D9].
 
 Acceptance:
 - Every figure equals the dashboard for the same month.
@@ -1039,6 +1073,8 @@ sequenceDiagram
 | E13 | Deploy or restart during a job | The job state is persisted. An interrupted job is marked "interrupted" and the Admin can resume it (idempotent) | FR-ING-010, FR-ADM-002 |
 | E14 | Admin attempts to flag DCP | Rejected with an explanation (DCP is exempt) | FR-DQ-006 |
 | E15 | Last Admin attempts self-deactivation | Rejected | FR-AUTH-007 |
+| E16 | No AFTN log for a day, while the report logs are there | The day's reports show "not sent", and the day's AFTN messages say "no AFTN log for this day" | FR-RPT-005, FR-RPT-006 |
+| E17 | A CDP's AFTN log can't be read | The default CDP's: reports from that time show "unknown" unless the other CDP sent them. Another CDP's: statuses are unchanged. Ingestion health shows the source unavailable | FR-ING-013, FR-RPT-005 |
 
 ---
 
@@ -1823,10 +1859,11 @@ Cutover happens after R1 is accepted [D:OPEN-18]. R2 and R3 then go to productio
 
 ### 17.2 Subsequent phases
 
-Order decided: **Tambelan CAT.I first**, then AWS/ARG [D:OPEN-10].
+Order decided: **the AFTN check first**, then **Tambelan CAT.I**, then AWS/ARG [D:OPEN-10] [D:AFTN-D8].
 
 | Phase | Scope | Notes |
 |---|---|---|
+| R3.12 | **AFTN check** for AWOS CAT.III | FR-ING-015, FR-RPT-005, FR-RPT-006. Design: `docs/design/aftn.md` |
 | Post-MVP A | **AWOS CAT.I Tambelan** (1 CDP, 1 site) | Data over Tailscale/VPN [D:F4b]. Reuses the AWOS file adapter with a CAT.I profile. Detailed requirements written at the start of the phase |
 | Post-MVP B | **AWS Digi**, **AWS Lagoi / Pekan Arba**, **ARG** network | MQTT and HTTP/WebSocket adapters [O:02]. The KPI profile for AWS/ARG (e.g. uptime + validity instead of SLA/OLA) is decided at the start of the phase [P] |
 
