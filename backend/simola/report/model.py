@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
 
 from simola.kpi.engine import pct
@@ -40,6 +41,7 @@ class ReportInputs:
     alarms: Mapping[str, Any]  # alarm summary: raised by type, per day, by name
     quality: Mapping[str, Any]  # GET /data-quality (as a signed-in user)
     calibration: Mapping[str, Any]  # as_of, due_soon_days, components [{site, type, calibration}]
+    aftn: Mapping[str, Any] | None = None  # reports sent over AFTN in the month (aftn.month_summary)
 
 
 def as_datetime(v: datetime | str) -> datetime:
@@ -450,6 +452,38 @@ class _Builder:
             "none": None if raised else w("alarms_none"),
         }
 
+    def aftn(self) -> str | None:
+        """FR-EXP-001 item 9 [D:AFTN-D7]: one line, the archive's day counts added up over the month, and any message
+        another CDP sent."""
+        a, w = self.r.aftn, self.w
+        if not a or not a["total"]:
+            return None
+        sent, total = int(a["sent"]), int(a["total"])
+        pct = float((Decimal(sent * 100) / Decimal(total)).quantize(Decimal("0.1"), ROUND_HALF_UP))
+        if sent < total:
+            pct = min(pct, 99.9)  # never "100 %" while a report was not sent
+        if sent:
+            pct = max(pct, 0.1)
+        parts = [w("aftn_sent", sent=w.integer(sent), total=w.integer(total), pct=w.num(pct, 1))]
+        run = a.get("longest")
+        if run:
+            start, end = as_datetime(run["from"]), as_datetime(run["to"])
+            n = int(run["reports"])
+            parts.append(w("aftn_longest", n, start=self.moment(start), end=self.moment(end), n=w.integer(n)))
+        if int(a.get("waiting", 0)):
+            parts.append(w("aftn_waiting", n=w.integer(int(a["waiting"]))))
+        if int(a.get("unknown", 0)):
+            parts.append(w("aftn_unknown", n=w.integer(int(a["unknown"]))))
+        for cdp, n in (
+            a.get("other_cdps") or {}
+        ).items():  # AFTN goes out from the default CDP only [D:AFTN-D9]
+            parts.append(w("aftn_other", int(n), n=w.integer(int(n)), cdp=cdp))
+        return "; ".join(parts)
+
+    def moment(self, t: datetime) -> str:
+        """2 Nov 01:57"""
+        return f"{self.w.day_short(t.date())} {t:%H:%M}"
+
     # ---- 6 data quality
     def quality(self) -> dict[str, Any]:
         q, w = self.r.quality, self.w
@@ -601,6 +635,7 @@ def context(r: ReportInputs) -> dict[str, Any]:
         "days": b.days(),
         "outages": b.outages(),
         "alarms": b.alarms(),
+        "aftn": b.aftn(),
         "quality": b.quality(),
         "calibration": b.calibration(),
         "definitions": b.definitions(),

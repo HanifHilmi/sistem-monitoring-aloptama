@@ -5,29 +5,38 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import {
   REPORT_TYPES,
+  type AftnDay,
   type LatestReports,
   type ReportDay,
   type ReportSearch,
   type ReportType,
 } from '@/api/types'
+import AftnMessageRow from '@/components/reports/AftnMessageRow.vue'
+import DayPicker from '@/components/reports/DayPicker.vue'
 import LatestReport from '@/components/reports/LatestReport.vue'
 import ReportRow from '@/components/reports/ReportRow.vue'
 import { usePolling } from '@/composables/usePolling'
+import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 
 // METAR/SPECI, MET REPORT/SPECIAL and TAF as the AWOS issued them (FR-RPT-001…003), for everyone: the latest of each,
-// a UTC day's archive, and a text search. Shown as sent, never decoded (FR-RPT-004).
+// a UTC day's archive, and a text search. Shown as sent, never decoded (FR-RPT-004). Viewers and Admins also see
+// whether each report was sent over AFTN (FR-RPT-005) and a day's AFTN messages (FR-RPT-006).
 const props = withDefaults(defineProps<{ code?: string }>(), { code: DEFAULT_SYSTEM })
 const { t } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
-type Tab = 'latest' | 'archive' | 'search'
+type Tab = 'latest' | 'archive' | 'search' | 'aftn'
 const q = (k: string) => (typeof route.query[k] === 'string' ? (route.query[k] as string) : '')
 const setQuery = (patch: Record<string, string | undefined>) =>
   void router.replace({ query: { ...route.query, ...patch } })
+const tabs = computed<Tab[]>(() =>
+  auth.canView ? ['latest', 'archive', 'search', 'aftn'] : ['latest', 'archive', 'search'],
+)
 const tab = computed<Tab>({
-  get: () => (['archive', 'search'].includes(q('tab')) ? (q('tab') as Tab) : 'latest'),
+  get: () => (tabs.value.includes(q('tab') as Tab) ? (q('tab') as Tab) : 'latest'),
   set: (v) => setQuery({ tab: v === 'latest' ? undefined : v }),
 })
 const asType = (v: string): ReportType =>
@@ -66,6 +75,10 @@ const dayType = computed({
   set: (v: ReportType) => setQuery({ type: v === 'metar' ? undefined : v }),
 })
 const specialsOnly = ref(false)
+const notSentOnly = computed({
+  get: () => q('aftn') === 'not_sent',
+  set: (v: boolean) => setQuery({ aftn: v ? 'not_sent' : undefined }),
+})
 const dayPage = shallowRef<ReportDay | null>(null)
 const dayError = ref(false)
 watch(
@@ -83,8 +96,49 @@ watch(
 )
 const isSpecial = (kind: string) => /^(SPECI|SPECIAL|TAF (AMD|COR))$/.test(kind)
 const dayRows = computed(() =>
-  (dayPage.value?.reports ?? []).filter((r) => !specialsOnly.value || isSpecial(r.kind)),
+  (dayPage.value?.reports ?? [])
+    .filter((r) => !specialsOnly.value || isSpecial(r.kind))
+    .filter((r) => !notSentOnly.value || r.aftn?.state === 'not_sent'),
 )
+/** "AFTN: 104 of 106 sent", for the chosen kind (FR-RPT-005). */
+const dayAftn = computed(() => {
+  const c = dayPage.value?.aftn?.[dayType.value]
+  if (!c) return null
+  return { ...c, total: c.sent + c.waiting + c.not_sent + c.unknown }
+})
+
+// ---- AFTN messages of a day (FR-RPT-006) --------------------------------------------------------
+/** A CDP's log chip: AFTN goes out from the default CDP only, so messages from another CDP are a fault
+ * [D:AFTN-D9]; the default CDP's log not read makes its reports "unknown". */
+const fileTone = (f: AftnDay['files'][number], sender: string) =>
+  f.cdp !== sender && f.messages
+    ? 'border-warn/50 bg-warn/10 text-warn'
+    : f.found
+      ? 'border-line text-ink-2'
+      : f.checked_at || f.cdp !== sender
+        ? 'border-dashed border-line text-ink-3'
+        : 'border-warn/50 text-warn'
+
+const aftnPage = shallowRef<AftnDay | null>(null)
+const aftnError = ref(false)
+const unmatchedOnly = ref(false)
+watch(
+  [tab, day],
+  async () => {
+    if (tab.value !== 'aftn') return
+    aftnError.value = false
+    try {
+      aftnPage.value = await api.aftnDay(props.code, day.value)
+    } catch {
+      aftnError.value = true
+    }
+  },
+  { immediate: true },
+)
+const aftnRows = computed(() =>
+  (aftnPage.value?.messages ?? []).filter((m) => !unmatchedOnly.value || !m.report),
+)
+const unmatched = computed(() => (aftnPage.value?.messages ?? []).filter((m) => !m.report).length)
 
 // ---- search -------------------------------------------------------------------------------------
 const MAX_DAYS = 31
@@ -139,7 +193,7 @@ watch(
 
     <div class="seg self-start" role="tablist" :aria-label="t('reports.title')">
       <button
-        v-for="x in ['latest', 'archive', 'search'] as const"
+        v-for="x in tabs"
         :key="x"
         type="button"
         role="tab"
@@ -165,37 +219,7 @@ watch(
       <div
         class="flex flex-wrap items-end gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3"
       >
-        <div class="flex flex-col gap-1">
-          <span class="label">{{ t('reports.day') }}</span>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              class="btn px-2 py-1 text-xs"
-              :aria-label="t('reports.prev')"
-              @click="day = shift(day, -1)"
-            >
-              ‹
-            </button>
-            <input
-              :value="day"
-              type="date"
-              :max="today()"
-              class="input num w-36 py-1 text-xs"
-              :aria-label="t('reports.day')"
-              data-testid="report-day"
-              @change="day = ($event.target as HTMLInputElement).value || today()"
-            />
-            <button
-              type="button"
-              class="btn px-2 py-1 text-xs"
-              :aria-label="t('reports.next')"
-              :disabled="day >= today()"
-              @click="day = shift(day, 1)"
-            >
-              ›
-            </button>
-          </div>
-        </div>
+        <DayPicker :day="day" :today="today()" @change="day = $event" />
         <div class="flex flex-col gap-1">
           <span class="label">{{ t('reports.kind') }}</span>
           <div class="seg" role="group" :aria-label="t('reports.kind')">
@@ -215,19 +239,94 @@ watch(
           <input v-model="specialsOnly" type="checkbox" />
           {{ dayType === 'taf' ? t('reports.amendmentsOnly') : t('reports.specialsOnly') }}
         </label>
+        <label v-if="dayPage?.aftn" class="flex items-center gap-2 pb-1 text-xs text-ink-2">
+          <input v-model="notSentOnly" type="checkbox" data-testid="aftn-not-sent-only" />
+          {{ t('reports.aftn.onlyNotSent') }}
+        </label>
       </div>
       <p v-if="dayError" class="text-sm text-warn" role="alert">{{ t('common.error') }}</p>
       <div v-else-if="!dayPage" class="h-60 animate-pulse rounded-lg bg-sunken" aria-busy="true" />
       <template v-else>
-        <p class="num text-xs text-ink-2">{{ t('reports.count', { n: dayRows.length }, dayRows.length) }}</p>
+        <p class="num flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-2">
+          <span>{{ t('reports.count', { n: dayRows.length }, dayRows.length) }}</span>
+          <span
+            v-if="dayAftn && dayAftn.total"
+            class="inline-flex flex-wrap gap-x-1"
+            data-testid="aftn-day-summary"
+          >
+            <span class="text-ink-3">·</span>
+            {{ t('reports.aftn.summary', { sent: dayAftn.sent, total: dayAftn.total }) }}
+            <span v-if="dayAftn.not_sent" class="font-semibold text-bad"
+              >· {{ t('reports.aftn.summaryNotSent', { n: dayAftn.not_sent }) }}</span
+            >
+            <span v-if="dayAftn.waiting" class="text-ink-3"
+              >· {{ t('reports.aftn.summaryWaiting', { n: dayAftn.waiting }) }}</span
+            >
+            <span v-if="dayAftn.unknown" class="text-warn"
+              >· {{ t('reports.aftn.summaryUnknown', { n: dayAftn.unknown }) }}</span
+            >
+            <span v-if="dayAftn.not_checked" class="text-ink-3"
+              >· {{ t('reports.aftn.summaryNotChecked', { n: dayAftn.not_checked }) }}</span
+            >
+          </span>
+        </p>
         <p
           v-if="!dayRows.length"
           class="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-ink-3"
         >
-          {{ t('reports.noneDay') }}
+          {{ notSentOnly ? t('reports.aftn.noneNotSent') : t('reports.noneDay') }}
         </p>
         <ul v-else class="rounded-lg border border-line bg-surface" data-testid="report-day-list">
           <ReportRow v-for="r in dayRows" :key="r.id" :entry="r" />
+        </ul>
+      </template>
+    </section>
+
+    <!-- AFTN messages of a day -->
+    <section v-else-if="tab === 'aftn'" :aria-label="t('reports.tab.aftn')" class="flex flex-col gap-3">
+      <div
+        class="flex flex-wrap items-end gap-x-4 gap-y-2 rounded-lg border border-line bg-surface px-4 py-3"
+      >
+        <DayPicker :day="day" :today="today()" @change="day = $event" />
+        <div v-if="aftnPage" class="flex flex-wrap gap-1.5 pb-1 text-[0.6875rem]" data-testid="aftn-files">
+          <span
+            v-for="f in aftnPage.files"
+            :key="f.cdp"
+            class="num rounded border px-1.5 py-px"
+            :class="fileTone(f, aftnPage.sender)"
+            :title="
+              f.cdp !== aftnPage.sender && f.messages
+                ? t('reports.aftn.otherCdpTitle', { cdp: f.cdp, sender: aftnPage.sender })
+                : undefined
+            "
+            :data-file="f.found ? 'found' : f.checked_at ? 'none' : 'not_read'"
+            >{{
+              f.found
+                ? t('reports.aftn.fileCount', { cdp: f.cdp, n: f.messages }, f.messages)
+                : f.checked_at
+                  ? t('reports.aftn.noLog', { cdp: f.cdp })
+                  : t('reports.aftn.notRead', { cdp: f.cdp })
+            }}</span
+          >
+        </div>
+        <label class="flex items-center gap-2 pb-1 text-xs text-ink-2">
+          <input v-model="unmatchedOnly" type="checkbox" />
+          {{ t('reports.aftn.onlyUnmatched') }}
+          <span v-if="aftnPage" class="num text-ink-3">{{ unmatched }}</span>
+        </label>
+      </div>
+      <p class="max-w-3xl text-xs text-ink-3">{{ t('reports.aftn.messagesHint') }}</p>
+      <p v-if="aftnError" class="text-sm text-warn" role="alert">{{ t('common.error') }}</p>
+      <div v-else-if="!aftnPage" class="h-60 animate-pulse rounded-lg bg-sunken" aria-busy="true" />
+      <template v-else>
+        <p
+          v-if="!aftnRows.length"
+          class="rounded-lg border border-dashed border-line px-4 py-8 text-center text-sm text-ink-3"
+        >
+          {{ t('reports.aftn.noMessages') }}
+        </p>
+        <ul v-else class="rounded-lg border border-line bg-surface" data-testid="aftn-message-list">
+          <AftnMessageRow v-for="m in aftnRows" :key="m.id" :message="m" :sender="aftnPage.sender" />
         </ul>
       </template>
     </section>

@@ -79,9 +79,13 @@ async def internal_health(conn: AsyncConnection = Depends(connection)) -> dict[s
                             if src["cdp"] in settings.cdp_paths
                             else None,
                         }
-                        for src in await status.file_sources(conn, system, now, f"{kind}s")
+                        for src in await status.file_sources(conn, system, now, source)
                     ]
-                    for kind, folder in (("alarm", "alarm"), ("report", "reports"))
+                    for kind, source, folder in (
+                        ("alarm", "alarms", "alarm"),
+                        ("report", "reports", "reports"),
+                        ("aftn", "aftn", "reports"),
+                    )
                 },
                 "cdps": [{**c, "address": settings.cdp_addresses.get(c["code"])} for c in st["cdps"]],
             }

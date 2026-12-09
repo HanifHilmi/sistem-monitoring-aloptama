@@ -470,7 +470,7 @@ export interface JobDetail extends JobRow {
   log: string
 }
 
-export const JOB_SOURCES = ['minutes', 'alarms', 'reports'] as const
+export const JOB_SOURCES = ['minutes', 'alarms', 'reports', 'aftn'] as const
 export type JobSource = (typeof JOB_SOURCES)[number]
 
 export interface NewJob {
@@ -1045,7 +1045,29 @@ export interface ReportEntry {
   bulletin: string | null
   /** the CDPs whose log has it (CDP2 logs only some reports) */
   cdps: string[]
+  /** whether the AWOS handed it to AFTN (R3.12, FR-RPT-005): Viewers and Admins only, absent for the public */
+  aftn?: AftnStatus | null
 }
+
+/**
+ * sent: a CDP filed a message with the same text between 5 min before and 30 min after the report was issued;
+ * waiting: no message yet and the report is less than 10 min old; not_sent: none after 10 min; unknown: no CDP shows
+ * it sent and the default CDP's AFTN log for that time couldn't be read; not_checked: only another CDP logged the
+ * report (AFTN goes out from the default CDP only, D9), and "cdp" names the default CDP.
+ */
+export type AftnState = 'sent' | 'waiting' | 'not_sent' | 'unknown' | 'not_checked'
+
+export interface AftnStatus {
+  state: AftnState
+  /** sent: the first message's filing time (UTC, to the minute), CDP and channel ID, e.g. "MCA012" */
+  filed_at: string | null
+  cdp: string | null
+  channel: string | null
+  /** messages with this text in the window: 2 when it was sent twice */
+  copies: number
+}
+
+export type AftnCounts = Record<AftnState, number>
 
 /** The newest reports of each type, newest first. */
 export type LatestReports = Record<ReportType, ReportEntry[]>
@@ -1057,6 +1079,39 @@ export interface ReportDay {
   counts: Record<ReportType, number>
   /** in the order they were logged */
   reports: ReportEntry[]
+  /** each type's reports by AFTN state (Viewers and Admins only) */
+  aftn?: Record<ReportType, AftnCounts> | null
+}
+
+/** One message as a CDP's AFTN log has it (R3.12, FR-ING-015, FR-RPT-006). */
+export interface AftnMessage {
+  id: number
+  cdp: string
+  /** e.g. "MCA012": the AWOS's channel ID and number, which usually restart at 001 each day */
+  channel: string
+  priority: string
+  addressees: string[]
+  /** filing time as logged, DDHHMM */
+  filing: string
+  /** the same on the calendar (UTC, to the minute); null when it fits no day near the log's */
+  filed_at: string | null
+  originator: string
+  /** bulletin heading, e.g. "SAID32 WIDNYMYX 280030" */
+  heading: string
+  text: string
+  /** the issued report it matches, or null when the AWOS logged no such report */
+  report: { id: number; type: ReportType; kind: string; logged_at: string } | null
+}
+
+/** A UTC day's AFTN messages, per CDP (Viewers and Admins only). */
+export interface AftnDay {
+  day: string
+  /** the CDP that sends over AFTN (the default CDP); a message from another CDP is a fault [D:AFTN-D9] */
+  sender: string
+  /** found: false when the CDP has no AFTN log for this day; checked_at: null when its folder was not read for it */
+  files: { cdp: string; found: boolean; messages: number; checked_at: string | null }[]
+  /** in the order filed */
+  messages: AftnMessage[]
 }
 
 export interface ReportSearch {

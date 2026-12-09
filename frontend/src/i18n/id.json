@@ -208,7 +208,10 @@
       "backup_overdue": "Cadangan terlambat",
       "suspects_pending": "{n} deteksi suspek menunggu tinjauan",
       "calibration_overdue": "{site} · {component}: kalibrasi lewat jatuh tempo sejak {due}",
-      "alarms_active": "{n} alarm AWOS aktif | {n} alarm AWOS aktif"
+      "alarms_active": "{n} alarm AWOS aktif | {n} alarm AWOS aktif",
+      "aftn_not_sent": "{n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir | {n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir",
+      "aftn_stopped": "Laporan tidak terkirim lewat AFTN",
+      "aftn_other_cdp": "{n} pesan AFTN dikirim dari {cdp} dalam 24 jam terakhir"
     }
   },
   "status": {
@@ -285,7 +288,9 @@
     "jobs": "Pekerjaan",
     "noJobs": "Tidak ada pekerjaan",
     "yes": "Ya",
-    "no": "Tidak"
+    "no": "Tidak",
+    "aftnFiles": "Log AFTN",
+    "lastAftn": "Pesan terakhir"
   },
   "overview": {
     "title": "Dasbor",
@@ -755,9 +760,10 @@
     "source": {
       "minutes": "Data 1 menit",
       "alarms": "Alarm",
-      "reports": "Laporan (METAR, MET REPORT, TAF)"
+      "reports": "Laporan (METAR, MET REPORT, TAF)",
+      "aftn": "Pesan AFTN"
     },
-    "sourcesHint": "Membaca ulang alarm atau laporan saja berlangsung cepat dan tidak mengubah angka."
+    "sourcesHint": "Membaca ulang alarm, laporan atau pesan AFTN saja berlangsung cepat dan tidak mengubah angka."
   },
   "settings": {
     "subtitle": "Cara SIMOLA menampilkan dan menilai data. Setiap bagian disimpan sendiri dan dicatat di log audit; menit yang tersimpan tidak pernah berubah.",
@@ -1331,7 +1337,8 @@
     "tab": {
       "latest": "Terbaru",
       "archive": "Arsip harian",
-      "search": "Cari"
+      "search": "Cari",
+      "aftn": "AFTN"
     },
     "type": {
       "metar": "METAR / SPECI",
@@ -1362,7 +1369,40 @@
     "tooLong": "Pilih paling lama {n} hari.",
     "found": "{n} laporan ditemukan | {n} laporan ditemukan",
     "noneFound": "Tidak ada laporan yang cocok.",
-    "more": "Tampilkan lagi ({n} tersisa)"
+    "more": "Tampilkan lagi ({n} tersisa)",
+    "aftn": {
+      "sent": "AFTN {time}",
+      "sentTitle": "Diserahkan ke AFTN pukul {time} UTC oleh {cdp}, kanal {channel}",
+      "copies": "terkirim {n} kali",
+      "waiting": "AFTN: menunggu",
+      "waitingTitle": "Belum ada pesan AFTN. Dianggap tidak terkirim jika tidak ada dalam 10 menit sejak diterbitkan.",
+      "notSent": "Tidak terkirim lewat AFTN",
+      "notSentTitle": "Log AFTN kedua CDP tidak memuat laporan ini dalam 30 menit sejak diterbitkan.",
+      "unknown": "AFTN: tidak diketahui",
+      "unknownTitle": "Log AFTN CDP utama untuk waktu ini tidak dapat dibaca, dan tidak ada CDP yang menunjukkan laporan ini terkirim.",
+      "summary": "AFTN: {sent} dari {total} terkirim",
+      "summaryNotSent": "{n} tidak terkirim",
+      "summaryWaiting": "{n} menunggu",
+      "summaryUnknown": "{n} tidak diketahui",
+      "onlyNotSent": "Hanya yang tidak terkirim lewat AFTN",
+      "noneNotSent": "Semua laporan jenis ini pada hari ini terkirim lewat AFTN.",
+      "messagesHint": "Yang diserahkan setiap CDP ke AFTN pada hari ini, sesuai log AFTN-nya. SIMOLA tidak dapat melihat apakah message switch atau penerima menerima pesannya.",
+      "noLog": "{cdp}: tidak ada log AFTN untuk hari ini",
+      "fileCount": "{cdp}: {n} pesan | {cdp}: {n} pesan",
+      "onlyUnmatched": "Hanya pesan tanpa laporan",
+      "matches": "tercatat {time}",
+      "noReport": "Tidak ada laporan yang cocok",
+      "noReportTitle": "AWOS tidak mencatat laporan dengan teks ini, misalnya yang dikirim manual",
+      "noMessages": "Tidak ada pesan AFTN pada hari ini.",
+      "filed": "Waktu filing (UTC)",
+      "channel": "Channel ID",
+      "from": "dari {originator}",
+      "notRead": "{cdp}: log AFTN hari ini belum terbaca",
+      "notChecked": "AFTN: tidak diperiksa",
+      "notCheckedTitle": "Laporan ini hanya dicatat CDP lain. AFTN dikirim dari {cdp}, CDP utama, jadi laporan ini tidak diperiksa.",
+      "summaryNotChecked": "{n} tidak diperiksa",
+      "otherCdpTitle": "AFTN seharusnya hanya dikirim dari {sender}. Pesan dari {cdp} berarti ada yang salah."
+    }
   },
   "quality": {
     "title": "Kualitas data",

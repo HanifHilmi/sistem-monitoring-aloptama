@@ -49,6 +49,8 @@ interface Health {
     /** the alarm (R3.1) and report (R3.2) file readers; absent on an older API */
     alarm_files?: FileSource[]
     report_files?: FileSource[]
+    /** the AFTN log reader (R3.12); absent on an older API */
+    aftn_files?: FileSource[]
     cdps: {
       code: string
       data_flow: string
@@ -139,6 +141,7 @@ const mb = (b: number | null | undefined) => (b == null ? '—' : `${num(b / 1_0
               title: 'health.reportFiles',
               last: 'health.lastReport',
             },
+            { key: 'aftn', rows: s.aftn_files ?? [], title: 'health.aftnFiles', last: 'health.lastAftn' },
           ].filter((x) => x.rows.length)"
           :key="f.key"
         >

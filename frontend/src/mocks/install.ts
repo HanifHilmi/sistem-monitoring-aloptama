@@ -14,6 +14,10 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
 }
 
+const SEVERITY_RANK: Record<string, number> = { critical: 0, major: 1, minor: 2, info: 3 }
+const bySeverity = <T extends { severity: string }>(list: T[]): T[] =>
+  [...list].sort((a, b) => (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9))
+
 function route(url: URL, method: string, body: unknown): Response {
   const now = Date.now()
   const p = url.pathname.replace(/^\/api\/v1/, '')
@@ -97,10 +101,14 @@ function route(url: URL, method: string, body: unknown): Response {
     return typeof s === 'string' ? json({ code: s, title: s, status: 422 }, 422) : json(s)
   }
   // METAR, MET REPORT and TAF are public (FR-RPT).
-  if (p.endsWith('/reports/latest')) return json(reports.latest(now))
-  if (p.endsWith('/reports/search')) return json(reports.search(now, q))
+  if (p.endsWith('/reports/latest')) return json(reports.latest(now, signedIn()))
+  if (p.endsWith('/reports/search')) return json(reports.search(now, q, signedIn()))
   if (p.endsWith('/reports'))
-    return json(reports.day(now, q.get('day') ?? '', (q.get('type') ?? 'metar') as never))
+    return json(reports.day(now, q.get('day') ?? '', (q.get('type') ?? 'metar') as never, signedIn()))
+  if (p.endsWith('/aftn')) {
+    if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
+    return json(reports.aftnDay(now, q.get('day') ?? ''))
+  }
   // AWOS alarms are for signed-in users only; the public does not even see the count (OPEN-13).
   if (/\/alarms(\/active)?$/.test(p)) {
     if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
@@ -122,13 +130,15 @@ function route(url: URL, method: string, body: unknown): Response {
   if (p.endsWith('/problems'))
     return json({
       generated_at: new Date(now).toISOString(),
-      problems: [
+      // Most severe first, as the API sorts them (simola.kpi.status.SEVERITY_ORDER).
+      problems: bySeverity([
         {
           code: 'component_field_missing',
           severity: 'minor',
           link: '/systems/WIDN-CAT3/sites/04',
           params: { site: 'RWY04', component: 'PWX', since: new Date(now - 3_600_000).toISOString() },
         },
+        ...reports.aftnProblems(now, signedIn()),
         ...alarms.alarmProblems(now, signedIn()),
         ...calibrationProblems(now),
         // Pending suspect detections are for signed-in users only (PRD FR-DSH-010, OPEN-13).
@@ -142,7 +152,7 @@ function route(url: URL, method: string, body: unknown): Response {
               },
             ]
           : []),
-      ],
+      ]),
     })
   const m = p.match(/^\/systems\/[^/]+\/sites\/([^/]+)\/components\/([^/]+)\/series$/)
   if (m) return json(data.series(decodeURIComponent(m[1]!), decodeURIComponent(m[2]!), from, to, now))

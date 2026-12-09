@@ -5,6 +5,7 @@ import type {
   LatestReports,
   ReportDay,
   ReportSearch,
+  AftnDay,
   ReportType,
   AlarmFilter,
   AlarmName,
@@ -222,6 +223,7 @@ export const api = {
     get<ReportDay>(`/systems/${encodeURIComponent(code)}/reports`, { day, type }),
   searchReports: (code: string, q: { type: ReportType; from: string; to: string; q: string }, offset = 0) =>
     get<ReportSearch>(`/systems/${encodeURIComponent(code)}/reports/search`, { ...q, offset, limit: 50 }),
+  aftnDay: (code: string, day: string) => get<AftnDay>(`/systems/${encodeURIComponent(code)}/aftn`, { day }),
 
   // Accounts (R2.1)
   /** null for a visitor */

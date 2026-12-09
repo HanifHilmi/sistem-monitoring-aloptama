@@ -4,7 +4,12 @@
 // TAF AMD at 07:40. Browser tests use only those fixed parts (the rest is random per day).
 import {
   REPORT_TYPES,
+  type AftnCounts,
+  type AftnDay,
+  type AftnMessage,
+  type AftnStatus,
   type LatestReports,
+  type Problem,
   type ReportDay,
   type ReportEntry,
   type ReportSearch,
@@ -110,6 +115,7 @@ function build(dayNum: number, todayNum: number): ReportEntry[] {
     text: string,
     notes: string[] = [],
     bulletin: string | null = null,
+    cdps?: string[],
   ) => {
     // CDP2 logs only some reports: its specials, routine reports in two blocks of the day, morning TAFs.
     const h = new Date(at).getUTCHours()
@@ -123,7 +129,7 @@ function build(dayNum: number, todayNum: number): ReportEntry[] {
       notes,
       runway: type === 'taf' ? null : rwy,
       bulletin,
-      cdps: both ? ['CDP1', 'CDP2'] : ['CDP1'],
+      cdps: cdps ?? (both ? ['CDP1', 'CDP2'] : ['CDP1']),
     })
   }
 
@@ -137,6 +143,11 @@ function build(dayNum: number, todayNum: number): ReportEntry[] {
     const logged = obs - (16 + Math.floor(r() * 24)) * 1000
     add('metar', 'METAR', logged, metar('METAR', stamp, w))
     if (slot === dup) add('metar', 'METAR', logged + 57_000, metar('METAR', stamp, w)) // sent twice
+    // As on the real 1 November: late in the day CDP2 logs METARs of its own, which it never sends (D9).
+    if (yesterday && slot >= 43 && slot <= 47)
+      add('metar', 'METAR', logged + 48_000, metar('METAR', stamp, { ...w, spd: w.spd + 1 }), [], null, [
+        'CDP2',
+      ])
     add('metreport', 'MET REPORT', logged + 3_000, metReport('MET REPORT', stamp, w, rwy))
   }
 
@@ -199,26 +210,43 @@ function dayEntries(dayNum: number, now: number): ReportEntry[] {
   return cache.get(key)!.filter((e) => e.logged_at <= iso)
 }
 
-/** FR-RPT-001: the newest six of each type. */
-export function latest(now: number): LatestReports {
+/** FR-RPT-001: the newest six of each type; with their AFTN status for signed-in users (FR-RPT-005). */
+export function latest(now: number, signedIn = false): LatestReports {
   const today = Math.floor(now / DAY)
   const recent = [...dayEntries(today - 1, now), ...dayEntries(today, now)].reverse()
   return Object.fromEntries(
-    REPORT_TYPES.map((t) => [t, recent.filter((e) => e.type === t).slice(0, 6)]),
+    REPORT_TYPES.map((t) => [
+      t,
+      recent
+        .filter((e) => e.type === t)
+        .slice(0, 6)
+        .map((e) => withAftn(e, now, signedIn)),
+    ]),
   ) as LatestReports
 }
 
-/** FR-RPT-002: one UTC day of one type, in the order logged, with each type's count. */
-export function day(now: number, dayIso: string, type: ReportType): ReportDay {
-  const all = dayEntries(Math.floor(Date.parse(`${dayIso}T00:00:00Z`) / DAY), now)
+/** FR-RPT-002: one UTC day of one type, in the order logged, with each type's count (and AFTN states). */
+export function day(now: number, dayIso: string, type: ReportType, signedIn = false): ReportDay {
+  const all = dayEntries(Math.floor(Date.parse(`${dayIso}T00:00:00Z`) / DAY), now).map((e) =>
+    withAftn(e, now, signedIn),
+  )
   const counts = Object.fromEntries(
     REPORT_TYPES.map((t) => [t, all.filter((e) => e.type === t).length]),
   ) as Record<ReportType, number>
-  return { day: dayIso, type, counts, reports: all.filter((e) => e.type === type) }
+  const aftn = signedIn
+    ? (Object.fromEntries(
+        REPORT_TYPES.map((t) => {
+          const c: AftnCounts = { sent: 0, waiting: 0, not_sent: 0, unknown: 0, not_checked: 0 }
+          for (const e of all) if (e.type === t && e.aftn) c[e.aftn.state]++
+          return [t, c]
+        }),
+      ) as Record<ReportType, AftnCounts>)
+    : null
+  return { day: dayIso, type, counts, reports: all.filter((e) => e.type === type), aftn }
 }
 
 /** FR-RPT-003: text in one type's reports (or the AWOS's notes) over whole UTC days, newest first. */
-export function search(now: number, q: URLSearchParams): ReportSearch {
+export function search(now: number, q: URLSearchParams, signedIn = false): ReportSearch {
   const type = (q.get('type') ?? 'metar') as ReportType
   const from = Math.floor(Date.parse(`${q.get('from')}T00:00:00Z`) / DAY)
   const to = Math.floor(Date.parse(`${q.get('to')}T00:00:00Z`) / DAY)
@@ -232,5 +260,249 @@ export function search(now: number, q: URLSearchParams): ReportSearch {
     }
   }
   const offset = Number(q.get('offset') ?? 0)
-  return { total: hits.length, reports: hits.slice(offset, offset + 50) }
+  return {
+    total: hits.length,
+    reports: hits.slice(offset, offset + 50).map((e) => withAftn(e, now, signedIn)),
+  }
+}
+
+// ---------------------------------------------------------------- AFTN (R3.12, FR-ING-015, FR-RPT-005/006)
+// As on the real CDP1: it hands nearly every report to AFTN within a minute, priority GG to WIDNZTZA from WIDNYMYX,
+// under channel IDs MCA001… that restart each day. CDP2 has no AFTN log on most days. Fixed for screenshots and
+// tests: yesterday's 20:00 METAR and MET REPORT were not sent (two in a row, then sending went on), and at 12:07 a
+// METAR COR went out that the AWOS never logged. On some other days one MET REPORT or SPECIAL is not sent. A report
+// with no message yet is "waiting" for 10 minutes. With sessionStorage "simola.sample.aftn" set to "stopped",
+// nothing issued in the last 45 minutes was sent (the Problems panel's critical item).
+
+const WAIT = 10 * MIN
+const BEFORE = 5 * MIN
+const AFTER = 30 * MIN
+const STOPPED_FOR = 45 * MIN
+
+function stoppedSample(): boolean {
+  try {
+    return globalThis.sessionStorage?.getItem('simola.sample.aftn') === 'stopped'
+  } catch {
+    return false
+  }
+}
+
+/** The text compared: no TAF bulletin heading, nothing after "=", spaces collapsed. */
+const matchKey = (text: string) =>
+  text
+    .replace(/^FT\w+ \w{4} \d{6}\s+/, '')
+    .split('=')[0]!
+    .replace(/\s+/g, ' ')
+    .trim()
+
+const ddhhmm = (t: number) => `${ddhh(t)}${pad(new Date(t).getUTCMinutes())}`
+
+/** The bulletin heading: METAR and MET REPORT under SAID32, SPECI and SPECIAL under SPID32, TAF under FTID32. */
+function heading(kind: string, text: string, filed: number): string {
+  if (kind.startsWith('TAF')) return `FTID32 WIDNYMYX ${ddhhmm(filed)}`
+  const stamp =
+    text
+      .split(' ')
+      .find((w) => /^\d{6}Z$/.test(w))
+      ?.slice(0, 6) ?? ddhhmm(filed)
+  return `${kind === 'SPECI' || kind === 'SPECIAL' ? 'SPID32' : 'SAID32'} WIDNYMYX ${stamp}`
+}
+
+interface Send {
+  at: number
+  entry: ReportEntry | null
+  kind: string
+  text: string
+  /** CDP2 sending at all is a fault (D9): yesterday it sent one MET REPORT that CDP1 sent too */
+  cdp?: 'CDP2'
+}
+
+/** What CDP1 sends for one day's reports (the whole day, not cut at now). */
+function sendsFor(dayNum: number, todayNum: number): Send[] {
+  if (dayNum > todayNum || (dayNum + 1) * DAY <= COVERAGE) return []
+  const entries = dayEntries(dayNum, (todayNum + 1) * DAY - 1)
+  const r = rng(dayNum * 31 + 5)
+  const skip = new Set<number>()
+  if (dayNum === todayNum - 1) {
+    for (const e of entries)
+      if ((e.kind === 'METAR' || e.kind === 'MET REPORT') && e.logged_at.slice(11, 16) === '19:59')
+        skip.add(e.id)
+  } else if (r() < 0.35) {
+    const pick = entries.filter((e) => e.kind === 'MET REPORT' || e.kind === 'SPECIAL')
+    if (pick.length) skip.add(pick[Math.floor(r() * pick.length)]!.id)
+  }
+  const out: Send[] = entries
+    .filter((e) => !skip.has(e.id) && e.cdps.includes('CDP1'))
+    .map((e) => ({
+      at: Date.parse(e.logged_at) + (5 + Math.floor(r() * 50)) * 1000,
+      entry: e,
+      kind: e.kind,
+      text: e.bulletin ? `${e.bulletin}\n${e.text}` : e.text,
+    }))
+  if (dayNum === todayNum - 1) {
+    const at = dayNum * DAY + (12 * 60 + 7) * MIN + 12_000
+    out.push({
+      at,
+      entry: null,
+      kind: 'METAR',
+      text: `METAR COR ${ICAO} ${ddhh(dayNum * DAY + 12 * 3_600_000)}00Z 01006KT 9999 FEW017 30/24 Q1011 NOSIG=`,
+    })
+    const twice = entries.find((e) => e.kind === 'MET REPORT' && e.logged_at.slice(11, 16) === '15:59')
+    if (twice)
+      out.push({
+        at: Date.parse(twice.logged_at) + 40_000,
+        entry: twice,
+        kind: twice.kind,
+        text: twice.text,
+        cdp: 'CDP2',
+      })
+  }
+  return out
+}
+
+const fileCache = new Map<string, AftnMessage[]>()
+/** CDP1's AFTN log of one UTC day: the messages filed that day, numbered in order, cut at now. */
+function messagesOn(dayNum: number, now: number): AftnMessage[] {
+  const today = Math.floor(now / DAY)
+  const stopped = stoppedSample()
+  const key = `${dayNum}:${today}:${stopped ? Math.floor(now / MIN) : ''}`
+  if (!fileCache.has(key)) {
+    const sends = [...sendsFor(dayNum - 1, today), ...sendsFor(dayNum, today)]
+      .filter((x) => x.at >= dayNum * DAY && x.at < (dayNum + 1) * DAY)
+      .filter((x) => !(stopped && x.entry && Date.parse(x.entry.logged_at) >= now - STOPPED_FOR))
+      .sort((a, b) => a.at - b.at)
+    fileCache.set(
+      key,
+      sends.map((x, i) => {
+        const filed = Math.floor(x.at / MIN) * MIN
+        const n = sends.slice(0, i + 1).filter((y) => y.cdp === x.cdp).length
+        return {
+          id: dayNum * 1000 + i,
+          cdp: x.cdp ?? 'CDP1',
+          // CDP2 still carries the commissioning originator and channel letters
+          channel: x.cdp ? `AWI${pad(69 + n, 3)}` : `MCA${pad(n, 3)}`,
+          priority: 'GG',
+          addressees: ['WIDNZTZA'],
+          filing: ddhhmm(filed),
+          filed_at: new Date(filed).toISOString(),
+          originator: x.cdp ? 'XXXXYYYY' : 'WIDNYMYX',
+          heading: heading(x.kind, x.text, filed),
+          text: x.text,
+          report: x.entry
+            ? { id: x.entry.id, type: x.entry.type, kind: x.entry.kind, logged_at: x.entry.logged_at }
+            : null,
+          _at: x.at,
+        } as AftnMessage & { _at: number }
+      }),
+    )
+  }
+  return fileCache.get(key)!.filter((m) => (m as AftnMessage & { _at: number })._at <= now)
+}
+
+/** FR-RPT-005: sent, waiting or not sent, from the messages filed in the report's window by either CDP. */
+function statusOf(e: ReportEntry, now: number): AftnStatus {
+  // AFTN goes out from CDP1, the default CDP, only: a report only CDP2 logged is not checked (D9).
+  if (!e.cdps.includes('CDP1'))
+    return { state: 'not_checked', filed_at: null, cdp: 'CDP1', channel: null, copies: 0 }
+  const t = Date.parse(e.logged_at)
+  const d = Math.floor(t / DAY)
+  const k = matchKey(e.text)
+  const found = [...messagesOn(d, now), ...(d < Math.floor(now / DAY) ? messagesOn(d + 1, now) : [])].filter(
+    (m) =>
+      m.filed_at !== null &&
+      Date.parse(m.filed_at) >= t - BEFORE &&
+      Date.parse(m.filed_at) <= t + AFTER &&
+      matchKey(m.text) === k,
+  )
+  if (found.length)
+    return {
+      state: 'sent',
+      filed_at: found[0]!.filed_at,
+      cdp: found[0]!.cdp,
+      channel: found[0]!.channel,
+      copies: found.length,
+    }
+  return {
+    state: now - t < WAIT ? 'waiting' : 'not_sent',
+    filed_at: null,
+    cdp: null,
+    channel: null,
+    copies: 0,
+  }
+}
+
+function withAftn(e: ReportEntry, now: number, signedIn: boolean): ReportEntry {
+  return signedIn ? { ...e, aftn: statusOf(e, now) } : e
+}
+
+/** FR-RPT-006: a UTC day's AFTN messages per CDP. */
+export function aftnDay(now: number, dayIso: string): AftnDay {
+  const d = Math.floor(Date.parse(`${dayIso}T00:00:00Z`) / DAY)
+  const inCoverage = d <= Math.floor(now / DAY) && (d + 1) * DAY > COVERAGE
+  const messages = inCoverage
+    ? messagesOn(d, now).map((m) => {
+        const { _at, ...rest } = m as AftnMessage & { _at: number }
+        void _at
+        return rest
+      })
+    : []
+  const of = (cdp: string) => messages.filter((m) => m.cdp === cdp).length
+  return {
+    day: dayIso,
+    sender: 'CDP1',
+    files: [
+      { cdp: 'CDP1', found: inCoverage, messages: of('CDP1'), checked_at: new Date(now).toISOString() },
+      { cdp: 'CDP2', found: of('CDP2') > 0, messages: of('CDP2'), checked_at: new Date(now).toISOString() },
+    ],
+    messages,
+  }
+}
+
+/** FR-DSH-010: reports not sent in the last 24 hours (major), and sending stopped (critical). Signed-in only. */
+export function aftnProblems(now: number, signedIn: boolean): Problem[] {
+  if (!signedIn) return []
+  const today = Math.floor(now / DAY)
+  const recent = [...dayEntries(today - 1, now), ...dayEntries(today, now)]
+    .filter((e) => Date.parse(e.logged_at) > now - DAY)
+    .map((e) => ({ e, s: statusOf(e, now) }))
+  const out: Problem[] = []
+  const unsent = recent.filter((x) => x.s.state === 'not_sent')
+  // The newest issued reports, ignoring those still waiting or not checked: all not sent, at least two, nothing
+  // filed since.
+  const settled = recent.filter((x) => x.s.state !== 'waiting' && x.s.state !== 'not_checked')
+  let i = settled.length
+  while (i > 0 && settled[i - 1]!.s.state === 'not_sent') i--
+  const run = settled.slice(i)
+  if (run.length >= 2) {
+    const since = run[0]!.e.logged_at
+    const after = messagesOn(today, now).some((m) => (m.filed_at ?? '') > since)
+    if (!after)
+      out.push({
+        code: 'aftn_stopped',
+        severity: 'critical',
+        link: `/systems/${SYSTEM.code}/reports?tab=aftn&day=${new Date(now).toISOString().slice(0, 10)}`,
+        params: { since },
+      })
+  }
+  if (unsent.length) {
+    const newest = unsent[unsent.length - 1]!.e
+    out.push({
+      code: 'aftn_not_sent',
+      severity: 'major',
+      link: `/systems/${SYSTEM.code}/reports?tab=archive&day=${newest.logged_at.slice(0, 10)}&type=${newest.type}&aftn=not_sent`,
+      params: { n: unsent.length },
+    })
+  }
+  // AFTN goes out from CDP1 only: anything CDP2 filed in the last 24 hours is a fault (D9).
+  const fromCdp2 = [...messagesOn(today - 1, now), ...messagesOn(today, now)].filter(
+    (m) => m.cdp === 'CDP2' && m.filed_at !== null && Date.parse(m.filed_at) > now - DAY,
+  )
+  if (fromCdp2.length)
+    out.push({
+      code: 'aftn_other_cdp',
+      severity: 'major',
+      link: `/systems/${SYSTEM.code}/reports?tab=aftn&day=${fromCdp2[fromCdp2.length - 1]!.filed_at!.slice(0, 10)}`,
+      params: { n: fromCdp2.length, cdp: 'CDP2', sender: 'CDP1' },
+    })
+  return out
 }

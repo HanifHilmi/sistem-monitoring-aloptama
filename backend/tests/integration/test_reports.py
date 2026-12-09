@@ -152,4 +152,4 @@ async def test_a_reprocess_can_read_the_report_logs_only(engine: AsyncEngine) ->
         assert done["status"] == "done", done
         assert done["message"] == "reprocessed 1 day(s) of report files; 0 new report line(s)"
         assert "reports:CDP1=115" in done["log"]
-    assert jobs.reprocess_sources({}) == ["minutes", "alarms", "reports"]
+    assert jobs.reprocess_sources({}) == ["minutes", "alarms", "reports", "aftn"]

@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -436,6 +437,41 @@ def test_alarms_most_raised_first_and_calibration_without_the_dcp() -> None:
     q = ctx["quality"]
     assert [r["share"] for r in q["rows"]] == ["0.28", "0.09"]
     assert q["suspects"] == "2"
+
+
+def test_the_aftn_line_adds_up_the_archives_days() -> None:
+    """FR-EXP-001 item 9 [D:AFTN-D7] [D:AFTN-D9]."""
+    summary = {
+        "total": 3410,
+        "sent": 3041,
+        "waiting": 0,
+        "not_sent": 369,
+        "unknown": 0,
+        "not_checked": 412,
+        "longest": {"from": "2026-11-02T01:57:27Z", "to": "2026-11-05T10:29:10Z", "reports": 369},
+        "sender": "CDP1",
+        "other_cdps": {"CDP2": 1},
+    }
+    en = context(replace(_inputs(), aftn=summary))["aftn"]
+    assert en == (
+        "Reports sent over AFTN: 3,041 of 3,410 (89.2 %); "
+        "longest run not sent: 2 Nov 01:57 – 5 Nov 10:29 UTC (369 reports); 1 message sent from CDP2"
+    )
+    ind = context(replace(_inputs("id"), aftn={**summary, "other_cdps": {}}))["aftn"]
+    assert ind == (
+        "Laporan terkirim lewat AFTN: 3.041 dari 3.410 (89,2 %); "
+        "rangkaian terpanjang tidak terkirim: 2 Nov 01:57 – 5 Nov 10:29 UTC (369 laporan)"
+    )
+    # never 100 % while a report was not sent; one report is a run of one
+    almost = {**summary, "sent": 3409, "not_sent": 1, "other_cdps": {}}
+    almost["longest"] = {"from": "2026-11-02T01:57:27Z", "to": "2026-11-02T01:57:27Z", "reports": 1}
+    assert context(replace(_inputs(), aftn=almost))["aftn"] == (
+        "Reports sent over AFTN: 3,409 of 3,410 (99.9 %); longest run not sent: 2 Nov 01:57 UTC (1 report)"
+    )
+    # no report checked (e.g. before the AFTN history was loaded): no line
+    assert context(_inputs())["aftn"] is None
+    assert context(replace(_inputs(), aftn={**summary, "total": 0}))["aftn"] is None
+    assert "data-aftn" in render.render_html(replace(_inputs(), aftn=summary))
 
 
 def test_text_from_the_data_is_escaped() -> None:

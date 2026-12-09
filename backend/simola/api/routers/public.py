@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import alarms, records
+from simola import aftn, alarms, records
 from simola.api.deps import ApiError, parse_period, system_or_404, systems
 from simola.api.security import principal
 from simola.core.db import connection
@@ -168,6 +168,9 @@ async def get_problems(
     alarm = await alarms.problem(conn, system, now) if signed_in else None
     if alarm is not None:
         problems.append(alarm)
+    # Reports not sent over AFTN, and AFTN not sending at all: signed-in users only, like the alarms (R3.12).
+    if signed_in:
+        problems += await aftn.problems(conn, system, now)
     # Suspect detections waiting for review are for signed-in users only (FR-DSH-010, OPEN-13).
     if user is not None and signed_in:
         from simola.api.routers.dq import pending_suspects

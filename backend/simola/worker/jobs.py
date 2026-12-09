@@ -107,7 +107,7 @@ def _days(params: dict[str, Any]) -> list[date]:
     return list(iter_days(start, end))
 
 
-SOURCES = ("minutes", "alarms", "reports")  # which CDP files a reprocess reads again (FR-ING-010)
+SOURCES = ("minutes", "alarms", "reports", "aftn")  # which CDP files a reprocess reads again (FR-ING-010)
 
 
 def reprocess_sources(params: dict[str, Any]) -> list[str]:
@@ -123,6 +123,7 @@ async def run_reprocess(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[st
     total_minutes = 0
     alarm_rows = 0
     report_rows = 0
+    aftn_rows = 0
     for i, d in enumerate(newest_first, start=1):
         line = [d.isoformat()]
         if "minutes" in sources:
@@ -143,15 +144,25 @@ async def run_reprocess(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[st
             found_reports = await ingestor.reports.reprocess_day(d)
             report_rows += sum(v.get("new", 0) for v in found_reports["cdps"].values())
             line += [f"reports:{k}={v['rows']}" for k, v in found_reports["cdps"].items()]
+        if "aftn" in sources:
+            found_aftn = await ingestor.aftn.reprocess_day(d)
+            aftn_rows += sum(v.get("new", 0) for v in found_aftn["cdps"].values())
+            line += [
+                f"aftn:{k}={'no-file' if not v.get('file') else v['messages']}"
+                for k, v in found_aftn["cdps"].items()
+            ]
         await ctx.progress(i / (len(newest_first) + 1), " ".join(line))
     notes = []
     if "alarms" in sources:
         notes.append(f"{alarm_rows} new alarm row(s)")
     if "reports" in sources:
         notes.append(f"{report_rows} new report line(s)")
+    if "aftn" in sources:
+        notes.append(f"{aftn_rows} new AFTN message(s)")
     if "minutes" not in sources:
-        # Alarms and reports change no figure: nothing to check or recompute.
-        files = " and ".join(x for x in ("alarm", "report") if f"{x}s" in sources)
+        # Alarms, reports and AFTN messages change no figure: nothing to check or recompute.
+        names = {"alarms": "alarm", "reports": "report", "aftn": "AFTN"}
+        files = ", ".join(names[x] for x in sources)
         return f"reprocessed {len(days)} day(s) of {files} files; " + "; ".join(notes)
     # The minutes changed: the rules look at them again (FR-DQ-003), before the figures are recomputed.
     async with ingestor.engine.connect() as conn:

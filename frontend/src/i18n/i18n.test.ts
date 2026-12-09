@@ -95,6 +95,10 @@ const SAME_IN_BOTH = new Set([
   'parts.span',
   'audit.fieldName.part',
   'audit.fieldName.firmware',
+  // R3.12 AFTN check: AFTN and "Channel ID" are the AWOS's own terms
+  'reports.tab.aftn',
+  'reports.aftn.sent',
+  'reports.aftn.channel',
 ])
 
 /** METAR weather words and cloud amounts: kept in English as a group, like the codes they decode. */

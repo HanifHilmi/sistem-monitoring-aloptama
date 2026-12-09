@@ -2,7 +2,7 @@
 
 simola migrate
 simola load-history [--system WIDN-CAT3]              # enqueue reprocess from coverage start to today
-simola reprocess --from 2026-10-01 --to 2026-10-31 [--sources minutes,alarms] [--inline]
+simola reprocess --from 2026-10-01 --to 2026-10-31 [--sources minutes,alarms,reports,aftn] [--inline]
 simola recompute --from 2026-01-01 --to 2026-10-31
 simola jobs | simola cancel <id>
 simola import-legacy-probes --csv v2_probes.csv       # one-off at cutover (FR-ING-014)
@@ -405,7 +405,8 @@ def build_parser() -> argparse.ArgumentParser:
         if name == "reprocess":
             sp.add_argument("--inline", action="store_true", help="run in this process instead of the worker")
             sp.add_argument(
-                "--sources", help="files to read again, comma-separated: minutes,alarms (default: all)"
+                "--sources",
+                help="files to read again, comma-separated: minutes,alarms,reports,aftn (default: all)",
             )
     lh = sub.add_parser("load-history", help="enqueue reprocess from coverage start to today")
     lh.add_argument("--system", default=DEFAULT_SYSTEM)

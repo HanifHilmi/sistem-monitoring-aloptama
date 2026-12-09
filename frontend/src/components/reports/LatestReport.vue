@@ -4,11 +4,13 @@ import { useI18n } from 'vue-i18n'
 import type { ReportEntry, ReportType } from '@/api/types'
 import { since } from '@/utils/alarms'
 import { formatUtc } from '@/utils/time'
+import AftnStatus from './AftnStatus.vue'
 import ReportKind from './ReportKind.vue'
 import ReportText from './ReportText.vue'
 
 // The newest report of one type, large and copyable, with the few before it (FR-RPT-001). METAR and MET REPORT
-// come every half hour: when the newest is older than 40 minutes, the card says so.
+// come every half hour: when the newest is older than 40 minutes, the card says so. Viewers and Admins also see
+// whether each was sent over AFTN (FR-RPT-005).
 const props = defineProps<{ type: ReportType; reports: ReportEntry[]; now: number }>()
 const { t } = useI18n()
 const newest = computed(() => props.reports[0] ?? null)
@@ -38,7 +40,10 @@ const clock = (iso: string) => iso.slice(11, 19)
           {{ t('reports.logged', { time: formatUtc(newest.logged_at, { seconds: true }) }) }} ·
           {{ t('reports.ago', { age: since(newest.logged_at, now, t) }) }}
         </span>
-        <span class="num ml-auto text-[0.6875rem] text-ink-3">{{ newest.cdps.join(' + ') }}</span>
+        <span class="num ml-auto flex items-center gap-2 text-[0.6875rem] text-ink-3">
+          <AftnStatus v-if="newest.aftn" :status="newest.aftn" :auto="/ AUTO /.test(` ${newest.text} `)" />
+          {{ newest.cdps.join(' + ') }}
+        </span>
       </template>
     </header>
     <div class="px-4 py-3">
@@ -62,6 +67,7 @@ const clock = (iso: string) => iso.slice(11, 19)
           >
             <span class="num w-16 shrink-0 text-xs text-ink-3">{{ clock(e.logged_at) }}</span>
             <ReportKind :kind="e.kind" />
+            <AftnStatus v-if="e.aftn" :status="e.aftn" compact />
             <span
               v-if="open !== e.id"
               class="num min-w-0 flex-1 truncate text-xs text-ink-2"

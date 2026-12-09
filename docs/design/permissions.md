@@ -49,6 +49,7 @@ audit log itself stays Admin-only.
 | View METAR / MET REPORT / TAF | `GET /api/v1/systems/{code}/reports/latest` | Public |
 |  | `GET /api/v1/systems/{code}/reports` | Public |
 |  | `GET /api/v1/systems/{code}/reports/search` | Public |
+|  | `GET /api/v1/systems/{code}/aftn` | Viewer |
 | View asset metadata and calibration status (serial and part numbers only signed in) | `GET /api/v1/systems/{code}/assets` | Public |
 | View AWOS alarm list, history and message text | `GET /api/v1/systems/{code}/alarms/active` | Viewer |
 |  | `GET /api/v1/systems/{code}/alarms` | Viewer |

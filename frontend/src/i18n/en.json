@@ -208,7 +208,10 @@
       "backup_overdue": "Backup overdue",
       "suspects_pending": "{n} suspect detection waiting for review | {n} suspect detections waiting for review",
       "calibration_overdue": "{site} · {component}: calibration overdue since {due}",
-      "alarms_active": "{n} active AWOS alarm | {n} active AWOS alarms"
+      "alarms_active": "{n} active AWOS alarm | {n} active AWOS alarms",
+      "aftn_not_sent": "{n} report not sent over AFTN in the last 24 hours | {n} reports not sent over AFTN in the last 24 hours",
+      "aftn_stopped": "Reports aren't being sent over AFTN",
+      "aftn_other_cdp": "{n} AFTN message sent from {cdp} in the last 24 hours | {n} AFTN messages sent from {cdp} in the last 24 hours"
     }
   },
   "status": {
@@ -285,7 +288,9 @@
     "jobs": "Jobs",
     "noJobs": "No jobs",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "aftnFiles": "AFTN logs",
+    "lastAftn": "Last message filed"
   },
   "overview": {
     "title": "Dashboard",
@@ -755,9 +760,10 @@
     "source": {
       "minutes": "1-minute data",
       "alarms": "Alarms",
-      "reports": "Reports (METAR, MET REPORT, TAF)"
+      "reports": "Reports (METAR, MET REPORT, TAF)",
+      "aftn": "AFTN messages"
     },
-    "sourcesHint": "Reading only alarms or reports is quick and leaves the figures as they are."
+    "sourcesHint": "Reading only alarms, reports or AFTN messages is quick and leaves the figures as they are."
   },
   "settings": {
     "subtitle": "How SIMOLA shows and judges data. Each section is saved on its own and recorded in the audit log; stored minutes never change.",
@@ -1331,7 +1337,8 @@
     "tab": {
       "latest": "Latest",
       "archive": "Daily archive",
-      "search": "Search"
+      "search": "Search",
+      "aftn": "AFTN"
     },
     "type": {
       "metar": "METAR / SPECI",
@@ -1362,7 +1369,40 @@
     "tooLong": "Choose at most {n} days.",
     "found": "{n} report found | {n} reports found",
     "noneFound": "No report matches.",
-    "more": "Show more ({n} left)"
+    "more": "Show more ({n} left)",
+    "aftn": {
+      "sent": "AFTN {time}",
+      "sentTitle": "Handed to AFTN at {time} UTC by {cdp}, channel {channel}",
+      "copies": "sent {n} times",
+      "waiting": "AFTN: waiting",
+      "waitingTitle": "No AFTN message yet. It counts as not sent if none is filed within 10 minutes of issue.",
+      "notSent": "Not sent over AFTN",
+      "notSentTitle": "Neither CDP's AFTN log has this report within 30 minutes of issue.",
+      "unknown": "AFTN: unknown",
+      "unknownTitle": "The default CDP's AFTN log for this time couldn't be read, and no CDP shows it sent.",
+      "summary": "AFTN: {sent} of {total} sent",
+      "summaryNotSent": "{n} not sent",
+      "summaryWaiting": "{n} waiting",
+      "summaryUnknown": "{n} unknown",
+      "onlyNotSent": "Only not sent over AFTN",
+      "noneNotSent": "Every report of this kind on this day was sent over AFTN.",
+      "messagesHint": "What each CDP handed to AFTN on this day, as its AFTN log has it. SIMOLA can't see whether the message switch or the recipients received a message.",
+      "noLog": "{cdp}: no AFTN log for this day",
+      "fileCount": "{cdp}: {n} message | {cdp}: {n} messages",
+      "onlyUnmatched": "Only messages without a report",
+      "matches": "logged {time}",
+      "noReport": "No matching report",
+      "noReportTitle": "The AWOS logged no report with this text, for example one sent by hand",
+      "noMessages": "No AFTN message on this day.",
+      "filed": "Filing time (UTC)",
+      "channel": "Channel ID",
+      "from": "from {originator}",
+      "notRead": "{cdp}: AFTN log not read for this day",
+      "notChecked": "AFTN: not checked",
+      "notCheckedTitle": "Only another CDP logged this report. AFTN goes out from {cdp}, the default CDP, so it isn't checked.",
+      "summaryNotChecked": "{n} not checked",
+      "otherCdpTitle": "AFTN should go out from {sender} only. A message from {cdp} means something is wrong."
+    }
   },
   "quality": {
     "title": "Data quality",

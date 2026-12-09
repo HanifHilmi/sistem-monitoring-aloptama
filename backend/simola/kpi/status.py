@@ -240,7 +240,7 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
 async def file_sources(
     conn: AsyncConnection, system: System, now: datetime, kind: str = "alarms"
 ) -> list[dict[str, Any]]:
-    """The alarm (R3.1) or report (R3.2) file readers, one per CDP, for the health page. An alarm file exists only
+    """The alarm (R3.1), report (R3.2) or AFTN (R3.12) file readers, one per CDP, for the health page. An alarm file exists only
     on days with an alarm, so the last row may be days old: only the last successful read says whether it works."""
     th = await thresholds(conn)
     rows = (
