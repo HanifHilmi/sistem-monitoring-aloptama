@@ -35,6 +35,8 @@ onMounted(async () => {
   try {
     const codes = (await api.systems()).map((s) => s.code)
     systems.value = await Promise.all(codes.map((c) => display.system(c)))
+    live.setSystems(codes) // every system's menu shows its own live state
+    void live.refresh()
   } catch {
     /* shown by views */
   }

@@ -30,7 +30,7 @@ onMounted(async () => {
 })
 const name = (code: string) => display.systems[code]?.name[lc.value] ?? code
 const TONE = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' } as const
-const tone = computed(() => (live.systemCode === admin.system ? live.tone : null))
+const tone = computed(() => live.toneFor(admin.system))
 
 function choose(code: string, close: () => void) {
   admin.system = code

@@ -44,6 +44,18 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await expectNoPageScroll(page)
   })
 
+  test('each system’s menu shows its own state, wherever you are', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'the system menus are in the top bar on wider screens')
+    await page.addInitScript(offline)
+    await page.goto('/systems/WIDN-CAT3') // on WIDN's board, WIDB's menu still shows WIDB's state
+    const tones = page.getByTestId('system-menu').getByTestId('system-tone')
+    await expect(tones).toHaveCount(2)
+    await expect(tones.nth(1)).toHaveAttribute('data-tone', 'bad') // WIDB: no connection
+    await page.goto(WIDB) // and on WIDB's, WIDN's menu still shows WIDN's
+    await expect(tones).toHaveCount(2)
+    await expect(tones.first()).not.toHaveAttribute('data-tone', 'bad')
+  })
+
   test('reports as logged, without AFTN, for signed-in users too', async ({ page, t }) => {
     await page.goto('/login')
     await signIn(page, t)

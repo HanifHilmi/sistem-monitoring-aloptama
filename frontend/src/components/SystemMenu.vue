@@ -26,7 +26,8 @@ const live = useLiveStore()
 const open = ref(false)
 const mine = computed(() => !props.soon && live.systemCode === props.code)
 const TONE = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' } as const
-const tone = computed(() => (mine.value ? live.tone : null))
+// every system's own live state, wherever you are (not only the system on screen)
+const tone = computed(() => (props.soon ? null : live.toneFor(props.code)))
 </script>
 
 <template>
@@ -52,7 +53,14 @@ const tone = computed(() => (mine.value ? live.tone : null))
         :aria-expanded="open"
         @click="toggle"
       >
-        <span v-if="tone" class="h-2 w-2 rounded-full" :class="TONE[tone]" aria-hidden="true" />
+        <span
+          v-if="tone"
+          class="h-2 w-2 rounded-full"
+          :class="TONE[tone]"
+          aria-hidden="true"
+          data-testid="system-tone"
+          :data-tone="tone"
+        />
         {{ label }}
         <span class="text-[0.625rem]" aria-hidden="true">▾</span>
       </button>
