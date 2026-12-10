@@ -56,6 +56,54 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await expect(tones.first()).not.toHaveAttribute('data-tone', 'bad')
   })
 
+  test('moving between the systems through the menus shows the system you chose', async ({
+    page,
+    t,
+    isMobile,
+  }) => {
+    // the top-bar menus on wider screens, the ☰ menu on phones
+    const go = async (to: string, quick = false) => {
+      if (isMobile) {
+        await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
+        await page.locator(`#mobile-nav a[href="${to}"]`).click({ noWaitAfter: quick })
+      } else {
+        const system = to.includes('WIDB-CAT1') ? 1 : 0
+        await page.getByTestId('system-menu').nth(system).getByRole('button').first().click()
+        await page.locator(`[role="menuitem"][href="${to}"]`).click({ noWaitAfter: quick })
+      }
+    }
+    const heading = page.getByRole('heading', { level: 1 })
+    const notFound = page.getByText(t('site.notFound'))
+    // a Runway page to a Runway page, on the other system and back
+    await page.goto('/systems/WIDN-CAT3/sites/04')
+    await expect(heading).toContainText('04')
+    await go('/systems/WIDB-CAT1/sites/21')
+    await expect(heading).toContainText('Runway 21')
+    await expect(notFound).toHaveCount(0)
+    await go('/systems/WIDN-CAT3/sites/22')
+    await expect(heading).toContainText('22')
+    await expect(notFound).toHaveCount(0)
+    // a board to a board: the figures and the sites of the system chosen
+    await go('/systems/WIDN-CAT3')
+    const strip = page.getByRole('region', { name: t('board.kpis') })
+    await expect(strip).toContainText(t('kpi.olaHint'))
+    await go('/systems/WIDB-CAT1')
+    await expect(strip.locator(':scope > div')).toHaveCount(4)
+    await expect(strip).toContainText(t('kpi.olaHintOne'))
+    await expect(page.getByRole('grid').first()).toContainText('Runway 21')
+    await expect(page.getByRole('grid').first()).not.toContainText('Runway 04')
+    // quickly back and forth, ending on WIDB's Runway 21
+    for (const to of [
+      '/systems/WIDN-CAT3/sites/04',
+      '/systems/WIDB-CAT1/sites/21',
+      '/systems/WIDN-CAT3/sites/22',
+    ])
+      await go(to, true)
+    await go('/systems/WIDB-CAT1/sites/21', true)
+    await expect(heading).toContainText('Runway 21')
+    await expect(notFound).toHaveCount(0)
+  })
+
   test('reports as logged, without AFTN, for signed-in users too', async ({ page, t }) => {
     await page.goto('/login')
     await signIn(page, t)

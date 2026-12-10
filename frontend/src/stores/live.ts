@@ -16,24 +16,52 @@ export const useLiveStore = defineStore('live', () => {
   // Every other system's status too, so each system's menu shows its own state wherever you are.
   const codes = ref<string[]>([])
   const others = ref<Record<string, StatusResponse>>({})
+  // Whether `problems` already holds the system on screen's list (not yet, just after moving to another system).
+  const problemsReady = ref(false)
+  const problemsOf: Record<string, Problem[]> = {}
+  let runs = 0
 
   function setSystems(list: string[]) {
     codes.value = list
   }
 
+  /**
+   * Move the live state to another system (the one on screen). The previous system's status and problems never
+   * stay on screen under the new one: its status already read for its menu shows at once, its problems once read.
+   */
+  function show(code: string) {
+    if (code === systemCode.value) return
+    if (status.value) others.value = { ...others.value, [systemCode.value]: status.value }
+    if (problemsReady.value) problemsOf[systemCode.value] = problems.value
+    systemCode.value = code
+    status.value = others.value[code] ?? null
+    problems.value = problemsOf[code] ?? []
+    problemsReady.value = code in problemsOf
+    error.value = false
+    void refresh()
+  }
+
   async function refresh() {
-    const rest = codes.value.filter((c) => c !== systemCode.value)
+    // Only the latest refresh counts: an answer arriving late, after moving to another system or after a newer
+    // refresh started, is dropped (it would show the previous system's state under the new one).
+    const run = ++runs
+    const code = systemCode.value
+    const rest = codes.value.filter((c) => c !== code)
     const elsewhere = Promise.all(rest.map((c) => api.status(c).catch(() => null)))
     try {
-      const [s, p] = await Promise.all([api.status(systemCode.value), api.problems(systemCode.value)])
+      const [s, p] = await Promise.all([api.status(code), api.problems(code)])
+      if (run !== runs) return
       status.value = s
       problems.value = p.problems
+      problemsReady.value = true
       error.value = false
       updatedAt.value = new Date()
     } catch {
+      if (run !== runs) return
       error.value = true
     }
     const got = await elsewhere
+    if (run !== runs) return
     others.value = Object.fromEntries(rest.flatMap((c, i) => (got[i] ? [[c, got[i] as StatusResponse]] : [])))
   }
 
@@ -70,9 +98,11 @@ export const useLiveStore = defineStore('live', () => {
     systemCode,
     status,
     problems,
+    problemsReady,
     error,
     updatedAt,
     refresh,
+    show,
     componentsValid,
     componentsTotal,
     worst,

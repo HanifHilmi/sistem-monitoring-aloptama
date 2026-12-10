@@ -50,11 +50,10 @@ const routeCode = computed(() =>
       ? admin.system
       : DEFAULT_SYSTEM,
 )
-watch(routeCode, (c) => {
-  if (live.systemCode === c) return
-  live.systemCode = c
-  void live.refresh()
-})
+watch(routeCode, (c) => live.show(c))
+// A page starts afresh when you move to another system (a Runway page to the other system's Runway page, Reports to
+// Reports): nothing of the previous system's stays on it, and its loading starts again for the system chosen.
+const pageKey = computed(() => (typeof route.params.code === 'string' ? route.params.code : ''))
 usePolling(() => live.refresh(), 30_000)
 // Signing in or out changes what the Problems list holds (AWOS alarms, pending suspects): refresh it at once.
 watch(
@@ -231,7 +230,7 @@ const upcoming = computed(() =>
       class="mx-auto w-full flex-1 px-3 sm:px-5"
       :class="wall ? 'max-w-none py-3' : 'max-w-[100rem] py-4 sm:py-5'"
     >
-      <RouterView />
+      <RouterView :key="pageKey" />
     </main>
     <footer v-if="!wall" class="border-t border-line px-5 py-2.5 text-center text-[0.6875rem] text-ink-3">
       {{ t('app.footer') }} ·
