@@ -6,9 +6,9 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 1.9 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29) |
-| **Date** | 2026-11-29 |
+| **Version** | 2.0 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10) |
+| **Date** | 2026-12-10 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
 | **Related documents** | `ASSESSMENT.md` (existing-system assessment; private, not in the public repository) · [`QUESTIONS.md`](QUESTIONS.md) (Stage 3 decisions) |
@@ -29,6 +29,7 @@
 | 1.7 | 2026-11-21 | Product Owner (recorded by Claude) | **Hostnames moved to `stamet-rhf.com`** (A5, OPEN-15, §12.1, §12.4, §14.6): production is `simola.stamet-rhf.com` and staging `simola-staging.stamet-rhf.com`, still behind Cloudflare Access with the same email allow-list. The new domain has its own Cloudflare account with its own tunnel and Access setup; a second `cloudflared` host service connects it. The old `hilmihanif.my.id` names get permanent redirects: each SIMOLA name to its new name, and `rhf-monitoring` to production (the deferred §14.6 step 4). No requirement IDs change |
 | 1.8 | 2026-11-22 | Product Owner (recorded by Claude) | **Backups on request** written into the requirements, as accepted with v1.3 (decided 2026-11-04): NFR-BAK-001, NFR-BAK-002, NFR-BAK-004, SM-5, PG-5, §9.6, §11.9, §12.8. A backup is made only when the Product Owner asks, with no schedule, and every backup is kept until removed by hand; the RPO target and the 7/4/12 retention go, the quarterly restore drill and RTO ≤ 4 h stay. Off-host copy still open (OPEN-01). No requirement IDs change |
 | 1.9 | 2026-11-29 | Product Owner (recorded by Claude) | **AFTN check** (release R3.12, before Tambelan). For each issued report, SIMOLA shows whether the AWOS handed it to AFTN, when and by which CDP, and the Problems panel warns when reports are not going out. A read-only study of CDP1's files found 365 reports issued from 2 to 5 November 2026 that were never sent, with no AWOS alarm. New: FR-ING-015, FR-RPT-005, FR-RPT-006, E16, E17. Changed: FR-ING-010 (source "AFTN"), FR-DSH-010 (two items), FR-EXP-001 (item 9), §5.4 (one row), §17.2 (order). `[D:AFTN-D1]`…`[D:AFTN-D8]` are the decisions in `docs/design/aftn.md` §3, taken as recommended on 2026-11-29; `[D:AFTN-D9]` (2026-11-30): AFTN goes out from the default CDP only, so only its reports are checked and a message from another CDP is a fault. No existing requirement ID changes |
+| 2.0 | 2026-12-10 | Product Owner (recorded by Claude) | **AWOS CAT.I Tambelan, WIDB** (Post-MVP A). Tambelan is a remote island on Starlink with unstable electricity, so SIMOLA doesn't mount its share: it fetches WIDB's files from the AWOS's own web page over its own Tailscale device every 2 minutes, keeps a copy and reads it. Nothing is lost when the link drops; when contact returns, the missed files are fetched and each gap gets its cause from the files (Starlink down, airport power down, DCP or sensors down). Same SLA/OLA as WIDN with one site, no AFTN check. New: FR-ING-016, FR-ING-017, §9.2.1, E18–E20. Changed: §7.3.1 (`M(P)`), FR-KPI-003, FR-KPI-009, FR-ING-001, -002, -007, -008, -009, -013, -015, FR-DSH-003, FR-DSH-010 (three items), FR-RPT-005, FR-EXP-001 (items 9 and 10), §6.3, §11.7, §12.9 (H-5), §16.2, §17.2, F4b, glossary. `[D:WIDB-T1]`…`[D:WIDB-T11]` are the Product Owner's decisions and `[D:WIDB-P1]`…`[D:WIDB-P7]` the details approved with them, in `docs/design/tambelan.md` §3 and §5 (2026-12-10). No existing requirement ID changes |
 
 ### 1.2 How to read this document
 
@@ -312,7 +313,7 @@ The MVP is **AWOS CAT.III WIDN** with everything below **[D:A1]** **[D:A3]**:
 
 | Item | Planned phase | Decision |
 |---|---|---|
-| AWOS CAT.I Tambelan | Post-MVP | [D:A2] [D:F4b] |
+| AWOS CAT.I Tambelan, WIDB | Post-MVP A: design approved 2026-12-10 (`docs/design/tambelan.md`) | [D:A2] [D:F4b] |
 | AWS Digi, AWS Lagoi / Pekan Arba, ARG rain gauges | Post-MVP | [D:A2]; data source [O:02] |
 | Push notifications (Telegram, email, etc.) | Later phase | [D:D1] |
 | Maintenance/incident log and "adjusted" KPIs | Later phase | [D:B10] |
@@ -440,7 +441,7 @@ All times are UTC, at **minute resolution**. A minute `m` stands for the interva
 |---|---|---|
 | `P = [t₀, t₁)` | Reporting period: **start-inclusive, end-exclusive**, UTC boundaries | [D:B6] |
 | `G` | Freshness grace, default **3 minutes**, Admin-configurable | [P] |
-| `M(P)` | Evaluated minutes: `t₀ ≤ m < min(t₁, now − G)`, and `m ≥ coverage_start`, and the component is in service | [P] |
+| `M(P)` | Evaluated minutes: `t₀ ≤ m < min(t₁, now − G)`, and `m ≥ coverage_start`, and the component is in service. For a system whose CDP files are fetched (FR-ING-016), also `m` ≤ the last minute fetched before an open period without contact: later minutes are *waiting for data* | [P] [D:WIDB-P1] |
 | `N` | `|M(P)|`: expected minutes | — |
 | `DF(c, m)` | **Data flow.** 1 if CDP `c`'s 1-minute file contains a parseable record for minute `m`, else 0. A record whose fields are all missing still counts as data flow (0–3 such minutes per month observed [V]) | [D:B2] [D:OPEN-06] |
 | `PING(c, m)` | **Reachability.** 1 if ≥ 1 probe of `c` succeeded during `m`; 0 if probes ran and all failed; *no sample* if no probe ran | [D:B2] |
@@ -473,8 +474,10 @@ Supported periods: UTC day, ISO week (Monday–Sunday) [P], calendar month, quar
 
 **FR-KPI-003 · Expected minutes and grace** — `Must · R1 · BO-1 · [P]`
 For periods that include the present, evaluation shall stop at `now − G`. Every figure for an open period shows its "as of" time.
+For a system whose files are fetched (FR-ING-016), evaluation also stops at the last minute fetched before an open period without contact. The minutes after it are **waiting for data**: counted neither up nor down until the files arrive, when they are evaluated like any other minute. Every figure that has them shows how many [D:WIDB-P1].
 1. At 10:30:00 UTC with G = 3, today's expected minutes are 627 (00:00–10:26).
 2. Changing G (Admin setting) is audited and affects only open periods.
+3. WIDB, last minute fetched 03:11 UTC and no contact since: at 10:30:00 UTC (G = 3) the day's figures cover 00:00–03:11 (192 minutes) and show 435 minutes waiting for data.
 
 **FR-KPI-004 · SLA (system availability)** — `Must · R1 · BO-1 · [D:B2] [D:B3]`
 SLA shall be computed per §7.3.1. A minute counts as up when **at least one** CDP produced data.
@@ -509,7 +512,9 @@ For any scope (system, CDP, site, component) and period, the engine shall list c
 - mandatory field missing;
 - flagged;
 - confirmed detection;
-- CDP not producing data.
+- CDP not producing data. For a fetched CDP, this cause is the one FR-ING-017 records: airport power down, or DCP or sensors down [D:WIDB-T7] [D:WIDB-T8].
+
+For a fetched CDP, periods without contact whose data arrived later are listed too, as "Starlink down", with no minutes lost.
 1. Interval durations for a period add up exactly to its missing minutes.
 
 **FR-KPI-010 · Definitions page** — `Should · R3 · BO-1 · [P]`
@@ -520,7 +525,7 @@ A public page shall explain each KPI in Indonesian and English, including curren
 ### 7.4 Ingestion (FR-ING)
 
 **FR-ING-001 · Read both CDPs independently (read-only)** — `Must · R1 · BO-1 · [D:B5]`
-In each cycle (≤ 60 s), the worker shall read the current-day 1-minute file from **each** CDP share independently. A failure on one CDP shall not delay or block the other. Shares are mounted read-only (NFR-SEC-006).
+In each cycle (≤ 60 s), the worker shall read the current-day 1-minute file from **each** CDP share independently. A failure on one CDP shall not delay or block the other. Shares are mounted read-only (NFR-SEC-006). A CDP whose files are fetched over HTTP (FR-ING-016) is read from the copy SIMOLA keeps; the copy takes the share's place here and in FR-ING-006, FR-ING-008, FR-ING-009 and FR-ING-013 [D:WIDB-T5].
 1. With CDP1's share unavailable, CDP2's data is still ingested, and CDP1 shows "source unavailable" in the Problems panel.
 2. The ingestion process has no write access to the shares (verified in deployment tests).
 
@@ -538,6 +543,8 @@ Token rules:
 - The gust rule is kept [V]: if WS/WD is missing, gust is missing; otherwise a missing gust becomes 0.
 
 Lines with an unparseable timestamp are skipped and counted.
+
+WIDB's file has the same format with one station, `21`, and 11 fields at its own positions: WS, WD, WGS, WGD, TEMP, DEWP, RH, QNH, DA, RA, SOL (§9.2.1) [V]. A line dated a day other than the file's (a clock reset to 1970, say) is dropped and counted, like a future time (E5) [D:WIDB-P7].
 1. Golden-file tests with at least 3 real daily files pass (including the 2026-11-03 files with gaps).
 2. For every rule kept from v2, the output is identical to v2's parser on the same files.
 
@@ -562,7 +569,7 @@ Each cycle shall re-read the whole current-day file, and the previous day's file
 **FR-ING-007 · Network probes** — `Must · R1 · BO-2 · [D:B2]`
 The worker shall probe each CDP every 15 s [P] using an explicitly configured method. Default: TCP connect to the SMB port 445, which is the service SIMOLA depends on [P]. ICMP is optional and needs a ping binary plus the `NET_RAW` capability. (v2 claimed "ICMP first", but its image has no `ping` binary, so every v2 probe was a TCP connect to ports 80/443/22/2049 [V].)
 
-For each CDP and minute it stores: probes attempted, probes succeeded, minimum round-trip time, method, and last error. Probes never feed SLA.
+For each CDP and minute it stores: probes attempted, probes succeeded, minimum round-trip time, method, and last error. Probes never feed SLA. For a fetched CDP (FR-ING-016) the probe is a TCP connect to the web page's port through SIMOLA's Tailscale, every 15 s [D:WIDB-P3].
 1. A healthy minute has about 4 attempts and 4 successes.
 2. A worker outage leaves "no sample" minutes, which are not counted as failures.
 3. The configured probe method is shown on the health page (Viewer+).
@@ -572,7 +579,7 @@ The worker shall read `alarm/091ALARM.<YYYYMMDD>.dat` from both CDPs. The file i
 - Fields are trimmed, including trailing tabs [V].
 - Timestamps are treated as **UTC** [I] [O:11].
 - Identical rows from both CDPs are stored once, recording which CDPs reported them.
-- Alarms are mapped to a site/component through an Admin-editable table. Seed mapping from the AWOS message text [I]: `DCPA*` → RWY 04, `DCPB*` → Middle, `DCPC*` → RWY 22.
+- Alarms are mapped to a site/component through an Admin-editable table. Seed mapping from the AWOS message text [I]: `DCPA*` → RWY 04, `DCPB*` → Middle, `DCPC*` → RWY 22. WIDB: `000ALARM.<date>.dat` with the same columns, `DCPA*` → Runway 21 [V].
 1. Re-reading a file creates no duplicates.
 2. The 2026-11-03 `DCP*_Missing` alarms (10:43 UTC) appear next to the 10:38–10:54 data gap on the timeline.
 
@@ -582,7 +589,7 @@ The worker shall read, from both CDPs:
 - `reports/METREPORT.<date>.log`;
 - `reports/TAF.<date>.log`.
 
-It skips header lines and stores each issued report with its log timestamp (UTC), type, raw text and source CDP(s). Duplicates across CDPs are stored once.
+It skips header lines and stores each issued report with its log timestamp (UTC), type, raw text and source CDP(s). Duplicates across CDPs are stored once. WIDB's METAR and MET REPORT logs have the same format [V] [D:WIDB-T3].
 1. Every METAR line in a reference day's file appears exactly once.
 
 **FR-ING-010 · Reprocess jobs** — `Must · R1 (command line) / R2 (Admin UI) · BO-1, BO-5 · [V] D-15`
@@ -610,7 +617,7 @@ For each source, the system shall track:
 - last successful read and last record time;
 - lag behind now;
 - parse warnings;
-- share availability.
+- share availability; for a fetched CDP, the last successful fetch, its age and the contact state (FR-ING-016, FR-ING-017).
 
 These feed the Problems panel and the health page.
 1. Unmounting a share raises "source unavailable" within 2 cycles.
@@ -632,9 +639,32 @@ The worker shall read `reports/AFTN.<date>.log` from both CDPs on the report rea
 - filing time (UTC, to the minute) and originator;
 - bulletin heading and text.
 
-A message the AWOS has not finished writing is read again in the next cycle. The history is loaded by a reprocess job with the source "AFTN" (FR-ING-010).
+A message the AWOS has not finished writing is read again in the next cycle. The history is loaded by a reprocess job with the source "AFTN" (FR-ING-010). Only for systems that send AFTN (WIDN): WIDB doesn't use AFTN, and its AFTN log is not read [D:WIDB-T2].
 1. Every message in a reference day's file is stored exactly once per CDP.
 2. A message filed just after midnight is matched to a report issued just before it (FR-RPT-005).
+
+**FR-ING-016 · Fetch a CDP's files over HTTP** — `Must · Post-MVP A · BO-1, BO-2 · [D:F4b] [D:WIDB-T5] [D:WIDB-T6] [D:WIDB-P5] [D:WIDB-P6] [D:WIDB-P7]`
+For a CDP whose share can't be mounted (WIDB's: a remote island on Starlink, with unstable electricity), the worker shall fetch the files from the AWOS's own web page through SIMOLA's own Tailscale device, keep a copy, and read the copy:
+- today's 1-minute file every 2 minutes; the alarm, METAR and MET REPORT logs every 10 minutes; yesterday's files again for the first hours of a new day (FR-ING-006);
+- each request has a 30 s limit, requests to one CDP never overlap, and a slow answer never delays another system;
+- an answer counts only if it is the expected file: a 1-minute file's header must name the station (`One Minute Report for WIDB`). Anything else, an error page for example, is a failed fetch;
+- the latest copy of each day is kept in the environment's data folder, so a reprocess reads it without fetching again. If a newly fetched file is shorter than the kept copy, both are kept and a warning is logged;
+- the Tailscale device accepts no routes and advertises none, and an access rule lets it reach only the CDP's web page (port 80). Each environment has its own device and key, entered by the Product Owner (H-5);
+- the history is fetched by a job that walks the web page's file lists from 1 May 2025, one file at a time with a pause between them [D:WIDB-T10].
+1. With the web page unreachable, the worker keeps running and WIDN's ingestion is not delayed.
+2. A fetched file and the same file copied from the CDP give the same stored minutes.
+3. An answer that is not a 1-minute file stores nothing and counts as a failed fetch.
+
+**FR-ING-017 · Contact periods and gap causes** — `Must · Post-MVP A · BO-1, BO-2 · [D:WIDB-T7] [D:WIDB-T8]`
+For a fetched CDP, the system shall log every period without contact: from the last successful fetch to the next one. When contact returns, the worker fetches every missed day, oldest first, from the web page's file lists, and records the cause of each minute without data:
+- no contact, and the files have lines for those minutes: **Starlink down**. The minutes count as data; the SLA is not lowered;
+- no contact, and no lines: **airport power down**. The SLA is lowered;
+- contact, and no lines: **DCP or sensors down**. The SLA is lowered;
+- a line whose values are all missing keeps its meaning from §7.3.1: SLA up, DCP and sensors down.
+
+A period can be split where the lines stop: lines until 05:00 and none after means Starlink went first and the electricity after it.
+1. A 3-hour period without contact, whose files have lines for the first hour only, shows 1 hour "Starlink down" and 2 hours "airport power down", and the SLA loses 2 hours.
+2. Fetching the missed days twice changes nothing.
 
 ---
 
@@ -701,7 +731,8 @@ For each CDP, show:
 - current data-flow status (producing data / not producing / unknown);
 - last data minute;
 - current reachability;
-- per-node uptime and reachability for the period.
+- per-node uptime and reachability for the period;
+- for a fetched CDP: the contact state, "No connection since *hh:mm*" when there is none (FR-ING-017) [D:WIDB-P1] [D:WIDB-P3].
 
 IP addresses and share paths are shown to Viewers and Admins only.
 
@@ -756,7 +787,12 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | Reports not sent over AFTN (Viewer/Admin) [D:AFTN-D4] | ≥ 1 report "not sent" (FR-RPT-005) in the last 24 h: count, linking to them | Major |
 | AFTN not sending (Viewer/Admin) [D:AFTN-D4] | the last 2 or more issued reports "not sent", and nothing sent since: "nothing sent since *hh:mm*" | Critical |
 | AFTN sent from another CDP (Viewer/Admin) [D:AFTN-D9] | ≥ 1 AFTN message filed by a CDP other than the default CDP in the last 24 h: count, linking to the day's messages | Major |
+| No connection with a fetched CDP (WIDB) [D:WIDB-T9] | no successful fetch: "WIDB: no connection since *hh:mm*, possibly a power cut or an internet outage". From 15 min on, WIDB's screens say so (E18) | Major after 1 h, Critical after 24 h |
+| Fetched CDP not producing data while it answers (WIDB) [D:WIDB-P2] | > 6 min: "WIDB: no data since *hh:mm*, the AWOS answers" | Critical |
+| Fetched CDP ingestion stale (WIDB) [D:WIDB-P2] | lag > 8 min | Major |
 | Calibration overdue | any | Minor |
+
+For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes.
 
 Each item links to its detail. Resolved items disappear automatically. There are no push notifications [D:D1].
 1. In staging, an injected fault appears within the SM-4 target.
@@ -813,7 +849,7 @@ For Viewers and Admins, every report in Latest, the daily archive and search sho
 - **unknown**: no CDP shows it sent, and the default CDP's AFTN log for that time could not be read.
 - **not checked**: only a CDP other than the default CDP (CDP1) logged the report. AFTN goes out from the default CDP only [D:AFTN-D9], so these reports are not counted anywhere.
 
-The archive shows "*x* of *y* sent" for the day (reports not checked left out) and can be filtered to "not sent". The status is worked out when it is shown, so a reprocess or a late file changes it without editing any report. The public sees the reports without it. SIMOLA cannot see whether the message switch or the recipients received a message.
+The archive shows "*x* of *y* sent" for the day (reports not checked left out) and can be filtered to "not sent". The status is worked out when it is shown, so a reprocess or a late file changes it without editing any report. The public sees the reports without it. SIMOLA cannot see whether the message switch or the recipients received a message. Only for systems that send AFTN: WIDB's reports show no AFTN status [D:WIDB-T2] [D:WIDB-T3].
 1. On 3 November 2026 no report shows "sent".
 2. With CDP1's share unavailable, a report from that time shows "unknown" unless CDP2 shows it sent; with CDP2's share unavailable, statuses are unchanged.
 3. A report only CDP2 logged shows "not checked".
@@ -836,7 +872,8 @@ For a system and a UTC calendar month, generate a PDF in Indonesian or English (
 6. Alarm summary: counts by type, most frequent alarm names.
 7. Data-quality summary (FR-DQ-008).
 8. Calibration status table.
-9. AFTN: reports sent over AFTN, *x* of *y* (*p* %), and the longest run not sent (FR-RPT-005) [D:AFTN-D7]; messages sent from another CDP, if any [D:AFTN-D9].
+9. AFTN, for systems that send AFTN: reports sent over AFTN, *x* of *y* (*p* %), and the longest run not sent (FR-RPT-005) [D:AFTN-D7]; messages sent from another CDP, if any [D:AFTN-D9].
+10. For a fetched CDP (WIDB): the periods without connection with their causes (FR-ING-017), and the minutes still waiting for data, if any [D:WIDB-P1].
 
 Acceptance:
 - Every figure equals the dashboard for the same month.
@@ -1075,6 +1112,9 @@ sequenceDiagram
 | E15 | Last Admin attempts self-deactivation | Rejected | FR-AUTH-007 |
 | E16 | No AFTN log for a day, while the report logs are there | The day's reports show "not sent", and the day's AFTN messages say "no AFTN log for this day" | FR-RPT-005, FR-RPT-006 |
 | E17 | A CDP's AFTN log can't be read | The default CDP's: reports from that time show "unknown" unless the other CDP sent them. Another CDP's: statuses are unchanged. Ingestion health shows the source unavailable | FR-ING-013, FR-RPT-005 |
+| E18 | No connection with a fetched CDP (WIDB) | Minutes after the last one fetched are "waiting for data". After 15 min, WIDB's screens say: "No connection since *hh:mm*: possibly a power cut or an internet outage at the airport. The missing data will be filled in when the connection returns." (Indonesian: "Tidak ada koneksi sejak *hh:mm*: kemungkinan listrik padam atau internet terputus di bandara. Data yang hilang akan diisi setelah koneksi kembali.") When contact returns, the missed days are fetched and each gap gets its cause | FR-ING-016, FR-ING-017, FR-KPI-003, FR-DSH-010 [D:WIDB-P1] |
+| E19 | A fetched file is shorter than the copy kept (cut short by a power cut, say) | Both are kept, a warning is logged, and the minutes already stored stay | FR-ING-016 [D:WIDB-P6] |
+| E20 | Lines dated a day other than the file's (clock reset) | Dropped and counted as parse warnings | FR-ING-002 [D:WIDB-P7] |
 
 ---
 
@@ -1119,6 +1159,14 @@ sequenceDiagram
 
 CDP nodes: CDP1 (preferred [D:OPEN-07]) and CDP2. Their addresses and share paths are deployment configuration, not product data.
 Alarm prefix mapping seed [I]: `DCPA` → RWY 04, `DCPB` → Middle, `DCPC` → RWY 22. **Note:** v2's `sites.file_prefixes` has DCPB/DCPC the other way round. The AWOS alarm text is taken as authoritative [I] (ASSESSMENT D-14).
+
+#### 9.2.1 Seed data: AWOS CAT.I WIDB (Post-MVP A) [V] [D:WIDB-T1]
+
+| Site (code / WIDB station) | Components (6) | Fields |
+|---|---|---|
+| Runway 21 (`RWY21` / `21`) | DCP, ATRH, BARO, ANEM, RAIN, SOLR | ATRH: TEMP, DEWP, RH · BARO: QNH, DA · ANEM: WS, WD, WGS, WGD · RAIN: RA · SOLR: SOL |
+
+System `WIDB-CAT1`, a new system type AWOS CAT.I with the SLA/OLA profile. Its minutes go into the same tables as WIDN's, whose columns include all 11 of its fields [D:WIDB-P4]. Mandatory fields as WIDN's defaults; every component counts [D:WIDB-T4]. No visibility sensor, ceilometer or present-weather sensor [V]. One CDP, CDP1; its address is deployment configuration. Alarm prefix: `DCPA` → Runway 21 [V]. Coverage starts on 1 May 2025 [D:WIDB-T10].
 
 ### 9.3 Entity relationships [P]
 
@@ -1445,7 +1493,7 @@ Implements FR-AUTH-001…007. The mechanism [P]:
 | CDP network probes | Outbound | TCP connect (445) [P]; ICMP optional | MVP | [D:B2] |
 | Cloudflare Tunnel / Access | Inbound edge | HTTPS | MVP | [D:G1]; Access for staging [P] |
 | Off-host backup destination | Outbound | Depends on choice (S3 API, rclone remote, SSH) | MVP | [O:01] |
-| AWOS CAT.I Tambelan CDP | Read | Share over Tailscale/VPN | Post-MVP | [D:F4b] |
+| AWOS CAT.I Tambelan (WIDB) CDP | Read | HTTP GET from the AWOS web page, over SIMOLA's own Tailscale device (FR-ING-016) | Post-MVP A | [D:F4b] [D:WIDB-T5] |
 | AWS Lagoi / Pekan Arba, ARG | Subscribe | MQTT (BMKG broker, as in v1) | Post-MVP | [O:02] |
 | AWS Digi | Read | HTTP login + WebSocket real-time (as in v1) | Post-MVP | [V] v1 |
 
@@ -1584,7 +1632,7 @@ These are host-level changes that SIMOLA depends on. They are **not** performed 
 | H-2 | Create bind-mount directories for SIMOLA databases | §12.3 |
 | H-3 | Add Cloudflare Tunnel public hostnames and Access policies | §12.4 |
 | H-4 | Configure the off-host backup destination credentials | OPEN-01 |
-| H-5 | (Post-MVP) Tailscale/VPN route to the Tambelan CDP | [D:F4b] |
+| H-5 | (Post-MVP A) Tailscale for WIDB, done by the Product Owner in the Tailscale admin: a tag for SIMOLA, one single-use key per environment entered in Coolify as a secret, and an access rule letting that tag reach only WIDB's CDP web page (port 80) | [D:F4b] [D:WIDB-T5] |
 
 ---
 
@@ -1827,7 +1875,7 @@ A release (R1, R2, R3) is accepted when:
 | GitHub (repository, Actions) | Source, CI | Product Owner |
 | Off-host backup destination | Backups | Free or already-owned [D:AS-6]; to be chosen [O:01] |
 | BMKG MQTT broker | AWS/ARG (post-MVP) | BMKG [O:02] |
-| Tailscale / VPN to Tambelan | CAT.I (post-MVP) | Station [D:F4b] |
+| Tailscale to WIDB's CDP; the station's Starlink and electricity | CAT.I (Post-MVP A) | Tailscale: Product Owner [D:F4b]; Starlink and electricity: station |
 
 ### 16.3 Known constraints
 
@@ -1864,7 +1912,7 @@ Order decided: **the AFTN check first**, then **Tambelan CAT.I**, then AWS/ARG [
 | Phase | Scope | Notes |
 |---|---|---|
 | R3.12 | **AFTN check** for AWOS CAT.III | FR-ING-015, FR-RPT-005, FR-RPT-006. Design: `docs/design/aftn.md` |
-| Post-MVP A | **AWOS CAT.I Tambelan** (1 CDP, 1 site) | Data over Tailscale/VPN [D:F4b]. Reuses the AWOS file adapter with a CAT.I profile. Detailed requirements written at the start of the phase |
+| Post-MVP A | **AWOS CAT.I Tambelan, WIDB** (1 CDP, 1 site) | FR-ING-016, FR-ING-017. Files fetched from the AWOS web page over Tailscale [D:F4b], read by the AWOS file readers with a CAT.I profile. Design: `docs/design/tambelan.md` |
 | Post-MVP B | **AWS Digi**, **AWS Lagoi / Pekan Arba**, **ARG** network | MQTT and HTTP/WebSocket adapters [O:02]. The KPI profile for AWS/ARG (e.g. uptime + validity instead of SLA/OLA) is decided at the start of the phase [P] |
 
 ### 17.3 Future enhancements (unscheduled)
@@ -1899,7 +1947,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | D1 / D2 | Dashboard-only alerts in the MVP; alarms display only |
 | E1 / E3 | Keep all data forever; monthly PDF + CSV exports |
 | F1 / F3 / F5 | Single shared host; staging on the same host; single operator |
-| F4b | Tambelan via Tailscale/VPN |
+| F4b | Tambelan via Tailscale: the AWOS web page, fetched over SIMOLA's own Tailscale device (detailed 2026-12-10, `docs/design/tambelan.md`) |
 | G1 / G2 / G4 | Keep stack; TypeScript; one wide table per system type |
 | OPEN-03 | Technicians = Admin, station head = Viewer; fewer than 10 accounts |
 | OPEN-04 | Import v2 live probe samples as legacy reachability at cutover |
@@ -2005,7 +2053,7 @@ All remaining items tagged **[P]** are approved, changed or rejected together wi
 | **UTC / WIB** | Coordinated Universal Time / Western Indonesia Time (UTC+7) |
 | **Coolify** | Self-hosted deployment platform used on the host |
 | **Cloudflare Tunnel / Access** | Outbound-only tunnel publishing the site / identity-based access gate |
-| **Tailscale** | Mesh VPN; intended path to the Tambelan CDP |
+| **Tailscale** | Mesh VPN; SIMOLA's path to the web page of the Tambelan (WIDB) CDP |
 | **Argon2id** | Password hashing algorithm |
 | **MoSCoW** | Prioritisation: Must, Should, Could, Won't (now) |
 
