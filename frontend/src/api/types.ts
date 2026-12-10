@@ -344,8 +344,8 @@ export interface MinutesResponse {
 
 /**
  * Why minutes were lost (FR-KPI-009). `flagged` and `detection` arrive with data quality in R2. A fetched CDP
- * (WIDB, FR-ING-017) has `power_down` (no connection and no data: the airport's electricity) and `dcp_down`
- * (connection, but no data) instead of `cdp_no_data`, and lists `link_down` (no connection, the data arrived
+ * (WIDB, FR-ING-017) has `power_down` (no connection and no data: a power cut or the CDP stopped) and `dcp_down`
+ * (connection, but no data: the DCP or its connection to the CDP) instead of `cdp_no_data`, and lists `link_down` (no connection, the data arrived
  * later: Starlink) with no minutes lost.
  */
 export type OutageCause =

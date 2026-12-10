@@ -145,8 +145,8 @@
       "field_missing": "Mandatory field missing",
       "flagged": "Flagged",
       "detection": "Confirmed detection",
-      "power_down": "Airport power down",
-      "dcp_down": "DCP or sensors down",
+      "power_down": "Power cut or CDP stopped",
+      "dcp_down": "DCP or its connection to the CDP down",
       "link_down": "Starlink down"
     },
     "minutes": "{n} min",

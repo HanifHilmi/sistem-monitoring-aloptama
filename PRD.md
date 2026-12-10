@@ -6,8 +6,8 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.0 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10) |
+| **Version** | 2.1 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10) |
 | **Date** | 2026-12-10 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
@@ -30,6 +30,7 @@
 | 1.8 | 2026-11-22 | Product Owner (recorded by Claude) | **Backups on request** written into the requirements, as accepted with v1.3 (decided 2026-11-04): NFR-BAK-001, NFR-BAK-002, NFR-BAK-004, SM-5, PG-5, §9.6, §11.9, §12.8. A backup is made only when the Product Owner asks, with no schedule, and every backup is kept until removed by hand; the RPO target and the 7/4/12 retention go, the quarterly restore drill and RTO ≤ 4 h stay. Off-host copy still open (OPEN-01). No requirement IDs change |
 | 1.9 | 2026-11-29 | Product Owner (recorded by Claude) | **AFTN check** (release R3.12, before Tambelan). For each issued report, SIMOLA shows whether the AWOS handed it to AFTN, when and by which CDP, and the Problems panel warns when reports are not going out. A read-only study of CDP1's files found 365 reports issued from 2 to 5 November 2026 that were never sent, with no AWOS alarm. New: FR-ING-015, FR-RPT-005, FR-RPT-006, E16, E17. Changed: FR-ING-010 (source "AFTN"), FR-DSH-010 (two items), FR-EXP-001 (item 9), §5.4 (one row), §17.2 (order). `[D:AFTN-D1]`…`[D:AFTN-D8]` are the decisions in `docs/design/aftn.md` §3, taken as recommended on 2026-11-29; `[D:AFTN-D9]` (2026-11-30): AFTN goes out from the default CDP only, so only its reports are checked and a message from another CDP is a fault. No existing requirement ID changes |
 | 2.0 | 2026-12-10 | Product Owner (recorded by Claude) | **AWOS CAT.I Tambelan, WIDB** (Post-MVP A). Tambelan is a remote island on Starlink with unstable electricity, so SIMOLA doesn't mount its share: it fetches WIDB's files from the AWOS's own web page over its own Tailscale device every 2 minutes, keeps a copy and reads it. Nothing is lost when the link drops; when contact returns, the missed files are fetched and each gap gets its cause from the files (Starlink down, airport power down, DCP or sensors down). Same SLA/OLA as WIDN with one site, no AFTN check. New: FR-ING-016, FR-ING-017, §9.2.1, E18–E20. Changed: §7.3.1 (`M(P)`), FR-KPI-003, FR-KPI-009, FR-ING-001, -002, -007, -008, -009, -013, -015, FR-DSH-003, FR-DSH-010 (three items), FR-RPT-005, FR-EXP-001 (items 9 and 10), §6.3, §11.7, §12.9 (H-5), §16.2, §17.2, F4b, glossary. `[D:WIDB-T1]`…`[D:WIDB-T11]` are the Product Owner's decisions and `[D:WIDB-P1]`…`[D:WIDB-P7]` the details approved with them, in `docs/design/tambelan.md` §3 and §5 (2026-12-10). No existing requirement ID changes |
+| 2.1 | 2026-12-10 | Product Owner (recorded by Claude) | **WIDB's gap causes reworded** [D:WIDB-T12]. The CDP's own alarm log shows that some short gaps happen while the CDP is running but has lost the DCP, and others look like the CDP itself stopping. So "airport power down" becomes **"power cut or CDP stopped"** (no contact and no lines) and "DCP or sensors down" becomes **"DCP or its connection to the CDP down"** (contact but no lines; a failed sensor still leaves a line, counted against that sensor). Wording only: how causes are decided, the figures and the data are unchanged. Changed: §7.3 (the cause list), FR-ING-017 |
 
 ### 1.2 How to read this document
 
@@ -512,7 +513,7 @@ For any scope (system, CDP, site, component) and period, the engine shall list c
 - mandatory field missing;
 - flagged;
 - confirmed detection;
-- CDP not producing data. For a fetched CDP, this cause is the one FR-ING-017 records: airport power down, or DCP or sensors down [D:WIDB-T7] [D:WIDB-T8].
+- CDP not producing data. For a fetched CDP, this cause is the one FR-ING-017 records: power cut or CDP stopped, or DCP or its connection to the CDP down [D:WIDB-T7] [D:WIDB-T8] [D:WIDB-T12].
 
 For a fetched CDP, periods without contact whose data arrived later are listed too, as "Starlink down", with no minutes lost.
 1. Interval durations for a period add up exactly to its missing minutes.
@@ -658,12 +659,12 @@ For a CDP whose share can't be mounted (WIDB's: a remote island on Starlink, wit
 **FR-ING-017 · Contact periods and gap causes** — `Must · Post-MVP A · BO-1, BO-2 · [D:WIDB-T7] [D:WIDB-T8]`
 For a fetched CDP, the system shall log every period without contact: from the last successful fetch to the next one. When contact returns, the worker fetches every missed day, oldest first, from the web page's file lists, and records the cause of each minute without data:
 - no contact, and the files have lines for those minutes: **Starlink down**. The minutes count as data; the SLA is not lowered;
-- no contact, and no lines: **airport power down**. The SLA is lowered;
-- contact, and no lines: **DCP or sensors down**. The SLA is lowered;
+- no contact, and no lines: **power cut or CDP stopped**. The SLA is lowered;
+- contact, and no lines: **DCP or its connection to the CDP down**. The SLA is lowered;
 - a line whose values are all missing keeps its meaning from §7.3.1: SLA up, DCP and sensors down.
 
 A period can be split where the lines stop: lines until 05:00 and none after means Starlink went first and the electricity after it.
-1. A 3-hour period without contact, whose files have lines for the first hour only, shows 1 hour "Starlink down" and 2 hours "airport power down", and the SLA loses 2 hours.
+1. A 3-hour period without contact, whose files have lines for the first hour only, shows 1 hour "Starlink down" and 2 hours "power cut or CDP stopped", and the SLA loses 2 hours.
 2. Fetching the missed days twice changes nothing.
 
 ---

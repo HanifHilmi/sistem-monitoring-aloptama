@@ -7,8 +7,8 @@ fetched.
 
 - While a period is open, the minutes after the last fetch are *waiting for data*: every figure stops at the last
   fetch (FR-KPI-003, D:WIDB-P1). ``figures_now`` gives the "now" the figures use.
-- A minute without a line gets its cause from the periods [D:WIDB-T7, T8]: inside one, the airport's electricity
-  (``power_down``); outside, the DCP or sensors (``dcp_down``). Lines inside one: Starlink (``link_down``), no
+- A minute without a line gets its cause from the periods [D:WIDB-T7, T8]: inside one, a power cut or the CDP
+  stopped (``power_down``); outside, the DCP or its connection to the CDP (``dcp_down``). Lines inside one: Starlink (``link_down``), no
   minute lost. Nothing is stored: a late file or a reprocess just changes the answer.
 - The screens say "no connection" after 15 min; the Problems panel after 1 h (Major), 24 h (Critical) [D:WIDB-T9].
 """

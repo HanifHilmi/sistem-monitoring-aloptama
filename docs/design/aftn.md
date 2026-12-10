@@ -69,7 +69,7 @@ sent is a question for the observers (Q2).
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | Which reports are checked | **All five kinds: METAR, SPECI, MET REPORT, SPECIAL, TAF**, AUTO included. Until the observers answer Q2, AUTO reports that weren't sent are shown but marked AUTO, so they can be told apart |
+| D1 | Which reports are checked | **All five kinds: METAR, SPECI, MET REPORT, SPECIAL, TAF**, AUTO included. AUTO reports that weren't sent are shown as not sent and marked AUTO, so they can be told apart (AUTO reports are meant to go out too: Q2, answered 2026-12-10) |
 | D2 | When a report counts as "not sent" | **No matching message 10 minutes after it was issued.** Until then it shows "waiting". The longest delay seen is 2 minutes. If the AFTN log couldn't be read, the status is "unknown", never "not sent" |
 | D3 | What counts as a match | **The same text (ignoring spaces), filed by either CDP between 5 minutes before and 30 minutes after the report was issued.** Sending crosses midnight into the next day's file, so the reader checks both days |
 | D4 | Problems panel | **Warning (Major):** "*n* reports not sent over AFTN in the last 24 hours", linking to them. **Critical:** "AFTN: nothing sent since *hh:mm*", when two issued reports in a row were not sent and nothing was sent after them. In the November gap the first two unsent reports were issued at 01:57, so this would have shown at about 02:08 |
@@ -133,8 +133,16 @@ the "not sent" filter, the day's AFTN messages, the Problems panel items, and th
 ## 6. Questions for the station (not blocking)
 
 - **Q1:** What happened to AFTN from 2 to 5 November? Were reports sent another way?
+  **Answered (Product Owner, station staff, 2026-12-10):** a fault in the AWOS's connection to AFTN. The reports
+  really didn't go out, so "not sent" is right.
 - **Q2:** Should AUTO reports issued at night go out over AFTN? 129 of the 150 unsent reports on normal days were
-  AUTO.
+  AUTO. **Answered (2026-12-10):** yes, AUTO reports are sent over AFTN too. An AUTO report that wasn't sent counts
+  as not sent and stays marked AUTO (D1, unchanged).
 - **Q3:** Should a routine METAR ever go under the SPECI heading `SPID32`? It happened 135 times.
+  **Answered (2026-12-10):** no. It's an observer's mistake when sending, not intended. SIMOLA still shows headings
+  without judging them (§5); marking a wrong heading is a possible later addition.
 - **Q4:** CDP2's AFTN settings still have the test originator `XXXXYYYY`. Should a technician correct it? It sent
-  two real messages under it (27 May and 8 Oct 2026, §3.1).
+  two real messages under it (27 May and 8 Oct 2026, §3.1). **Answered (2026-12-10):** CDP2 no longer sends over
+  AFTN; for now everything goes out from CDP1 only (as D9). No change now. If CDP2 is ever set to send again, its
+  originator has to be corrected first. (The user dates the change to after 5 October; the log's last CDP2
+  message is on 8 October.)

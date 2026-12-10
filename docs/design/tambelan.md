@@ -91,14 +91,15 @@ STN YYYYMMDD GG MM WS   WD   WGS  WGD  TEMP DEWP RH   QNH   DA    RA    SOL
 | T9 | Warnings | **Nothing for the first 15 minutes without contact** (Starlink drops out briefly). Then shown on WIDB's screens; **Major after 1 hour; Critical after 24 hours** |
 | T10 | History | **From 1 May 2025** |
 | T11 | Who sees it | **As WIDN**, the public page included |
+| T12 | The causes' names (2026-12-10, after Q1 in §8) | **"Power cut or CDP stopped"** (no contact, no lines) and **"DCP or its connection to the CDP down"** (contact, no lines), instead of "Airport electricity down" and "DCP or sensors down": a CDP that stops can take its web page with it, and a failed sensor still leaves a line. Wording only |
 
 ### 3.1 How a gap is sorted
 
 | During the gap | The files fetched afterwards show | Recorded cause | SLA |
 |---|---|---|---|
 | No contact | lines for those minutes | Starlink down | not lowered: the minutes are there |
-| No contact | no lines | Airport electricity down | lowered |
-| Contact | no lines | DCP or sensors down | lowered |
+| No contact | no lines | Power cut or CDP stopped | lowered |
+| Contact | no lines | DCP or its connection to the CDP down | lowered |
 | Contact or not | lines, every value missing | DCP or sensors down | not lowered; DCP and sensors lowered |
 
 A period can be split: for example, lines until 05:00 and none after means Starlink went first and the electricity
@@ -194,5 +195,24 @@ CDP, from, to), and the cause of each gap minute. Nothing existing is dropped (N
 
 - **Q1:** What happens at the station at about 20:30 WIB? Four short gaps of 5–6 minutes started at 13:30–13:31
   UTC: 12 October, 3, 16 and 25 November.
+  **Looked at closer (2026-12-10, the Product Owner asked whether the minutes show `////` or are skipped):** the
+  lines are skipped. The times jump, e.g. 13:29 to 13:35 UTC, and right after each gap the density altitude (DA)
+  shows `/////` for 3–4 minutes while every other field is normal. The same pattern follows 126 of the 137 short
+  gaps (1–30 minutes, 481 minutes in all) since 1 May 2025, at many times of day; 9 of them started at about
+  20:30 WIB. DA being blank afterwards only shows that data had just come back, not where it stopped.
+  **The CDP's own alarm log** (written only on days with alarms: 69 days, the last 13 Oct 2026) splits them. On
+  those days, 30 of 57 short gaps came with the CDP itself logging `DCPA_Missing`, "DCP 21 Communication Error -
+  check connections", about 3.5 minutes in: the CDP was running and had lost the DCP. The other 27 have no alarm;
+  most last 1–3 minutes, shorter than the alarm takes. The 20:30 WIB gap on 12 October lasted 6 minutes with no
+  alarm at all: the CDP wrote neither lines nor an alarm, as if it had stopped itself.
+  **Product Owner (station staff), 2026-12-10:** "there's a problem with the CDP itself". Still to check at the
+  station: the CDP's Windows event log for restarts and scheduled tasks around 13:30 UTC on 12 Oct, 3, 16 and
+  25 Nov, and the connection between the DCP and the CDP for the gaps with `DCPA_Missing`.
+  **For SIMOLA:** these minutes count as lost either way (no data). Only the cause shown changes. A CDP that stops
+  while its web page stays up showed as "DCP or sensors down"; if its web page goes down too, SIMOLA has no contact
+  and the minutes showed as "Airport power down", which would be wrong (the CDP's UPS should carry it through a short
+  power cut). **Decided (T12, Product Owner, 2026-12-10):** the two causes are reworded, "Power cut or CDP stopped"
+  and "DCP or its connection to the CDP down" (ID "Listrik padam atau CDP berhenti", "DCP atau koneksinya ke CDP
+  terputus"). Wording only; PRD v2.1.
 - **Q2:** Does the CDP's clock reset after a long power cut? One alarm file is dated 1 January 1970 (P7 guards
-  against it either way).
+  against it either way). **Closed (Product Owner, 2026-12-10):** ignore it.

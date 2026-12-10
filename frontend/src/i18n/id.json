@@ -145,8 +145,8 @@
       "field_missing": "Field wajib hilang",
       "flagged": "Ditandai",
       "detection": "Deteksi terkonfirmasi",
-      "power_down": "Listrik bandara padam",
-      "dcp_down": "DCP atau sensor mati",
+      "power_down": "Listrik padam atau CDP berhenti",
+      "dcp_down": "DCP atau koneksinya ke CDP terputus",
       "link_down": "Starlink terputus"
     },
     "minutes": "{n} menit",

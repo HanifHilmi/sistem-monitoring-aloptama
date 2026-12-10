@@ -427,7 +427,7 @@ export function outages(
         i++
         continue
       }
-      // a gap is split where the connection changes: no connection = the airport's electricity
+      // a gap is split where the connection changes: no connection = a power cut or the CDP stopped
       const cause: OutageCause =
         c === 'f' ? 'field_missing' : inNoContact(t0 + i * MIN) ? 'power_down' : 'dcp_down'
       let j = i

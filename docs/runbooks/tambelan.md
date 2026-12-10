@@ -63,7 +63,7 @@ again: files already kept are only fetched again, not duplicated.
 
 Check against the files: on 11 Sep 2026 the minutes stop at 04:44 and come back on 13 Sep at 03:09; on 25 Nov 2026
 13:30–13:34 is missing. Before SIMOLA fetched, no period without contact was logged, so those older gaps show as
-"DCP or sensors down".
+"DCP or its connection to the CDP down".
 
 **Copies already kept by another environment** (production on 10 Dec 2026 used staging's): copy the files dated
 before today from one worker's `/data/fetch` to the other's as the worker's user, never overwriting a file the

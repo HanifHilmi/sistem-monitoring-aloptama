@@ -13,8 +13,8 @@ Causes:
                    (R2.4, FR-DQ-005).
 
 A fetched CDP (WIDB, FR-ING-017) splits ``cdp_no_data`` by the periods without contact (``simola.contact``):
-    power_down     no contact, and no line in the files fetched afterwards: the airport's electricity.
-    dcp_down       contact, but no line: the DCP or sensors.
+    power_down     no contact, and no line in the files fetched afterwards: a power cut, or the CDP stopped.
+    dcp_down       contact, but no line: the DCP or its connection to the CDP.
     link_down      no contact, but the lines arrived later: Starlink. Listed with no minute lost (periods of 15 min
                    or more, as the screens show them).
 
@@ -274,8 +274,9 @@ def by_cause(outages: Iterable[Outage]) -> dict[str, int]:
 
 
 def split_by_contact(outages: Iterable[Outage], periods: Sequence[Span]) -> list[Outage]:
-    """A fetched CDP (WIDB): a minute no CDP produced data in was the airport's electricity when there was no
-    contact, and the DCP or sensors when there was (FR-ING-017, D:WIDB-T7/T8). Other causes are unchanged."""
+    """A fetched CDP (WIDB): a minute no CDP produced data in was a power cut or the CDP stopped when there was no
+    contact, and the DCP or its connection to the CDP when there was (FR-ING-017, D:WIDB-T7/T8). Other causes are
+    unchanged."""
     out: list[Outage] = []
     for o in outages:
         if o.cause != "cdp_no_data":

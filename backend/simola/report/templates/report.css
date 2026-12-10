@@ -139,7 +139,7 @@ h3 { font-size: 9.2pt; font-weight: 600; margin: 4mm 0 1.4mm; break-after: avoid
 /* ---- outages */
 .causes { border-collapse: collapse; width: 100%; margin-bottom: 3mm; font-variant-numeric: tabular-nums; }
 .causes td { padding: 0.9mm 1.6mm; }
-.causes .cause-label { width: 50mm; }
+.causes .cause-label { width: 64mm; }
 .causes .n { width: 16mm; text-align: right; }
 .causes .bar { padding-left: 3mm; }
 .causes .fill { display: block; height: 2.6mm; border-radius: 0.5mm; }
@@ -149,6 +149,10 @@ h3 { font-size: 9.2pt; font-weight: 600; margin: 4mm 0 1.4mm; break-after: avoid
 .cause-field_missing { background: #f2b02c; }
 .cause-flagged { background: #7048c8; }
 .cause-detection { background: #c2367a; }
+/* a fetched CDP (WIDB): as on the dashboard, the full red, the red at 55 % and grey at 40 % on white */
+.cause-power_down { background: #df4a40; }
+.cause-dcp_down { background: #ed9b96; }
+.cause-link_down { background: #cacdd5; }
 .alarm-error { background: #df4a40; }
 .alarm-warning { background: #f2b02c; }
 .cal-overdue { background: #df4a40; }
