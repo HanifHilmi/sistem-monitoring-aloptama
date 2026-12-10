@@ -20,7 +20,7 @@ v2 is stopped, its auto-deploy is off, and its final dump is kept on the host. S
 | Until 30 Nov | UAT on staging and fixes. Done on 11 Nov: U1–U5 and U7–U10 passed; U6 is reviewed by the Product Owner instead of the station head |
 | 11 Nov | Prepare production (A), with no domain |
 | As soon as production checks out | Go/no-go (B), switch (sections 1–3), then stop v2. The one-month run alongside v2 is waived: v2 is a reference only and its figures are not compared (Product Owner, 2026-11-04 and 2026-11-11) |
-| 1–2 Jan | Recount December on production: SM-1 and SM-2 for every day |
+| 1–2 Jan | Recount December on production: SM-1 and SM-2 for every day, WIDN and WIDB (WIDB from a copy of its fetched files, [tambelan.md](tambelan.md) §3) |
 
 Preconditions for the switch:
 - R1 is accepted (B);

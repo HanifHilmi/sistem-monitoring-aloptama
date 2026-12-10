@@ -8,6 +8,11 @@ minutes present in either CDP file), and names any day that differs.
 
     python3 tools/recount.py --cdp1 /mnt/<cdp1-share-mount> --cdp2 /mnt/<cdp2-share-mount> \
         --api http://127.0.0.1:18080 --month 2026-09 --month 2026-10 [--daily]
+
+WIDB (AWOS CAT.I, one CDP) reads a copy of its fetched files (a folder holding `oneminute/`):
+
+    python3 tools/recount.py --system WIDB-CAT1 --cdp1 <copy of WIDB's CDP1 files> \
+        --api http://<web-container-address>:8080 --month 2026-11 [--daily]
 """
 
 from __future__ import annotations
@@ -36,14 +41,26 @@ SLICES = {
            "_ALL": [(59, 64), (64, 69), (109, 114), (114, 119), (119, 123), (136, 142),
                     (154, 160), (194, 200), (200, 206), (206, 208), (223, 227), (258, 288), (300, 306),
                     (316, 326)]},
+    # WIDB, read off its header (one header in all 585 files, checked 2026-12-10): each value sits between its
+    # column name and the next. WS WD WGS WGD TEMP DEWP RH QNH DA RA SOL; gusts (29-39) left out of "_ALL".
+    "21": {"WS": (19, 24), "WD": (24, 29), "TEMP": (39, 44), "RH": (49, 54), "QNH": (54, 60),
+           "RA": (66, 72), "SOL": (72, 78),
+           "_ALL": [(19, 24), (24, 29), (39, 44), (44, 49), (49, 54), (54, 60), (60, 66), (66, 72), (72, 78)]},
 }
 # Mandatory fields per component (decision B4a); DCP = any field of the site present.
 COMPONENTS = {
     "04": {"ATRH": ["TEMP", "RH"], "BARO": ["QNH"], "ANEM": ["WS", "WD"], "RVR": ["RVR"], "CEL": ["LR1"], "PWX": ["PW!"]},
     "M": {"ATRH": ["TEMP", "RH"], "BARO": ["QNH"], "ANEM": ["WS", "WD"], "RAIN": ["RA"], "SOLR": ["SOL"], "LIGH": ["LTX!"]},
     "22": {"ATRH": ["TEMP", "RH"], "BARO": ["QNH"], "ANEM": ["WS", "WD"], "RVR": ["RVR"], "CEL": ["LR1"], "PWX": ["PW!"]},
+    # WIDB: WIDN's default mandatory fields (PRD §9.2.1, D:WIDB-T4)
+    "21": {"ATRH": ["TEMP", "RH"], "BARO": ["QNH"], "ANEM": ["WS", "WD"], "RAIN": ["RA"], "SOLR": ["SOL"]},
 }
-SLUG = {"04": "04", "M": "middle", "22": "22"}
+SLUG = {"04": "04", "M": "middle", "22": "22", "21": "21"}
+# System -> (one-minute file prefix, its stations, its CDPs)
+SYSTEMS = {
+    "WIDN-CAT3": ("091", ["04", "M", "22"], ["CDP1", "CDP2"]),
+    "WIDB-CAT1": ("000", ["21"], ["CDP1"]),
+}
 
 
 def present(token: str, text_field: bool) -> bool:
@@ -59,8 +76,8 @@ def present(token: str, text_field: bool) -> bool:
         return False
 
 
-def read_day(root: Path, day: datetime) -> dict[datetime, str]:
-    f = root / "oneminute" / f"091OneMinute.{day:%Y%m%d}.dat"
+def read_day(root: Path, day: datetime, prefix: str = "091") -> dict[datetime, str]:
+    f = root / "oneminute" / f"{prefix}OneMinute.{day:%Y%m%d}.dat"
     if not f.exists():
         return {}
     out: dict[datetime, str] = {}
@@ -89,14 +106,17 @@ def empty() -> dict:
     return {"flow": {"CDP1": 0, "CDP2": 0}, "sla": 0, "components": {}}
 
 
-def recount_day(cdp1: Path, cdp2: Path, day: datetime) -> dict:
+def recount_day(cdp1: Path, cdp2: Path | None, day: datetime, system: str = "WIDN-CAT3") -> dict:
+    prefix, stations, _ = SYSTEMS[system]
     c = empty()
-    l1, l2 = read_day(cdp1, day), read_day(cdp2, day)
+    l1 = read_day(cdp1, day, prefix)
+    l2 = read_day(cdp2, day, prefix) if cdp2 is not None else {}
     c["flow"]["CDP1"] = len(l1)
     c["flow"]["CDP2"] = len(l2)
     c["sla"] = len(set(l1) | set(l2))
     for t in set(l1) | set(l2):
-        for st, comps in COMPONENTS.items():
+        for st in stations:
+            comps = COMPONENTS[st]
             line = l1.get(t)
             if line is None or (all_missing(line, st) and t in l2 and not all_missing(l2[t], st)):
                 line = l2[t]
@@ -118,10 +138,10 @@ def add(total: dict, part: dict) -> dict:
     return total
 
 
-def recount(cdp1: Path, cdp2: Path, start: datetime, end: datetime) -> dict:
+def recount(cdp1: Path, cdp2: Path | None, start: datetime, end: datetime, system: str = "WIDN-CAT3") -> dict:
     c, day = empty(), start
     while day < end:
-        add(c, recount_day(cdp1, cdp2, day))
+        add(c, recount_day(cdp1, cdp2, day, system))
         day += timedelta(days=1)
     return c
 
@@ -147,12 +167,14 @@ def compare(mine: dict, theirs: dict) -> list[tuple[str, int, int]]:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cdp1", type=Path, required=True)
-    ap.add_argument("--cdp2", type=Path, required=True)
+    ap.add_argument("--cdp2", type=Path, help="needed for a two-CDP system (WIDN)")
     ap.add_argument("--api", required=True)
-    ap.add_argument("--system", default="WIDN-CAT3")
+    ap.add_argument("--system", default="WIDN-CAT3", choices=sorted(SYSTEMS))
     ap.add_argument("--month", action="append", required=True, help="YYYY-MM (repeatable)")
     ap.add_argument("--daily", action="store_true", help="also compare every completed UTC day (SM-2)")
     a = ap.parse_args()
+    if len(SYSTEMS[a.system][2]) > 1 and a.cdp2 is None:
+        ap.error(f"{a.system} has two CDPs: give --cdp2 too")
     now = datetime.now(UTC)
     today = now.replace(hour=0, minute=0, second=0, microsecond=0)
     failures = 0
@@ -167,7 +189,7 @@ def main() -> int:
         days: list[tuple[datetime, dict]] = []
         day = start
         while day < end:
-            days.append((day, recount_day(a.cdp1, a.cdp2, day)))
+            days.append((day, recount_day(a.cdp1, a.cdp2, day, a.system)))
             day += timedelta(days=1)
         mine = empty()
         for _, counts in days:

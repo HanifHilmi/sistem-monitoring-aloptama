@@ -65,6 +65,30 @@ Check against the files: on 11 Sep 2026 the minutes stop at 04:44 and come back 
 13:30–13:34 is missing. Before SIMOLA fetched, no period without contact was logged, so those older gaps show as
 "DCP or sensors down".
 
+**Copies already kept by another environment** (production on 10 Dec 2026 used staging's): copy the files dated
+before today from one worker's `/data/fetch` to the other's as the worker's user, never overwriting a file the
+receiving side already has, check the checksums, then read them without fetching:
+
+```
+docker exec <source worker> sh -c 'cd /data/fetch && find WIDB-CAT1 -type f | grep -E "\.[0-9]{8}\.(dat|log)$" \
+  | awk -F. "{ if (\$(NF-1) < \"<today, YYYYMMDD>\") print }" | tar -c -f - -T -' \
+  | docker exec -i <target worker> tar -x --skip-old-files -f - -C /data/fetch
+docker exec <target worker> simola reprocess --system WIDB-CAT1 --from 2025-05-01 --to <yesterday> \
+  --sources minutes,alarms,reports
+```
+
+About 14 minutes instead of about 80, and Tambelan's Starlink isn't asked for 1,800 files again.
+
+**Recount** (SM-1, SM-2), from a copy of the one-minute files taken out of the worker (read-only for SIMOLA):
+
+```
+mkdir -p <scratch>/widb/oneminute
+docker exec <worker> sh -c 'cd /data/fetch/WIDB-CAT1/CDP1/oneminute && tar -c -f - 000OneMinute.*.dat' \
+  | tar -x -f - -C <scratch>/widb/oneminute
+python3 tools/recount.py --system WIDB-CAT1 --cdp1 <scratch>/widb --api http://<web-container-address>:8080 \
+  --month 2026-12 --daily
+```
+
 ## 4. Roll back
 
 The release before this one runs on this database (migration 0015 only adds): it ignores WIDB, whose panel then
