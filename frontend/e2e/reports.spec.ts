@@ -69,9 +69,13 @@ test.describe('Reports', () => {
   test('the system menu opens the reports', async ({ page, t, isMobile }) => {
     await page.goto(BOARD)
     if (isMobile) await page.locator('[aria-controls="mobile-nav"]').click()
-    else await page.getByTestId('system-menu').getByRole('button').click()
+    else await page.getByTestId('system-menu').first().getByRole('button').click()
     const menu = isMobile ? page.locator('#mobile-nav') : page.getByRole('menu')
-    await menu.getByRole(isMobile ? 'link' : 'menuitem', { name: t('nav.reports') }).click()
+    // the phone menu lists every system's pages: WIDN's come first (WIDB's after them)
+    await menu
+      .getByRole(isMobile ? 'link' : 'menuitem', { name: t('nav.reports') })
+      .first()
+      .click()
     await expect(page).toHaveURL(new RegExp(`${REPORTS}$`))
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('reports.title'))
   })

@@ -17,7 +17,7 @@ import { usePolling } from '@/composables/usePolling'
 import { usePeriodQuery } from '@/composables/useUrlState'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
-import { DEFAULT_SYSTEM } from '@/stores/live'
+import { DEFAULT_SYSTEM, useLiveStore } from '@/stores/live'
 import { formatDays } from '@/utils/flags'
 import { sitePath } from '@/utils/paths'
 import {
@@ -34,6 +34,17 @@ const props = withDefaults(defineProps<{ code?: string; wall?: boolean }>(), { c
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
+const live = useLiveStore()
+// A fetched CDP without connection (WIDB, FR-ING-017, E18): say so, with the likely causes. The minutes since are
+// waiting for data, counted once the files arrive (FR-KPI-003).
+const noConnection = computed(() =>
+  live.systemCode === props.code
+    ? (live.status?.cdps.find((c) => c.contact?.state === 'lost')?.contact ?? null)
+    : null,
+)
+const waitingMinutes = computed(() => kpis.data.value?.period.waiting_minutes ?? 0)
+// OLA of a one-site system (WIDB) is that site's availability, not a mean of several
+const olaHint = computed(() => t(info.value?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint'))
 const urlPeriod = usePeriodQuery()
 const period = computed<Period>({
   get: () => (props.wall ? periodContaining('month', new Date()) : urlPeriod.value),
@@ -132,7 +143,7 @@ const items = computed<KpiItem[]>(() => {
     {
       key: 'ola',
       label: t('kpi.ola'),
-      hint: t('kpi.olaHint'),
+      hint: olaHint.value,
       value: k?.ola.pct ?? null,
       previous: pk?.ola.pct ?? null,
       spark: sparkOf('ola'),
@@ -323,6 +334,9 @@ const levelsLegend = computed(() => {
             t('board.soFar', { time: formatUtc(kpis.data.value.period.as_of) })
           }}</template>
           <template v-else-if="kpis.data.value">{{ t('board.closed') }}</template>
+          <span v-if="waitingMinutes" class="text-warn" data-testid="waiting-minutes">
+            · {{ t('board.waiting', { n: waitingMinutes }, waitingMinutes) }}</span
+          >
         </p>
         <p
           v-if="recalculating && !wall"
@@ -336,6 +350,15 @@ const levelsLegend = computed(() => {
       </div>
       <PeriodBar v-if="!wall" v-model="period" />
     </header>
+    <p
+      v-if="noConnection"
+      class="flex items-start gap-2.5 rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-ink"
+      role="status"
+      data-testid="no-connection"
+    >
+      <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-bad" aria-hidden="true" />
+      <span>{{ t('board.noConnection', { time: formatUtc(noConnection.since) }) }}</span>
+    </p>
 
     <p
       v-if="matrix.error.value || kpis.error.value"
@@ -394,7 +417,7 @@ const levelsLegend = computed(() => {
             </div>
             <div>
               <dt class="inline font-medium text-ink-2">{{ t('kpi.ola') }}:</dt>
-              <dd class="ml-1 inline">{{ t('kpi.olaHint') }}</dd>
+              <dd class="ml-1 inline">{{ olaHint }}</dd>
             </div>
           </dl>
           <p>{{ t('board.thresholdNote') }}</p>

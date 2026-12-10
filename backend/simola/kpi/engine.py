@@ -24,10 +24,12 @@ from typing import Any, Literal
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from simola import contact
 from simola.core.timeutil import DAY, day_start, floor_minute, intersect, merge_spans, minutes_between
 from simola.registry import Component, System, get_setting
 
-MINUTE_TABLE = {"AWOS_CAT3": "awos_cat3_minute"}
+# WIDB's 11 fields are a subset of WIDN's: AWOS CAT.I shares the AWOS minute tables [D:WIDB-P4].
+MINUTE_TABLE = {"AWOS_CAT3": "awos_cat3_minute", "AWOS_CAT1": "awos_cat3_minute"}
 
 Scope = tuple[str, int]  # (scope_type, scope_id)
 
@@ -277,8 +279,12 @@ UPSERT_DAILY = text("""
 
 
 async def recompute_days(conn: AsyncConnection, system: System, days: list[date], now: datetime) -> int:
-    """Store daily counts for complete days. Returns the number of days stored."""
+    """Store daily counts for complete days. Returns the number of days stored.
+
+    A fetched system's (WIDB) days count as complete only up to its last fetch: a day without contact is stored
+    once its files have arrived, never as lost before (FR-KPI-003, D:WIDB-P1)."""
     grace = await grace_minutes(conn)
+    now = await contact.figures_now(conn, system, now, grace)
     eval_end = evaluation_end(now, grace)
     stored = 0
     for d in sorted(set(days)):

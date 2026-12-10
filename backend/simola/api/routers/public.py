@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import aftn, alarms, records
+from simola import aftn, alarms, contact, records
 from simola.api.deps import ApiError, parse_period, system_or_404, systems
 from simola.api.security import principal
 from simola.core.db import connection
@@ -66,7 +66,15 @@ def registry_view(system: System) -> dict[str, Any]:
             f.code: {"unit": f.unit, "type": f.value_type, "name": {"en": f.name_en, "id": f.name_id}}
             for f in system.fields.values()
         },
+        # WIDB: files fetched from the AWOS web page, and no AFTN (docs/design/tambelan.md)
+        "source": system.source,
+        "aftn": system.aftn,
     }
+
+
+async def figures_now(conn: AsyncConnection, system: System, now: datetime) -> datetime:
+    """The "now" a system's figures use: a fetched system's stop at its last fetch (FR-KPI-003, D:WIDB-P1)."""
+    return await contact.figures_now(conn, system, now, await engine.grace_minutes(conn))
 
 
 def _public_status(st: dict[str, Any]) -> dict[str, Any]:
@@ -94,8 +102,9 @@ async def list_systems(conn: AsyncConnection = Depends(connection)) -> list[dict
     for system in await systems(conn):
         today = day_start(now.date())
         month = today.replace(day=1)
-        today_counts, *_ = await engine.period_counts(conn, system, today, now, now)
-        month_counts, *_ = await engine.period_counts(conn, system, month, now, now)
+        fnow = await figures_now(conn, system, now)
+        today_counts, *_ = await engine.period_counts(conn, system, today, now, fnow)
+        month_counts, *_ = await engine.period_counts(conn, system, month, now, fnow)
         st = await status.system_status(conn, system, now)
         out.append(
             {
@@ -131,7 +140,9 @@ async def kpis_view(
     conn: AsyncConnection, system: System, start: datetime, end: datetime, now: datetime
 ) -> dict[str, Any]:
     """GET /systems/{code}/kpis, shared with the monthly report so its figures are the dashboard's."""
-    counts, a, b = await engine.period_counts(conn, system, start, end, now)
+    fnow = await figures_now(conn, system, now)
+    counts, a, b = await engine.period_counts(conn, system, start, end, fnow)
+    grace = await engine.grace_minutes(conn)
     return {
         "system": system.code,
         "period": {
@@ -139,9 +150,11 @@ async def kpis_view(
             "to": end,
             "evaluated_from": a,
             "evaluated_to": max(a, b),
-            "as_of": now,
+            "as_of": fnow,
             "open": end > b,
             "coverage_start": system.coverage_start,
+            # minutes after the last fetch while there's no contact: counted once the files arrive (D:WIDB-P1)
+            "waiting_minutes": await contact.waiting_minutes(conn, system, start, end, now, grace),
         },
         **engine.kpi_report(system, counts),
     }
@@ -169,7 +182,7 @@ async def get_problems(
     if alarm is not None:
         problems.append(alarm)
     # Reports not sent over AFTN, and AFTN not sending at all: signed-in users only, like the alarms (R3.12).
-    if signed_in:
+    if signed_in and system.aftn:
         problems += await aftn.problems(conn, system, now)
     # Suspect detections waiting for review are for signed-in users only (FR-DSH-010, OPEN-13).
     if user is not None and signed_in:
@@ -202,7 +215,9 @@ async def get_data_quality(
     start, end = parse_period(from_, to, max_span=MAX_OUTAGE_SPAN)
     user = await principal(request)
     signed_in = user is not None and not user.must_change_password
-    return await quality.summary(conn, system, start, end, _now(), signed_in=signed_in)
+    return await quality.summary(
+        conn, system, start, end, await figures_now(conn, system, _now()), signed_in=signed_in
+    )
 
 
 @router.get("/definitions")
@@ -243,7 +258,9 @@ async def get_history(
     """SLA and OLA per bucket; every bucket equals the KPI figure for that period (FR-DSH-006)."""
     system = await system_or_404(conn, code)
     start, end = parse_period(from_, to, max_span=MAX_KPI_SPAN)
-    days, _a, _b = await engine.daily_counts(conn, system, start, end, _now())
+    days, _a, _b = await engine.daily_counts(
+        conn, system, start, end, await figures_now(conn, system, _now())
+    )
     buckets: OrderedDict[date, engine.Counts] = OrderedDict()
     for d in sorted(days):
         buckets.setdefault(_bucket_start(d, bucket), engine.Counts()).merge(days[d])
@@ -270,7 +287,9 @@ async def get_calendar(
     system = await system_or_404(conn, code)
     start = datetime(year, 1, 1, tzinfo=UTC)
     end = datetime(year + 1, 1, 1, tzinfo=UTC)
-    days, _a, _b = await engine.daily_counts(conn, system, start, end, _now())
+    days, _a, _b = await engine.daily_counts(
+        conn, system, start, end, await figures_now(conn, system, _now())
+    )
     cdp = None
     if metric.startswith("cdp:"):
         cdp = system.cdp_by_code(metric[4:])
@@ -341,6 +360,7 @@ async def matrix_view(
     bucket: Literal["day", "week", "month"],
 ) -> dict[str, Any]:
     """GET /systems/{code}/matrix, shared with the monthly report (its day grid and daily figures)."""
+    now = await figures_now(conn, system, now)  # a fetched system's figures stop at its last fetch
     days, a, b = await engine.grouped_counts(conn, system, start, end, now, bucket)
     first, last = start.date(), (end - timedelta(minutes=1)).date()
     return {
@@ -394,7 +414,9 @@ async def get_outages(
     system = await system_or_404(conn, code)
     start, end = parse_period(from_, to, max_span=MAX_OUTAGE_SPAN)
     try:
-        return await outages.outage_report(conn, system, scope, start, end, _now(), limit)
+        return await outages.outage_report(
+            conn, system, scope, start, end, await figures_now(conn, system, _now()), limit
+        )
     except ValueError as exc:
         raise ApiError(404, "scope_not_found", str(exc)) from exc
 
@@ -412,6 +434,8 @@ async def get_minutes(
     try:
         user = await principal(request)
         viewer = user is not None and not user.must_change_password
-        return await minutes.minute_status(conn, system, scope, day, _now(), viewer=viewer)
+        return await minutes.minute_status(
+            conn, system, scope, day, await figures_now(conn, system, _now()), viewer=viewer
+        )
     except ValueError as exc:
         raise ApiError(404, "scope_not_found", str(exc)) from exc

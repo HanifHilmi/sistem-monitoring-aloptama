@@ -51,6 +51,8 @@ interface Health {
     report_files?: FileSource[]
     /** the AFTN log reader (R3.12); absent on an older API */
     aftn_files?: FileSource[]
+    /** a fetched system's AWOS web page (WIDB, FR-ING-016): the last successful fetch and its age */
+    fetch?: FileSource[]
     cdps: {
       code: string
       data_flow: string
@@ -142,6 +144,7 @@ const mb = (b: number | null | undefined) => (b == null ? '—' : `${num(b / 1_0
               last: 'health.lastReport',
             },
             { key: 'aftn', rows: s.aftn_files ?? [], title: 'health.aftnFiles', last: 'health.lastAftn' },
+            { key: 'fetch', rows: s.fetch ?? [], title: 'health.fetch', last: 'health.lastFetch' },
           ].filter((x) => x.rows.length)"
           :key="f.key"
         >

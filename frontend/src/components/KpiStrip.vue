@@ -24,6 +24,9 @@ const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
 
+// one column per figure: WIDN has five (two CDPs), WIDB four (one CDP)
+const COLS: Record<number, string> = { 4: 'sm:grid-cols-4', 5: 'sm:grid-cols-5', 6: 'sm:grid-cols-6' }
+
 function diff(it: KpiItem): number | null {
   return it.value === null || it.previous === null ? null : Math.round((it.value - it.previous) * 100) / 100
 }
@@ -31,8 +34,8 @@ function diff(it: KpiItem): number | null {
 
 <template>
   <section
-    class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-5"
-    :class="loading ? 'opacity-60' : ''"
+    class="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line"
+    :class="[loading ? 'opacity-60' : '', COLS[props.items.length] ?? 'sm:grid-cols-5']"
     :aria-label="t('board.kpis')"
     aria-live="polite"
   >
@@ -40,7 +43,7 @@ function diff(it: KpiItem): number | null {
       v-for="(it, i) in props.items"
       :key="it.key"
       class="flex min-w-0 flex-col gap-0.5 bg-surface px-3 py-2.5"
-      :class="i === 0 ? 'col-span-2 sm:col-span-1' : ''"
+      :class="i === 0 && props.items.length % 2 === 1 ? 'col-span-2 sm:col-span-1' : ''"
     >
       <div class="flex items-baseline justify-between gap-2">
         <span class="eyebrow truncate" :title="it.hint">{{ it.label }}</span>

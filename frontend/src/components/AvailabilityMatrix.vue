@@ -92,7 +92,7 @@ function rowTitle(r: MatrixRow): string {
     return comp ? `${site?.name[lc.value]} · ${comp.name[lc.value]}` : rowLabel(r)
   }
   if (r.kind === 'sla') return t('kpi.slaHint')
-  if (r.kind === 'ola') return t('kpi.olaHint')
+  if (r.kind === 'ola') return t(props.info.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint')
   if (r.kind === 'cdp') return t('kpi.uptimeHint')
   return rowLabel(r)
 }

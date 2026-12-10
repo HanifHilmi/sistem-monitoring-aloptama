@@ -42,6 +42,10 @@ const CAUSE_BG: Record<OutageCause, string> = {
   field_missing: 'bg-warn',
   flagged: 'bg-flag',
   detection: 'bg-detect',
+  // a fetched CDP (WIDB, FR-ING-017): the cause of each gap, and Starlink outages that lost nothing
+  power_down: 'bg-bad',
+  dcp_down: 'bg-bad/55',
+  link_down: 'bg-ink-3/40',
 }
 const data = computed(() => loader.data.value)
 const lost = computed(() => data.value?.availability.missing ?? 0)
@@ -89,6 +93,7 @@ function what(iv: Outage): string {
     return `${name} · ${iv.detections.map((d) => `${t(`rules.type.${d.type}`)} ${d.field}`).join(', ')}`
   if (iv.cause === 'flagged' && iv.flags?.length)
     return `${name} · ${[...new Set(iv.flags.map((f) => t(`flags.reason.${f.reason}`)))].join(', ')}`
+  if (iv.cause === 'link_down') return `${name} · ${t('outages.noLoss')}`
   if (iv.cause !== 'field_missing') return name
   const members = iv.components ?? []
   const fields = [...new Set(members.flatMap((m) => m.fields ?? []))]
@@ -137,9 +142,12 @@ function range(iv: Outage): string {
       <button type="button" class="icon-btn" @click="loader.load()">{{ t('common.retry') }}</button>
     </p>
     <div v-else-if="!data" class="h-24 animate-pulse rounded-md bg-sunken" aria-busy="true" />
-    <p v-else-if="!lost" class="text-xs text-ok">{{ t('outages.none') }}</p>
+    <p v-else-if="!lost && !data.intervals.length" class="text-xs text-ok">{{ t('outages.none') }}</p>
     <template v-else>
+      <!-- WIDB: a Starlink outage that lost nothing is still listed, under "no minute lost" -->
+      <p v-if="!lost" class="text-xs text-ok">{{ t('outages.none') }}</p>
       <div
+        v-if="lost"
         class="flex h-2 gap-px overflow-hidden rounded-full bg-sunken"
         role="img"
         :aria-label="causes.map((c) => `${t(`outages.cause.${c.cause}`)}: ${c.minutes}`).join(', ')"
@@ -152,14 +160,14 @@ function range(iv: Outage): string {
           :style="{ width: `${Math.max(1, c.share * 100)}%` }"
         />
       </div>
-      <ul class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-2">
+      <ul v-if="lost" class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-2">
         <li v-for="c in causes" :key="c.cause" class="flex items-center gap-1.5" data-testid="outage-cause">
           <span class="h-2.5 w-2.5 rounded-[2px]" :class="CAUSE_BG[c.cause]" />
           {{ t(`outages.cause.${c.cause}`) }}
           <span class="num text-ink">{{ t('outages.minutes', { n: int(c.minutes, lc) }) }}</span>
         </li>
       </ul>
-      <p class="mt-1 text-[0.6875rem] text-ink-3" data-testid="outage-summary">
+      <p v-if="lost" class="mt-1 text-[0.6875rem] text-ink-3" data-testid="outage-summary">
         {{
           t(
             'outages.summary',

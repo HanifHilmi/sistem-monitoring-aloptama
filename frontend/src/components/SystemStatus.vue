@@ -32,6 +32,15 @@ const DOT: Record<string, string> = {
         <span>{{ t('live.components') }}</span>
       </span>
     </p>
+    <!-- a fetched CDP without connection (WIDB, FR-DSH-003) -->
+    <p
+      v-for="c in live.status.cdps.filter((x) => x.contact?.state === 'lost')"
+      :key="`lost-${c.code}`"
+      class="num text-[0.6875rem] font-medium text-bad"
+      data-testid="cdp-no-connection"
+    >
+      {{ t('cdp.noConnection', { time: formatUtc(c.contact?.since) }) }}
+    </p>
     <p class="num text-[0.6875rem] text-ink-3">
       {{ t('live.lastData', { time: formatUtc(live.status.last_data_minute) }) }}
     </p>

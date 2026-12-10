@@ -69,11 +69,15 @@ async def mark_interrupted(engine: AsyncEngine) -> int:
 
 
 class JobContext:
-    def __init__(self, engine: AsyncEngine, job_id: int) -> None:
+    def __init__(self, engine: AsyncEngine, job_id: int, *, offset: float = 0.0, scale: float = 1.0) -> None:
         self.engine = engine
         self.job_id = job_id
+        # A job in two parts (fetch, then read) reports each part on its share of the bar.
+        self.offset = offset
+        self.scale = scale
 
     async def progress(self, fraction: float, line: str | None = None) -> None:
+        fraction = self.offset + self.scale * fraction
         async with self.engine.begin() as conn:
             status = (
                 await conn.execute(
@@ -178,6 +182,23 @@ async def run_reprocess(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[st
     return "; ".join([message, *notes])
 
 
+async def run_fetch(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[str, Any]) -> str:
+    """A fetched system's history (WIDB, FR-ING-016, D:WIDB-T10): every file the AWOS web page lists for the days,
+    one at a time with a pause, then the days are read like a reprocess (minutes, alarms, reports)."""
+    if ingestor.fetcher is None or not ingestor.fetcher.targets:
+        raise ValueError(f"{ingestor.system.code} is not fetched, or has no web page configured")
+    days = _days(params)
+
+    async def half(p: float, line: str) -> None:
+        await ctx.progress(p / 2, line)
+
+    got = await ingestor.fetcher.history(days[0], days[-1], half)
+    fetched = ", ".join(f"{n} {k}" for k, n in sorted(got.items())) or "nothing"
+    sub = JobContext(ctx.engine, ctx.job_id, offset=0.5, scale=0.5)
+    read = await run_reprocess(sub, ingestor, {**params, "sources": ["minutes", "alarms", "reports"]})
+    return f"fetched files: {fetched}; {read}"
+
+
 def month_chunks(first: date, last: date) -> list[tuple[date, date]]:
     """[first, last] cut at month ends, oldest first (a later chunk extends stretches the earlier one found)."""
     out: list[tuple[date, date]] = []
@@ -248,6 +269,8 @@ async def execute(
             async with engine.connect() as conn:
                 system = await load_system(conn, params["system"]) or ingestor.system
             message = await run_recompute(ctx, engine, system, params)
+        elif job["type"] == "fetch":
+            message = await run_fetch(ctx, ingestor, params)
         elif job["type"] == "detect":
             async with engine.connect() as conn:
                 system = await load_system(conn, params["system"]) or ingestor.system

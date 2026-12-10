@@ -173,7 +173,9 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-5 sm:px-5">
     <header class="max-w-3xl">
       <h1 class="text-lg font-semibold">{{ t('alarms.title') }}</h1>
-      <p class="text-sm text-ink-2">{{ t('alarms.subtitle') }}</p>
+      <p class="text-sm text-ink-2">
+        {{ t(info?.cdps.length === 1 ? 'alarms.subtitleOne' : 'alarms.subtitle') }}
+      </p>
     </header>
 
     <div class="seg self-start" role="tablist" :aria-label="t('alarms.title')">

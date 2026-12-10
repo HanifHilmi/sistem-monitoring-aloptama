@@ -12,6 +12,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from simola import contact
 from simola.core.config import get_settings
 from simola.core.timeutil import floor_minute
 from simola.kpi.engine import MINUTE_TABLE, component_condition, grace_minutes
@@ -27,6 +28,9 @@ DEFAULT_THRESHOLDS = {
     "field_missing_min": 5,
     "ingest_lag_min": 5,
     "backup_overdue_h": 26,
+    # A fetched CDP (WIDB) sends data every 2 minutes, 2-4 minutes old: its own limits [D:WIDB-P2].
+    "fetch_no_data_min": 6,
+    "fetch_lag_min": 8,
 }
 
 
@@ -38,6 +42,8 @@ class Thresholds:
     field_missing_min: int
     ingest_lag_min: int
     backup_overdue_h: int
+    fetch_no_data_min: int
+    fetch_lag_min: int
 
 
 async def thresholds(conn: AsyncConnection) -> Thresholds:
@@ -55,6 +61,9 @@ def _in_service(comp: Component, now: datetime) -> bool:
 async def system_status(conn: AsyncConnection, system: System, now: datetime) -> dict[str, Any]:
     g = await grace_minutes(conn)
     th = await thresholds(conn)
+    # A fetched system (WIDB): contact with its CDPs; without it, what they do now is unknown (FR-ING-017).
+    reach = await contact.state(conn, system, now)
+    lost = any(v["state"] == "lost" for v in reach.values())
     base = floor_minute(now)
     since = base - LOOKBACK
 
@@ -90,6 +99,13 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
                 "_error": r["last_error"],
             }
         )
+    if system.fetched:
+        # The copies are read locally every minute: how fresh the data is depends on the last fetch.
+        for src in ingest:
+            last = (reach.get(src["cdp"]) or {}).get("last_fetch")
+            lag = (now - last).total_seconds() / 60 if last else None
+            src["lag_min"] = round(lag, 1) if lag is not None else None
+            src["stale"] = lag is None or lag > th.fetch_lag_min
     ingestion_stale = not ingest or all(s["stale"] or not s["available"] for s in ingest)
 
     # --- CDPs
@@ -124,15 +140,16 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
             .all()
         )
         if not probes:
-            reach = "unknown"
+            reachability = "unknown"
         elif len(probes) >= th.cdp_unreachable_min and all(p["probes_ok"] == 0 for p in probes):
-            reach = "unreachable"
+            reachability = "unreachable"
         else:
-            reach = "reachable" if probes[0]["probes_ok"] > 0 else "degraded"
+            reachability = "reachable" if probes[0]["probes_ok"] > 0 else "degraded"
         lf = last_flow.get(c.id)
-        if ingestion_stale:
+        no_data_min = th.fetch_no_data_min if system.fetched else th.cdp_no_data_min
+        if ingestion_stale or lost:
             flow = "unknown"
-        elif lf is not None and lf >= base - timedelta(minutes=g + th.cdp_no_data_min):
+        elif lf is not None and lf >= base - timedelta(minutes=g + no_data_min):
             flow = "producing"
         else:
             flow = "not_producing"
@@ -141,8 +158,9 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
                 "code": c.code,
                 "data_flow": flow,
                 "last_data_minute": lf,
-                "reachability": reach,
+                "reachability": reachability,
                 "rtt_ms": probes[0]["rtt_min_ms"] if probes else None,
+                **({"contact": reach[c.code]} if c.code in reach else {}),
             }
         )
 
@@ -175,6 +193,8 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
             last_valid = row[f"c{comp.id}"]
             if not _in_service(comp, now):
                 status = "not_in_service"
+            elif lost:
+                status = "unknown"  # no contact: what the sensors do now is unknown
             elif ingestion_stale:
                 status = "stale"
             elif site_no_data:
@@ -278,6 +298,23 @@ def problems_from_status(system: System, status: dict[str, Any], now: datetime) 
     def add(code: str, severity: str, link: str, **params: Any) -> None:
         out.append({"code": code, "severity": severity, "link": link, "params": params})
 
+    # A fetched system without contact (WIDB, D:WIDB-T9): one item replaces the CDP, data and source items, after
+    # an hour (Major) or a day (Critical); its screens say so from 15 minutes on.
+    lost = [c for c in status["cdps"] if (c.get("contact") or {}).get("state") == "lost"]
+    if lost:
+        for c in lost:
+            severity = contact.problem_severity(c["contact"]["since"], now)
+            if severity is not None:
+                add(
+                    "no_connection",
+                    severity,
+                    sys_link,
+                    system=system.icao or system.code,
+                    since=c["contact"]["since"],
+                )
+        out.sort(key=lambda p: SEVERITY_ORDER[p["severity"]])
+        return out
+
     for src in status["ingestion"]:
         if not src["available"]:
             add("source_unavailable", "major", sys_link, cdp=src["cdp"])
@@ -287,7 +324,10 @@ def problems_from_status(system: System, status: dict[str, Any], now: datetime) 
     cdps = status["cdps"]
     not_producing = [c for c in cdps if c["data_flow"] == "not_producing"]
     all_down = bool(cdps) and len(not_producing) == len(cdps)
-    if all_down:
+    if all_down and len(cdps) == 1:
+        # One CDP (WIDB): "both CDPs" would be wrong; its CDP not producing data is the whole system down.
+        add("cdp_no_data", "critical", sys_link, cdp=cdps[0]["code"], since=cdps[0]["last_data_minute"])
+    elif all_down:
         add("cdp_all_no_data", "critical", sys_link)
     else:
         for c in not_producing:

@@ -81,7 +81,9 @@
     "levelFull": "No minute lost",
     "legendNote": "Select a cell for its minute-by-minute view",
     "thresholdNote": "Colours are display thresholds, not official targets.",
-    "recalculating": "Recalculating {days} after a change. The figures here update when it is done."
+    "recalculating": "Recalculating {days} after a change. The figures here update when it is done.",
+    "noConnection": "No connection since {time}: possibly a power cut or an internet outage at the airport. The missing data will be filled in when the connection returns.",
+    "waiting": "{n} minute waiting for data | {n} minutes waiting for data"
   },
   "kpi": {
     "sla": "SLA",
@@ -91,7 +93,8 @@
     "uptimeHint": "minutes in which this CDP produced AWOS data",
     "uptimeOf": "{cdp} uptime",
     "pooled": "All components",
-    "pooledHint": "valid component-minutes over all sites"
+    "pooledHint": "valid component-minutes over all sites",
+    "olaHintOne": "data availability of its only site"
   },
   "day": {
     "subtitle": "Minute-by-minute, UTC",
@@ -141,7 +144,10 @@
       "no_record": "No record",
       "field_missing": "Mandatory field missing",
       "flagged": "Flagged",
-      "detection": "Confirmed detection"
+      "detection": "Confirmed detection",
+      "power_down": "Airport power down",
+      "dcp_down": "DCP or sensors down",
+      "link_down": "Starlink down"
     },
     "minutes": "{n} min",
     "summary": "{minutes} min lost in {n} interval | {minutes} min lost in {n} intervals",
@@ -163,7 +169,8 @@
       "week": "By week",
       "month": "By month"
     },
-    "durHoursOnly": "{h} h"
+    "durHoursOnly": "{h} h",
+    "noLoss": "no minute lost: the data was filled in"
   },
   "live": {
     "componentsTitle": "Components with valid data right now",
@@ -182,7 +189,8 @@
       "unreachable": "Unreachable",
       "degraded": "Degraded",
       "unknown": "Not probed"
-    }
+    },
+    "noConnection": "No connection since {time}"
   },
   "problems": {
     "title": "Problems",
@@ -211,7 +219,8 @@
       "alarms_active": "{n} active AWOS alarm | {n} active AWOS alarms",
       "aftn_not_sent": "{n} report not sent over AFTN in the last 24 hours | {n} reports not sent over AFTN in the last 24 hours",
       "aftn_stopped": "Reports aren't being sent over AFTN",
-      "aftn_other_cdp": "{n} AFTN message sent from {cdp} in the last 24 hours | {n} AFTN messages sent from {cdp} in the last 24 hours"
+      "aftn_other_cdp": "{n} AFTN message sent from {cdp} in the last 24 hours | {n} AFTN messages sent from {cdp} in the last 24 hours",
+      "no_connection": "{system}: no connection, possibly a power cut or an internet outage"
     }
   },
   "status": {
@@ -290,7 +299,9 @@
     "yes": "Yes",
     "no": "No",
     "aftnFiles": "AFTN logs",
-    "lastAftn": "Last message filed"
+    "lastAftn": "Last message filed",
+    "fetch": "AWOS web page (fetched over Tailscale)",
+    "lastFetch": "Last successful fetch"
   },
   "overview": {
     "title": "Dashboard",
@@ -1329,7 +1340,8 @@
       "bySeed": "set from the name",
       "saved": "Saved",
       "note": "Every change is in the audit log."
-    }
+    },
+    "subtitleOne": "What the AWOS reported about itself, read from its CDP's alarm files. Alarms are acknowledged on the AWOS, not here."
   },
   "reports": {
     "title": "METAR, MET REPORT and TAF",
@@ -1402,7 +1414,8 @@
       "notCheckedTitle": "Only another CDP logged this report. AFTN goes out from {cdp}, the default CDP, so it isn't checked.",
       "summaryNotChecked": "{n} not checked",
       "otherCdpTitle": "AFTN should go out from {sender} only. A message from {cdp} means something is wrong."
-    }
+    },
+    "subtitleOne": "The reports the AWOS issued, exactly as sent, read from its CDP's logs. Times are UTC."
   },
   "quality": {
     "title": "Data quality",
@@ -1451,7 +1464,8 @@
         "name": "SLA (system availability)",
         "what": "The share of minutes in which at least one CDP produced data. A minute is lost only when both CDPs produced none.",
         "formula": "minutes with data from any CDP ÷ expected minutes × 100",
-        "note": "Network probes never change SLA."
+        "note": "Network probes never change SLA.",
+        "whatOne": "The share of minutes in which the CDP produced data. A minute is lost when it produced none: no line in its file."
       },
       "uptime": {
         "name": "CDP uptime",

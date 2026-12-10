@@ -28,6 +28,7 @@
   <p class="station">{{ cover.station }}</p>
 
   {% if cover.open %}<p class="callout">{{ cover.open }}</p>{% endif %}
+  {% if cover.waiting %}<p class="callout">{{ cover.waiting }}</p>{% endif %}
 
   <div class="tiles">
     {% for t in headline %}

@@ -7,7 +7,7 @@ import type { Locale } from '@/i18n'
 import { useAdminStore } from '@/stores/admin'
 import { useDisplayStore } from '@/stores/display'
 import { useLiveStore } from '@/stores/live'
-import { UPCOMING_SYSTEMS } from '@/utils/systems'
+import { upcoming } from '@/utils/systems'
 import Dropdown from './Dropdown.vue'
 
 // Which monitored system the Admin pages change (FR-ADM-001). Systems in SIMOLA can be chosen; the ones still to
@@ -80,7 +80,7 @@ function choose(code: string, close: () => void) {
         <span v-if="s.code === admin.system" class="text-accent" aria-hidden="true">✓</span>
       </button>
       <div
-        v-for="u in UPCOMING_SYSTEMS"
+        v-for="u in upcoming(systems)"
         :key="u.code"
         role="menuitem"
         aria-disabled="true"

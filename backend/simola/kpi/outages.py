@@ -12,6 +12,12 @@ Causes:
     detection      component: the minute would be valid, but a confirmed detection on a mandatory field covers it
                    (R2.4, FR-DQ-005).
 
+A fetched CDP (WIDB, FR-ING-017) splits ``cdp_no_data`` by the periods without contact (``simola.contact``):
+    power_down     no contact, and no line in the files fetched afterwards: the airport's electricity.
+    dcp_down       contact, but no line: the DCP or sensors.
+    link_down      no contact, but the lines arrived later: Starlink. Listed with no minute lost (periods of 15 min
+                   or more, as the screens show them).
+
 A minute already lost for another reason keeps that reason, so a flag or detection only adds the minutes it really
 cost and no minute is counted twice. Flags come before detections, older before newer (PRD E9).
 
@@ -33,6 +39,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from simola import contact
 from simola.core.timeutil import intersect, merge_spans, minutes_between
 from simola.kpi import engine
 from simola.kpi.minutes import parse_scope as parse_minute_scope
@@ -40,7 +47,16 @@ from simola.registry import Component, Site, System
 
 logger = logging.getLogger(__name__)
 
-CAUSES = ("cdp_no_data", "no_record", "field_missing", "flagged", "detection")
+CAUSES = (
+    "cdp_no_data",
+    "no_record",
+    "field_missing",
+    "flagged",
+    "detection",
+    "power_down",
+    "dcp_down",
+    "link_down",
+)
 
 Span = tuple[datetime, datetime]  # half-open [start, end), minute-aligned
 
@@ -231,7 +247,9 @@ class Group:
 
     @property
     def lost(self) -> int:
-        """Component-minutes lost: the interval's share of the scope's missing minutes."""
+        """Component-minutes lost: the interval's share of the scope's missing minutes (none for Starlink)."""
+        if self.cause == "link_down":
+            return 0
         return self.minutes * max(1, len(self.members))
 
 
@@ -250,8 +268,24 @@ def group(outages: Iterable[Outage]) -> list[Group]:
 def by_cause(outages: Iterable[Outage]) -> dict[str, int]:
     totals = dict.fromkeys(CAUSES, 0)
     for o in outages:
-        totals[o.cause] += o.minutes
+        if o.cause != "link_down":  # no minute lost
+            totals[o.cause] += o.minutes
     return totals
+
+
+def split_by_contact(outages: Iterable[Outage], periods: Sequence[Span]) -> list[Outage]:
+    """A fetched CDP (WIDB): a minute no CDP produced data in was the airport's electricity when there was no
+    contact, and the DCP or sensors when there was (FR-ING-017, D:WIDB-T7/T8). Other causes are unchanged."""
+    out: list[Outage] = []
+    for o in outages:
+        if o.cause != "cdp_no_data":
+            out.append(o)
+            continue
+        window = (o.start, o.end)
+        inside = intersect_spans([window], periods)
+        out += [replace(o, start=s, end=e, cause="power_down") for s, e in inside]
+        out += [replace(o, start=s, end=e, cause="dcp_down") for s, e in complement(inside, window)]
+    return out
 
 
 # ---------------------------------------------------------------------------- database
@@ -424,6 +458,18 @@ async def scope_outages(
     return out
 
 
+async def link_outages(
+    conn: AsyncConnection, system: System, a: datetime, b: datetime, periods: Sequence[Span]
+) -> list[Outage]:
+    """Periods without contact (15 min or more) whose lines arrived later: Starlink, no minute lost (FR-ING-017)."""
+    long = [p for p in periods if p[1] - p[0] >= contact.SHOW_AFTER]
+    if not long:
+        return []
+    up = await cdp_up_spans(conn, [c.id for c in system.cdps], a, b)
+    present = merge_spans(s for spans in up.values() for s in spans)
+    return [Outage(s, e, "link_down") for s, e in intersect_spans(present, long)]
+
+
 def outage_view(g: Group, ongoing: bool) -> dict[str, Any]:
     view: dict[str, Any] = {
         "start": g.start,
@@ -466,8 +512,14 @@ async def outage_report(
     counts, a, b = await engine.period_counts(conn, system, start, end, now)
     valid, expected = scope_counts(system, sc, counts)
     outages = await scope_outages(conn, system, sc, a, b)
+    links: list[Outage] = []
+    if system.fetched and b > a:
+        periods = await contact.gaps(conn, system, a, b, now)
+        outages = split_by_contact(outages, periods)
+        links = await link_outages(conn, system, a, b, periods)
     totals = by_cause(outages)
     groups = group(outages)
+    listed = sorted([*groups, *group(links)], key=lambda g: (-g.minutes, -len(g.members), g.start))
     if sum(totals.values()) != expected - valid:
         # Normal only while a reprocessed day's stored daily figures wait for their recompute.
         logger.warning(
@@ -494,6 +546,6 @@ async def outage_report(
         "availability": engine.availability(valid, expected),
         "by_cause": totals,
         "intervals_total": len(groups),
-        "truncated": len(groups) > limit,
-        "intervals": [outage_view(g, is_open and g.end == b) for g in groups[:limit]],
+        "truncated": len(listed) > limit,
+        "intervals": [outage_view(g, is_open and g.end == b) for g in listed[:limit]],
     }

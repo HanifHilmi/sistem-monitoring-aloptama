@@ -45,7 +45,7 @@ async def latest_reports(
 ) -> dict[str, Any]:
     system = await system_or_404(conn, code)
     out = await reports.latest(conn, system)
-    if await _signed_in(request):
+    if system.aftn and await _signed_in(request):  # WIDB doesn't use AFTN (D:WIDB-T2)
         await aftn.annotate(conn, system, [e for t in reports.TYPES for e in out[t]], _now())
     return out
 
@@ -62,7 +62,7 @@ async def report_day(
     if day > _today():
         raise ApiError(422, "future_day", "that day has not come yet")
     out = await reports.day(conn, system, day, type)
-    if await _signed_in(request):
+    if system.aftn and await _signed_in(request):  # WIDB doesn't use AFTN (D:WIDB-T2)
         window, out["aftn"] = await aftn.day_counts(conn, system, day, _now())
         for e in out["reports"]:
             e["aftn"] = window.status(e["logged_at"], e["text"], aftn.ids(system, e["cdps"])).view()
@@ -87,7 +87,7 @@ async def search_reports(
     if (to - from_).days + 1 > MAX_SEARCH_DAYS:
         raise ApiError(422, "period_too_long", f"period longer than {MAX_SEARCH_DAYS} days")
     out = await reports.search(conn, system, type, from_, to, q.strip(), offset=offset, limit=limit)
-    if await _signed_in(request):
+    if system.aftn and await _signed_in(request):  # WIDB doesn't use AFTN (D:WIDB-T2)
         await aftn.annotate(conn, system, out["reports"], _now())
     return out
 
@@ -96,6 +96,8 @@ async def search_reports(
 async def aftn_day(code: str, day: dt.date, conn: AsyncConnection = Depends(connection)) -> dict[str, Any]:
     """FR-RPT-006: a UTC day's AFTN messages as each CDP logged them, with the report each one matches."""
     system = await system_or_404(conn, code)
+    if not system.aftn:
+        raise ApiError(404, "no_aftn", "this system doesn't use AFTN")  # WIDB (D:WIDB-T2)
     if day > _today():
         raise ApiError(422, "future_day", "that day has not come yet")
     return await aftn.day_messages(conn, system, day)

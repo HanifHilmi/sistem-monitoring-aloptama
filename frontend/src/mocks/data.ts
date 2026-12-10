@@ -538,6 +538,9 @@ export function outages(
     field_missing: 0,
     flagged: 0,
     detection: 0,
+    power_down: 0,
+    dcp_down: 0,
+    link_down: 0,
   }
   let valid = 0
   let expected = 0

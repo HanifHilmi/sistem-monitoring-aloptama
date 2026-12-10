@@ -39,7 +39,8 @@ export const useLiveStore = defineStore('live', () => {
   const tone = computed<'ok' | 'warn' | 'bad' | null>(() => {
     if (error.value) return 'bad'
     if (!status.value) return null
-    if (status.value.cdps.some((c) => c.data_flow === 'not_producing')) return 'bad'
+    if (status.value.cdps.some((c) => c.data_flow === 'not_producing' || c.contact?.state === 'lost'))
+      return 'bad'
     return componentsValid.value < componentsTotal.value ? 'warn' : 'ok'
   })
 

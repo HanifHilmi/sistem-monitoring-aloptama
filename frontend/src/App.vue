@@ -16,7 +16,7 @@ import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM, useLiveStore } from '@/stores/live'
 import { useAdminStore } from '@/stores/admin'
 import { boardPath, sitePath } from '@/utils/paths'
-import { shortName, UPCOMING_SYSTEMS } from '@/utils/systems'
+import { shortName, upcoming as stillToCome } from '@/utils/systems'
 import { applyTheme, savedTheme, type ThemeChoice } from '@/utils/theme'
 import type { SystemInfo } from '@/api/types'
 
@@ -92,7 +92,7 @@ const menus = computed(() =>
 )
 // Systems SIMOLA will monitor later: greyed out in the menu, with a "coming soon" note.
 const upcoming = computed(() =>
-  UPCOMING_SYSTEMS.map((u) => ({ code: u.code, label: t(`nav.upcoming.${u.key}`) })),
+  stillToCome(systems.value).map((u) => ({ code: u.code, label: t(`nav.upcoming.${u.key}`) })),
 )
 </script>
 

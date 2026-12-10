@@ -46,6 +46,10 @@ export interface SystemInfo {
   cdps: { code: string; preference: number }[]
   sites: SiteInfo[]
   fields: Record<string, FieldInfo>
+  /** how the CDP files arrive: a mounted share, or fetched from the AWOS web page (WIDB, FR-ING-016) */
+  source?: 'share' | 'fetch'
+  /** false for a system that doesn't use AFTN (WIDB, D:WIDB-T2): no AFTN status, tab or Problems items */
+  aftn?: boolean
 }
 
 export interface SystemSummary {
@@ -70,6 +74,8 @@ export interface KpiResponse {
     as_of: string
     open: boolean
     coverage_start: string
+    /** fetched systems: minutes after the last fetch while there's no connection, not counted yet (FR-KPI-003) */
+    waiting_minutes?: number
   }
   sla: Availability
   cdps: {
@@ -112,6 +118,8 @@ export interface StatusResponse {
     last_data_minute: string | null
     reachability: 'reachable' | 'unreachable' | 'degraded' | 'unknown'
     rtt_ms: number | null
+    /** fetched CDPs only (FR-ING-017): "lost" after 15 min without a successful fetch, since the last one */
+    contact?: { state: 'ok' | 'lost'; since: string | null; last_fetch: string | null }
   }[]
   sites: {
     code: string
@@ -325,7 +333,8 @@ export interface MinutesResponse {
   day: string
   /**
    * One letter per minute: v valid, f mandatory field missing, n no data, g flagged, d confirmed detection,
-   * s valid but a suspect detection covers it (signed-in users only), u not counted.
+   * s valid but a suspect detection covers it (signed-in users only), u not counted, w waiting for data (no
+   * connection with a fetched CDP yet, FR-KPI-003).
    */
   codes: string
   valid: number
@@ -333,8 +342,21 @@ export interface MinutesResponse {
   intervals: MinuteInterval[]
 }
 
-/** Why minutes were lost (FR-KPI-009). `flagged` and `detection` arrive with data quality in R2. */
-export type OutageCause = 'cdp_no_data' | 'no_record' | 'field_missing' | 'flagged' | 'detection'
+/**
+ * Why minutes were lost (FR-KPI-009). `flagged` and `detection` arrive with data quality in R2. A fetched CDP
+ * (WIDB, FR-ING-017) has `power_down` (no connection and no data: the airport's electricity) and `dcp_down`
+ * (connection, but no data) instead of `cdp_no_data`, and lists `link_down` (no connection, the data arrived
+ * later: Starlink) with no minutes lost.
+ */
+export type OutageCause =
+  | 'cdp_no_data'
+  | 'no_record'
+  | 'field_missing'
+  | 'flagged'
+  | 'detection'
+  | 'power_down'
+  | 'dcp_down'
+  | 'link_down'
 
 export interface OutageComponent {
   site: string

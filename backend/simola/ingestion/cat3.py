@@ -24,6 +24,7 @@ from simola.core.timeutil import DAY, MINUTE, day_start, floor_minute
 from simola.ingestion import widn
 from simola.ingestion.aftn_files import AftnReader
 from simola.ingestion.alarm_files import AlarmReader
+from simola.ingestion.fetch import Fetcher
 from simola.ingestion.report_files import ReportReader
 from simola.ingestion.share import ShareIO
 from simola.registry import Cdp, System
@@ -163,9 +164,14 @@ class Cat3Ingestor:
         self.engine = engine
         self.system = system
         self.settings = settings
-        self.paths: dict[str, Path] = {
-            c.code: Path(settings.cdp_paths[c.code]) for c in system.cdps if c.code in settings.cdp_paths
-        }
+        # A fetched system (WIDB, FR-ING-016) is read from the copies SIMOLA keeps; the copy takes the share's place.
+        self.paths: dict[str, Path] = (
+            {c.code: Path(settings.fetch_root) / system.code / c.code for c in system.cdps}
+            if system.fetched
+            else {
+                c.code: Path(settings.cdp_paths[c.code]) for c in system.cdps if c.code in settings.cdp_paths
+            }
+        )
         self._file_sig: dict[tuple[str, date], tuple[int, int]] = {}
         self._row_sig: dict[tuple[int, int, datetime], int] = {}
         self._write_lock = asyncio.Lock()
@@ -175,6 +181,8 @@ class Cat3Ingestor:
         self.alarms = AlarmReader(self)  # the alarm files, on the same share threads (R3.1)
         self.reports = ReportReader(self)  # METAR, MET REPORT and TAF logs (R3.2)
         self.aftn = AftnReader(self)  # what each CDP handed to AFTN, in the same folder (R3.12)
+        # A fetched system (WIDB) gets its files from the AWOS web page first (FR-ING-016).
+        self.fetcher = Fetcher(self) if system.fetched else None
 
     # ------------------------------------------------------------------ files
     def resolve_file(self, cdp_code: str, day: date) -> Path | None:
@@ -212,9 +220,12 @@ class Cat3Ingestor:
         if path is None:
             return None
         content, sig = await self._read(cdp.code, path)
-        result = await asyncio.to_thread(widn.parse_text, content)
+        result = await asyncio.to_thread(widn.parse_text, content, widn.LAYOUTS[self.system.type_code])
         rows, minutes = rows_from_parse(self.system, cdp, result, day=day, not_after=not_after)
-        return ParsedDay(cdp, day, rows, minutes, result.warnings, result.duplicate_minutes, sig)
+        # A line dated another day than its file (a clock reset to 1970, say) is dropped and counted (E20).
+        other_day = sum(1 for r in result.records if r.time.date() != day)
+        warnings = result.warnings + other_day
+        return ParsedDay(cdp, day, rows, minutes, warnings, result.duplicate_minutes, sig)
 
     # ------------------------------------------------------------------ writes
     async def _write(

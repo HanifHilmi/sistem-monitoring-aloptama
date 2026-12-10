@@ -17,6 +17,7 @@ import LatestReport from '@/components/reports/LatestReport.vue'
 import ReportRow from '@/components/reports/ReportRow.vue'
 import { usePolling } from '@/composables/usePolling'
 import { useAuthStore } from '@/stores/auth'
+import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 
 // METAR/SPECI, MET REPORT/SPECIAL and TAF as the AWOS issued them (FR-RPT-001…003), for everyone: the latest of each,
@@ -32,8 +33,21 @@ type Tab = 'latest' | 'archive' | 'search' | 'aftn'
 const q = (k: string) => (typeof route.query[k] === 'string' ? (route.query[k] as string) : '')
 const setQuery = (patch: Record<string, string | undefined>) =>
   void router.replace({ query: { ...route.query, ...patch } })
+// A system that doesn't use AFTN (WIDB, D:WIDB-T2) has no AFTN tab; its reports come without an AFTN status.
+const display = useDisplayStore()
+const usesAftn = ref(true)
+const oneCdp = ref(false)
+watch(
+  () => props.code,
+  async (c) => {
+    const s = await display.system(c).catch(() => null)
+    usesAftn.value = s?.aftn !== false
+    oneCdp.value = s?.cdps.length === 1
+  },
+  { immediate: true },
+)
 const tabs = computed<Tab[]>(() =>
-  auth.canView ? ['latest', 'archive', 'search', 'aftn'] : ['latest', 'archive', 'search'],
+  auth.canView && usesAftn.value ? ['latest', 'archive', 'search', 'aftn'] : ['latest', 'archive', 'search'],
 )
 const tab = computed<Tab>({
   get: () => (tabs.value.includes(q('tab') as Tab) ? (q('tab') as Tab) : 'latest'),
@@ -188,7 +202,7 @@ watch(
   <div class="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 py-5 sm:px-5">
     <header class="max-w-3xl">
       <h1 class="text-lg font-semibold">{{ t('reports.title') }}</h1>
-      <p class="text-sm text-ink-2">{{ t('reports.subtitle') }}</p>
+      <p class="text-sm text-ink-2">{{ t(oneCdp ? 'reports.subtitleOne' : 'reports.subtitle') }}</p>
     </header>
 
     <div class="seg self-start" role="tablist" :aria-label="t('reports.title')">

@@ -106,6 +106,31 @@ STATION_SLICES: dict[str, tuple[FieldSlice, ...]] = {
 }
 
 
+# WIDB, AWOS CAT.I Tambelan (Post-MVP A): the same vendor format with one station, "21", and 11 fields. Positions
+# from the header and checked on its files (1 Sep - 10 Dec 2026); scales as WIDN's [D:WIDB-T1].
+CAT1_SLICES: dict[str, tuple[FieldSlice, ...]] = {
+    "21": (
+        _num("WS", 19, 24),
+        _num("WD", 24, 29),
+        _num("WGS", 29, 34),
+        _num("WGD", 34, 39),
+        _num("TEMP", 39, 44, 0.1),
+        _num("DEWP", 44, 49, 0.1),
+        _num("RH", 49, 53),
+        _num("QNH", 53, 60, 0.1),
+        _num("DA", 60, 66),
+        _num("RA", 66, 72),
+        _num("SOL", 72, 78),
+    ),
+}
+
+# Field positions by system type.
+LAYOUTS: dict[str, dict[str, tuple[FieldSlice, ...]]] = {
+    "AWOS_CAT3": STATION_SLICES,
+    "AWOS_CAT1": CAT1_SLICES,
+}
+
+
 @dataclass
 class StationRecord:
     values: dict[str, Value]

@@ -79,6 +79,11 @@ services:
       <<: *backend-env
       SIMOLA_CDP_PATHS: '{"CDP1": "/mnt/cdp/${SIMOLA_CDP1_DIR:-cdp1}", "CDP2": "/mnt/cdp/${SIMOLA_CDP2_DIR:-cdp2}"}'
       SIMOLA_CDP_ADDRESSES: ${SIMOLA_CDP_ADDRESSES:?JSON map of CDP code to probe address}
+      # WIDB (AWOS CAT.I Tambelan): fetched from its AWOS web page through the tailscale service's HTTP proxy
+      # (FR-ING-016). JSON map "<system>:<CDP>" -> http://<the CDP's Tailscale address>; "{}" fetches nothing.
+      SIMOLA_FETCH_URLS: ${SIMOLA_FETCH_URLS:-{}}
+      SIMOLA_FETCH_PROXY: http://tailscale:1055
+      SIMOLA_FETCH_ROOT: /data/fetch
     volumes:
       # The host folder that holds the two CDP share mounts (SIMOLA_CDP1_DIR, SIMOLA_CDP2_DIR). The shares
       # must be read-only on the host (SIMOLA never writes to AWOS shares, NFR-SEC-006/009). Binding the folder
@@ -92,6 +97,12 @@ services:
         bind:
           create_host_path: false
           propagation: rslave
+      # The copies of the fetched files (WIDB): written by the worker, read like a share.
+      - type: bind
+        source: ${SIMOLA_FETCH_DIR:-./data/fetch}
+        target: /data/fetch
+        bind:
+          create_host_path: true
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -102,6 +113,32 @@ services:
       retries: 3
       start_period: 60s
     mem_limit: ${SIMOLA_WORKER_MEM:-512m}
+
+  tailscale:
+    # SIMOLA's own Tailscale device (docs/design/tambelan.md §4.2, H-5), only for fetching WIDB's files: userspace
+    # (no tun device, no routes on the host), accepts no routes and advertises none, so no subnet another device
+    # advertises can reach SIMOLA. The worker uses it as an HTTP proxy; nothing is published. The tailnet's access
+    # rule lets tag:simola reach WIDB's CDP web page (port 80) only. The key is used once: the device is kept in
+    # the state folder.
+    image: tailscale/tailscale:v1.104.7
+    restart: unless-stopped
+    environment:
+      TS_AUTHKEY: ${SIMOLA_TS_AUTHKEY:-}
+      TS_AUTH_ONCE: "true"
+      TS_HOSTNAME: simola-${SIMOLA_ENVIRONMENT:?}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_USERSPACE: "true"
+      TS_ACCEPT_DNS: "false"
+      TS_OUTBOUND_HTTP_PROXY_LISTEN: 0.0.0.0:1055
+      TS_EXTRA_ARGS: --accept-routes=false
+    volumes:
+      - type: bind
+        source: ${SIMOLA_TS_STATE_DIR:-./data/tailscale}
+        target: /var/lib/tailscale
+        bind:
+          create_host_path: true
+    mem_limit: 128m
+    # No "ports:" (NFR-SEC-001).
 
   web:
     build: ./frontend

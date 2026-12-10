@@ -92,7 +92,15 @@ const field = (code: string) => info.value?.fields[code]?.name[lc.value] ?? code
           :data-testid="`kpi-${k}`"
         >
           <h3 class="text-sm font-semibold">{{ t(`definitions.kpi.${k}.name`) }}</h3>
-          <p class="text-sm text-ink-2">{{ t(`definitions.kpi.${k}.what`) }}</p>
+          <p class="text-sm text-ink-2">
+            {{
+              t(
+                k === 'sla' && info?.cdps.length === 1
+                  ? 'definitions.kpi.sla.whatOne'
+                  : `definitions.kpi.${k}.what`,
+              )
+            }}
+          </p>
           <p class="num rounded-md bg-sunken px-2.5 py-1.5 text-xs text-ink">
             {{ t(`definitions.kpi.${k}.formula`) }}
           </p>

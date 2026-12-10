@@ -59,7 +59,7 @@ test.describe('Data quality and definitions', () => {
   test('the system menu opens both pages', async ({ page, t, isMobile }) => {
     await page.goto(BOARD)
     if (isMobile) await page.locator('[aria-controls="mobile-nav"]').click()
-    else await page.getByTestId('system-menu').getByRole('button').click()
+    else await page.getByTestId('system-menu').first().getByRole('button').click()
     const menu = isMobile ? page.locator('#mobile-nav') : page.getByRole('menu')
     await expect(menu.locator(`a[href="${BOARD}/definitions"]`)).toHaveText(t('nav.definitions'))
     await menu.locator(`a[href="${QUALITY}"]`).click()

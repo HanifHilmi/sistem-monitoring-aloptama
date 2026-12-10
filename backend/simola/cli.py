@@ -2,6 +2,7 @@
 
 simola migrate
 simola load-history [--system WIDN-CAT3]              # enqueue reprocess from coverage start to today
+simola load-history --system WIDB-CAT1 [--from 2025-05-01]   # a fetched system: fetch its files first, then read
 simola reprocess --from 2026-10-01 --to 2026-10-31 [--sources minutes,alarms,reports,aftn] [--inline]
 simola recompute --from 2026-01-01 --to 2026-10-31
 simola jobs | simola cancel <id>
@@ -117,10 +118,11 @@ async def _cmd_load_history(a: argparse.Namespace) -> int:
     await engine.dispose()
     params = {
         "system": a.system,
-        "from": system.coverage_start.date().isoformat(),
+        "from": a.from_ or system.coverage_start.date().isoformat(),
         "to": datetime.now(UTC).date().isoformat(),
     }
-    return await _cmd_enqueue("reprocess", params)
+    # A fetched system (WIDB) has no share to read: its files come from the AWOS web page first (FR-ING-016).
+    return await _cmd_enqueue("fetch" if system.fetched else "reprocess", params)
 
 
 async def _cmd_recompute(a: argparse.Namespace) -> int:
@@ -408,8 +410,17 @@ def build_parser() -> argparse.ArgumentParser:
                 "--sources",
                 help="files to read again, comma-separated: minutes,alarms,reports,aftn (default: all)",
             )
-    lh = sub.add_parser("load-history", help="enqueue reprocess from coverage start to today")
+    lh = sub.add_parser(
+        "load-history",
+        help="enqueue reprocess (a fetched system: fetch, then read) from coverage start to today",
+    )
     lh.add_argument("--system", default=DEFAULT_SYSTEM)
+    lh.add_argument(
+        "--from",
+        dest="from_",
+        type=lambda s: date.fromisoformat(s).isoformat(),
+        help="start later than coverage",
+    )
     sub.add_parser("jobs", help="list recent jobs")
     c = sub.add_parser("cancel", help="cancel a queued or running job")
     c.add_argument("job_id", type=int)

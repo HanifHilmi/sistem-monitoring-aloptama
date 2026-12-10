@@ -1,8 +1,9 @@
 # SIMOLA design: AWOS CAT.I Tambelan, WIDB (Post-MVP A)
 
 **Status:** T1–T11 decided by the Product Owner on 2026-12-10 (§3), and the whole design approved the same day,
-P1–P7 (§5) and the no-connection wording included. Written into PRD v2.0. Next: screens drafted on real data for
-approval, then the build, staging and production, each with its own approval.
+P1–P7 (§5) and the no-connection wording included. Written into PRD v2.0. Screens approved the same day, drafted on
+WIDB's real minutes and reports (the past periods without connection assumed). Next: the build, staging and
+production, each with its own approval.
 **Source:** PRD v1.9: §6.3, §7.3 (FR-KPI), §7.4 (FR-ING), §7.6 (FR-DSH-003, FR-DSH-010), §7.8 (FR-RPT), §17.2
 (Post-MVP A, decision F4b). Facts in §2 come from read-only requests to the AWOS web page on 2026-12-10, and from
 91 days of one-minute files (1 September – 30 November 2026) copied by the Product Owner by Remote Desktop.

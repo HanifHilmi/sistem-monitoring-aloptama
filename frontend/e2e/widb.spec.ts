@@ -1,0 +1,82 @@
+// WIDB, AWOS CAT.I Tambelan (Post-MVP A, docs/design/tambelan.md), on the approved screens. The sample holds WIDB's
+// real minutes (1 Sep - 10 Dec 2026) and reports; the periods without connection are assumed (src/mocks/widb.ts):
+// 11-13 Sep the airport's electricity, 28 Oct Starlink then the electricity, 7 Dec Starlink only.
+import { expect, expectNoPageScroll, signIn, test } from './fixtures'
+
+test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the tests rely on WIDB sample days')
+
+const WIDB = '/systems/WIDB-CAT1'
+const offline = () => sessionStorage.setItem('simola.sample.widb', 'offline')
+const before = (s: string, mark: string) => s.slice(0, s.indexOf(mark))
+
+test.describe('WIDB, AWOS CAT.I Tambelan', () => {
+  test('a second system on the Dashboard, with its only site', async ({ page, t }) => {
+    await page.goto('/')
+    const panels = page.getByTestId('system-panel')
+    await expect(panels).toHaveCount(2)
+    const widb = panels.nth(1)
+    await expect(widb).toContainText('AWOS CAT.I WIDB')
+    await expect(widb).toContainText('Runway 21')
+    await expect(widb).toContainText(t('kpi.olaHintOne'))
+    await expect(panels.first()).toContainText(t('kpi.olaHint'))
+  })
+
+  test('its board: four figures (one CDP) and Runway 21', async ({ page, t }) => {
+    await page.goto(WIDB)
+    const strip = page.getByRole('region', { name: t('board.kpis') })
+    await expect(strip.locator(':scope > div')).toHaveCount(4)
+    await expect(strip).toContainText(t('kpi.olaHintOne'))
+    await expect(page.getByRole('grid').first()).toContainText('Runway 21')
+    await expect(page.getByTestId('no-connection')).toHaveCount(0)
+    await expectNoPageScroll(page)
+  })
+
+  test('no connection: the notice, the minutes waiting, one Problems item', async ({ page, t }) => {
+    await page.addInitScript(offline)
+    await page.goto(WIDB)
+    const notice = page.getByTestId('no-connection')
+    await expect(notice).toContainText(before(t('board.noConnection'), '{time}'))
+    await expect(page.getByTestId('waiting-minutes')).toBeVisible()
+    await page.getByRole('button', { name: t('problems.open') }).click()
+    await expect(page.getByRole('dialog')).toContainText(
+      t('problems.code.no_connection').replace('{system}', 'WIDB'),
+    )
+    await expectNoPageScroll(page)
+  })
+
+  test('reports as logged, without AFTN, for signed-in users too', async ({ page, t }) => {
+    await page.goto('/login')
+    await signIn(page, t)
+    await page.waitForURL((u) => !u.pathname.startsWith('/login'))
+    await page.goto(`${WIDB}/reports`)
+    await expect(page.getByTestId('latest-metar')).toContainText('METAR WIDB')
+    await expect(page.getByText(t('reports.subtitleOne'))).toBeVisible()
+    await expect(page.getByRole('tab', { name: t('reports.tab.aftn') })).toHaveCount(0)
+    await expect(page.getByTestId('aftn-status')).toHaveCount(0)
+  })
+
+  test('the causes of its gaps: the electricity, the DCP, Starlink with nothing lost', async ({
+    page,
+    t,
+  }) => {
+    const sla = async () => {
+      await page
+        .locator('section button', { hasText: /^\s*SLA\s*$/ })
+        .first()
+        .click()
+      await expect(page.getByTestId('outages')).toBeVisible()
+    }
+    await page.goto(`${WIDB}?p=month:2026-09-01`)
+    await sla()
+    const sept = page.getByTestId('outages')
+    await expect(sept.getByTestId('outage').first()).toContainText(t('outages.cause.power_down'))
+    await expect(sept).toContainText(t('outages.cause.dcp_down'))
+
+    await page.goto(`${WIDB}?p=month:2026-10-01`)
+    await sla()
+    const oct = page.getByTestId('outages')
+    await expect(oct.getByTestId('outage').first()).toContainText(t('outages.cause.link_down'))
+    await expect(oct.getByTestId('outage').first()).toContainText(t('outages.noLoss'))
+    await expect(oct).toContainText(t('outages.cause.power_down'))
+  })
+})

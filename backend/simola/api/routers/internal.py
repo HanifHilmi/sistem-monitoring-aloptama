@@ -15,6 +15,7 @@ from simola.api.security import require_viewer
 from simola.core.config import get_settings
 from simola.core.db import connection
 from simola.kpi import status
+from simola.registry import System
 
 router = APIRouter(prefix="/api/v1/internal", tags=["internal"], dependencies=[Depends(require_viewer)])
 
@@ -60,25 +61,33 @@ async def internal_health(conn: AsyncConnection = Depends(connection)) -> dict[s
     systems_out = []
     for system in await systems(conn):
         st = await status.system_status(conn, system, now)
+
+        # A fetched system (WIDB) keeps its copies under fetch_root and is reached at its web page (FR-ING-016).
+        def root(cdp: str | None, system: System = system) -> str | None:
+            if system.fetched:
+                return f"{settings.fetch_root}/{system.code}/{cdp}" if cdp else None
+            return settings.cdp_paths.get(cdp or "")
+
+        def address(cdp: str, system: System = system) -> str | None:
+            if system.fetched:
+                return settings.fetch_urls.get(f"{system.code}:{cdp}")
+            return settings.cdp_addresses.get(cdp)
+
         systems_out.append(
             {
                 "code": system.code,
+                "source": system.source,
                 "ingestion": [
                     {
                         **{k: v for k, v in src.items() if not k.startswith("_")},
                         "last_error": src["_error"],
-                        "path": settings.cdp_paths.get(src["cdp"] or ""),
+                        "path": root(src["cdp"]),
                     }
                     for src in st["ingestion"]
                 ],
                 **{
                     f"{kind}_files": [
-                        {
-                            **src,
-                            "path": f"{settings.cdp_paths[src['cdp']]}/{folder}"
-                            if src["cdp"] in settings.cdp_paths
-                            else None,
-                        }
+                        {**src, "path": f"{root(src['cdp'])}/{folder}" if root(src["cdp"]) else None}
                         for src in await status.file_sources(conn, system, now, source)
                     ]
                     for kind, source, folder in (
@@ -86,8 +95,13 @@ async def internal_health(conn: AsyncConnection = Depends(connection)) -> dict[s
                         ("report", "reports", "reports"),
                         ("aftn", "aftn", "reports"),
                     )
+                    if kind != "aftn" or system.aftn
                 },
-                "cdps": [{**c, "address": settings.cdp_addresses.get(c["code"])} for c in st["cdps"]],
+                # the web page of each fetched CDP: last fetch, its age, and the last error
+                **(
+                    {"fetch": await status.file_sources(conn, system, now, "fetch")} if system.fetched else {}
+                ),
+                "cdps": [{**c, "address": address(c["code"])} for c in st["cdps"]],
             }
         )
     return {

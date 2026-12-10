@@ -18,7 +18,7 @@ from simola.kpi.engine import pct
 from simola.report.charts import DayPoint, alarm_chart, daily_chart
 from simola.report.texts import Lang, Words
 
-CAUSES = ("cdp_no_data", "no_record", "field_missing", "flagged", "detection")
+CAUSES = ("cdp_no_data", "power_down", "dcp_down", "no_record", "field_missing", "flagged", "detection")
 CAL_ORDER = ("overdue", "due_soon", "unknown", "ok")
 TOP_OUTAGES = 15
 TOP_ALARMS = 10
@@ -149,6 +149,14 @@ class _Builder:
             "coverage": coverage,
             "open": w("open", time=f"{w.time(as_datetime(period['evaluated_to']))} UTC")
             if period.get("open")
+            else None,
+            # a fetched system (WIDB) without contact: the minutes after the last fetch (FR-EXP-001 item 10)
+            "waiting": w(
+                "waiting",
+                n=w.integer(int(period["waiting_minutes"])),
+                time=w.time(as_datetime(period["evaluated_to"])),
+            )
+            if period.get("waiting_minutes")
             else None,
         }
 
@@ -356,6 +364,8 @@ class _Builder:
         if o["cause"] == "detection" and o.get("detections"):
             d = o["detections"][0]
             return f"{w('rule_' + d['type'])} · {d['field']}"
+        if o["cause"] == "link_down":  # a fetched CDP (WIDB): Starlink, the data arrived later
+            return w("no_loss")
         if o["cause"] == "field_missing":
             fields: list[str] = []
             for c in o.get("components", []):

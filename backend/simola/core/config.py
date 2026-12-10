@@ -30,6 +30,17 @@ class Settings(BaseSettings):
     future_tolerance_s: int = 120
     file_io_timeout_s: float = 20.0
 
+    # Systems whose CDP files are fetched from the AWOS web page (WIDB, FR-ING-016). Deployment configuration only:
+    # the web page of each fetched CDP, keyed "<system code>:<CDP code>", and the HTTP proxy of SIMOLA's own
+    # Tailscale device. The fetched copies are kept under fetch_root/<system code>/<CDP code>.
+    fetch_urls: dict[str, str] = Field(default_factory=dict)
+    fetch_proxy: str | None = None
+    fetch_root: str = "/data/fetch"
+    fetch_interval_s: int = 120
+    fetch_logs_interval_s: int = 600
+    fetch_timeout_s: float = 30.0
+    fetch_history_pause_s: float = 2.0
+
     # Network probes (FR-ING-007)
     probe_interval_s: int = 15
     probe_timeout_s: float = 3.0

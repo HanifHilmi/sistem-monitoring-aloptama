@@ -48,11 +48,13 @@ test.describe('Dashboard and system menu', () => {
     await page.waitForURL((u) => u.pathname === '/')
     const alarms = page.getByTestId('card-alarms')
     await expect(alarms).toContainText(t('alarms.title'))
-    await expect(
-      alarms.getByRole('link', { name: new RegExp(t('overview.alarmsCard.open')) }),
-    ).toHaveAttribute('href', `${BOARD}/alarms`)
+    // one link per system: WIDN's first, then WIDB's (Post-MVP A)
+    const links = alarms.getByRole('link', { name: new RegExp(t('overview.alarmsCard.open')) })
+    await expect(links).toHaveCount(2)
+    await expect(links.first()).toHaveAttribute('href', `${BOARD}/alarms`)
+    await expect(links.nth(1)).toHaveAttribute('href', '/systems/WIDB-CAT1/alarms')
     const report = page.getByTestId('card-report')
-    await expect(report.getByTestId('dash-report-id')).toBeVisible()
+    await expect(report.getByTestId('dash-report-id').first()).toBeVisible()
     await expectNoPageScroll(page)
     // a download is a real report on a deployed site (audit entry, rate limit): sample data only
     if (process.env.SIMOLA_E2E_URL) return
@@ -60,7 +62,7 @@ test.describe('Dashboard and system menu', () => {
     const last = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7)
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      report.getByTestId('dash-report-en').click(),
+      report.getByTestId('dash-report-en').first().click(), // WIDN's (WIDB's comes second)
     ])
     expect(download.suggestedFilename()).toBe(`SIMOLA_WIDN-CAT3_${last}_en.pdf`)
     await expect(report.getByRole('alert')).toHaveCount(0)
@@ -69,7 +71,7 @@ test.describe('Dashboard and system menu', () => {
   test('the system menu lists the board, the sites and the reports', async ({ page, t, isMobile }) => {
     await page.goto(BOARD)
     if (isMobile) await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
-    else await page.getByTestId('system-menu').getByRole('button').click()
+    else await page.getByTestId('system-menu').first().getByRole('button').click()
     const menu = isMobile ? page.locator('#mobile-nav') : page.getByRole('menu')
     await expect(menu.locator(`a[href="${BOARD}"]`)).toHaveText(t('nav.system'))
     await expect(menu.locator(`a[href^="${BOARD}/sites/"]`)).toHaveCount(3)
@@ -90,24 +92,21 @@ test.describe('Dashboard and system menu', () => {
       await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
       const nav = page.locator('#mobile-nav')
       await expect(nav.getByTestId('system-status')).toContainText('CDP1')
-      await expect(nav.getByTestId('system-soon')).toHaveCount(3)
+      await expect(nav.getByTestId('system-soon')).toHaveCount(2) // AWOS CAT.I (WIDB) is in SIMOLA now
       await expect(nav.getByTestId('system-soon').first()).toContainText(t('nav.comingSoon'))
       return
     }
     await expect(bar.getByText('CDP1')).toHaveCount(0) // not in the bar itself any more
-    await page.getByTestId('system-menu').getByRole('button').click()
+    await page.getByTestId('system-menu').first().getByRole('button').click()
     const status = page.getByRole('menu').getByTestId('system-status')
     await expect(status).toContainText('CDP1')
     await expect(status).toContainText(t('live.components'))
     await page.keyboard.press('Escape')
 
+    // AWOS CAT.I (WIDB) is in SIMOLA now (Post-MVP A): only the AWS systems are still to come
     const soon = page.getByTestId('system-soon')
-    await expect(soon).toHaveCount(3)
-    await expect(soon.getByRole('button')).toHaveText([
-      new RegExp(t('nav.upcoming.cat1').replace('.', '\\.')),
-      /AWS Digi/,
-      /AWS \/ ARG/,
-    ])
+    await expect(soon).toHaveCount(2)
+    await expect(soon.getByRole('button')).toHaveText([/AWS Digi/, /AWS \/ ARG/])
     await soon.first().getByRole('button').click()
     await expect(page.getByRole('dialog')).toContainText(t('nav.comingSoon'))
     await expectNoPageScroll(page)

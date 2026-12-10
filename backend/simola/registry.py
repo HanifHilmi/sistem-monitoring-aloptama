@@ -81,6 +81,14 @@ class System:
     cdps: tuple[Cdp, ...]
     sites: tuple[Site, ...]
     fields: dict[str, MetricField] = field(default_factory=dict)
+    # How the CDP files arrive: a mounted share, or fetched from the AWOS web page (WIDB, FR-ING-016).
+    source: str = "share"
+    # Whether the AFTN check applies (WIDB doesn't use AFTN, D:WIDB-T2).
+    aftn: bool = True
+
+    @property
+    def fetched(self) -> bool:
+        return self.source == "fetch"
 
     def site_by_slug(self, slug: str) -> Site | None:
         return next((s for s in self.sites if s.slug == slug), None)
@@ -111,7 +119,8 @@ async def load_systems(conn: AsyncConnection) -> list[System]:
             await conn.execute(
                 text(
                     """
-        SELECT s.id, s.code, s.type_code, t.kpi_profile, s.name_en, s.name_id, s.icao, s.coverage_start
+        SELECT s.id, s.code, s.type_code, t.kpi_profile, s.name_en, s.name_id, s.icao, s.coverage_start,
+               s.source, s.aftn
         FROM system s JOIN system_type t ON t.code = s.type_code ORDER BY s.sort, s.id
         """
                 )
@@ -229,6 +238,8 @@ async def load_systems(conn: AsyncConnection) -> list[System]:
                 cdps,
                 sites,
                 fields,
+                sy["source"],
+                sy["aftn"],
             )
         )
     return out

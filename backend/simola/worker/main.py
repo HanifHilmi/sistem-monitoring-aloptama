@@ -66,15 +66,26 @@ class Worker:
             self.systems = await load_systems(conn)
             self._registry_version = await get_setting(conn, "registry_version")
         for s in self.systems:
-            if s.type_code == "AWOS_CAT3":
+            # AWOS CAT.I (WIDB) has the same file format with fewer fields, read from fetched copies (FR-ING-016).
+            if s.type_code in ("AWOS_CAT3", "AWOS_CAT1"):
                 self.ingestors[s.code] = Cat3Ingestor(self.engine, s, self.settings)
-                self.probers[s.code] = Prober(
-                    self.engine,
-                    s.cdps,
-                    self.settings.cdp_addresses,
-                    self.settings.probe_ports,
-                    self.settings.probe_timeout_s,
-                )
+                if s.fetched:
+                    urls = {
+                        c.code: self.settings.fetch_urls[f"{s.code}:{c.code}"]
+                        for c in s.cdps
+                        if f"{s.code}:{c.code}" in self.settings.fetch_urls
+                    }
+                    self.probers[s.code] = Prober.through_proxy(
+                        self.engine, s.cdps, urls, self.settings.fetch_proxy, self.settings.fetch_timeout_s
+                    )
+                else:
+                    self.probers[s.code] = Prober(
+                        self.engine,
+                        s.cdps,
+                        self.settings.cdp_addresses,
+                        self.settings.probe_ports,
+                        self.settings.probe_timeout_s,
+                    )
 
     async def ingestor_for(self, code: str) -> Cat3Ingestor:
         if code not in self.ingestors:
@@ -99,8 +110,24 @@ class Worker:
 
     async def ingest_aftn(self) -> None:
         for code, ing in self.ingestors.items():
+            if not ing.system.aftn:
+                continue  # a system that doesn't use AFTN (WIDB, D:WIDB-T2)
             new = await ing.aftn.cycle()
             logger.debug("AFTN cycle", extra={"system": code, "rows": new})
+
+    async def fetch(self) -> None:
+        """Fetched systems (WIDB): today's one-minute file from the AWOS web page (FR-ING-016)."""
+        for code, ing in self.ingestors.items():
+            if ing.fetcher is not None:
+                got = await ing.fetcher.cycle()
+                logger.debug("fetch cycle", extra={"system": code, "result": got})
+
+    async def fetch_logs(self) -> None:
+        """Fetched systems: the alarm and report logs (every 10 min)."""
+        for code, ing in self.ingestors.items():
+            if ing.fetcher is not None:
+                got = await ing.fetcher.logs_cycle()
+                logger.debug("log fetch cycle", extra={"system": code, "files": got})
 
     async def probe(self) -> None:
         for p in self.probers.values():
@@ -236,6 +263,10 @@ class Worker:
                             _every(self.settings.ingest_interval_s, self.ingest_aftn, "aftn")
                         ),
                         asyncio.create_task(_every(self.settings.probe_interval_s, self.probe, "probe")),
+                        asyncio.create_task(_every(self.settings.fetch_interval_s, self.fetch, "fetch")),
+                        asyncio.create_task(
+                            _every(self.settings.fetch_logs_interval_s, self.fetch_logs, "fetch-logs")
+                        ),
                         asyncio.create_task(_every(30, self.rollups, "rollups")),
                         asyncio.create_task(_every(5, self.run_jobs, "jobs")),
                         asyncio.create_task(_every(60, self.detect_recent, "detect")),

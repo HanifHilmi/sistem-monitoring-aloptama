@@ -58,7 +58,7 @@ test.describe('Exports', () => {
 
     await page.goto(BOARD)
     if (isMobile) await page.locator('[aria-controls="mobile-nav"]').click()
-    else await page.getByTestId('system-menu').getByRole('button').click()
+    else await page.getByTestId('system-menu').first().getByRole('button').click()
     const menu = isMobile ? page.locator('#mobile-nav') : page.getByRole('menu')
     await menu.locator(`a[href="${EXPORTS}"]`).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('exports.title'))

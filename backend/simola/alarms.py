@@ -123,6 +123,8 @@ KNOWN_NAMES = frozenset(
 )
 # The letter after "DCP" is the site (PRD): A = Runway 04, B = Middle, C = Runway 22 (station codes).
 DCP_LETTER_STATION = {"A": "04", "B": "M", "C": "22"}
+# By system type: WIDB (AWOS CAT.I) has one DCP, "DCP 21" in its alarm messages (PRD §9.2.1).
+DCP_LETTERS: dict[str, dict[str, str]] = {"AWOS_CAT3": DCP_LETTER_STATION, "AWOS_CAT1": {"A": "21"}}
 _SENSOR_RULES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"^DCP([ABC])_Missing$"), "DCP"),
     (re.compile(r"^DCP([ABC])_CHI[ABC]_"), "CEL"),  # ceilometer
@@ -160,7 +162,8 @@ def seed_place(system: System, name: str) -> Place:
         m = rx.match(name)
         if m is None:
             continue
-        site = system.site_by_station(DCP_LETTER_STATION[m.group(1)])
+        station = DCP_LETTERS.get(system.type_code, DCP_LETTER_STATION).get(m.group(1))
+        site = system.site_by_station(station) if station else None
         if site is None:
             return UNMAPPED
         if any(c.type_code == comp for c in site.components):

@@ -47,5 +47,6 @@ async def gather(
         alarms=await alarms.month_summary(conn, system, start, end),
         quality=await quality.summary(conn, system, start, end, now, signed_in=True),
         calibration=await records.calibration_on(conn, system, last_day),
-        aftn=await aftn.month_summary(conn, system, start, end, now),
+        # WIDB doesn't use AFTN (D:WIDB-T2): no AFTN line
+        aftn=await aftn.month_summary(conn, system, start, end, now) if system.aftn else None,
     )

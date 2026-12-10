@@ -186,10 +186,23 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
             v-for="c in status.cdps"
             :key="c.code"
             class="inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-[0.8125rem]"
-            :class="c.data_flow === 'not_producing' ? 'border-bad/50 font-medium text-bad' : 'border-line'"
+            :class="
+              c.data_flow === 'not_producing' || c.contact?.state === 'lost'
+                ? 'border-bad/50 font-medium text-bad'
+                : 'border-line'
+            "
           >
-            <i class="h-2 w-2 rounded-full" :class="FLOW_DOT[c.data_flow]" aria-hidden="true" />
-            {{ c.code }} · {{ t(`cdp.flow.${c.data_flow}`) }}
+            <i
+              class="h-2 w-2 rounded-full"
+              :class="c.contact?.state === 'lost' ? 'bg-bad' : FLOW_DOT[c.data_flow]"
+              aria-hidden="true"
+            />
+            {{ c.code }} ·
+            {{
+              c.contact?.state === 'lost'
+                ? t('cdp.noConnection', { time: formatUtc(c.contact.since) })
+                : t(`cdp.flow.${c.data_flow}`)
+            }}
           </span>
         </div>
         <div v-else class="h-7 animate-pulse rounded bg-sunken" aria-busy="true" />
@@ -265,7 +278,9 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
             <dd class="num text-2xl font-semibold" :class="LEVEL_TEXT[olaLevel]">
               {{ pct(summary.ola_month.pct, lc) }}<span class="text-sm font-normal text-ink-3"> %</span>
             </dd>
-            <dd class="text-[0.6875rem] text-ink-3">{{ t('kpi.olaHint') }}</dd>
+            <dd class="text-[0.6875rem] text-ink-3">
+              {{ t(info?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint') }}
+            </dd>
           </div>
         </dl>
         <MonthStrip

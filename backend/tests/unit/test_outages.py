@@ -215,7 +215,17 @@ def test_identical_intervals_are_grouped() -> None:
 def test_by_cause_reserves_r2_causes() -> None:
     totals = by_cause([Outage(m(0), m(3), "cdp_no_data"), Outage(m(5), m(6), "field_missing", "04", "ATRH")])
     assert list(totals) == list(CAUSES)
-    assert totals == {"cdp_no_data": 3, "no_record": 0, "field_missing": 1, "flagged": 0, "detection": 0}
+    assert totals == {
+        "cdp_no_data": 3,
+        "no_record": 0,
+        "field_missing": 1,
+        "flagged": 0,
+        "detection": 0,
+        # a fetched CDP's causes (WIDB, FR-ING-017)
+        "power_down": 0,
+        "dcp_down": 0,
+        "link_down": 0,
+    }
 
 
 def test_parse_scope_and_counts() -> None:

@@ -67,6 +67,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "coverage_some": "No data coverage on {days}: the data starts on {start}.",
         "coverage_none": "No data coverage in this month: the data starts on {start}.",
         "open": "The month is still running: the figures count up to {time}.",
+        "waiting": (
+            "No connection with the CDP since {time} UTC: {n} minutes after the last fetch are still waiting for "
+            "data and count once the files arrive."
+        ),
         "contents": "Contents",
         "headline": "The month in figures",
         "page": "Page",
@@ -137,6 +141,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "cause_field_missing": "Mandatory field missing",
         "cause_flagged": "Flagged",
         "cause_detection": "Confirmed detection",
+        "cause_power_down": "Airport power down",
+        "cause_dcp_down": "DCP or sensors down",
+        "cause_link_down": "Starlink down",
+        "no_loss": "no minute lost: the data was filled in",
         "dur_days": "{d} d {h} h",
         "dur_hours": "{h} h {m} min",
         "dur_hours_only": "{h} h",
@@ -260,6 +268,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "coverage_some": "Tidak ada cakupan data pada {days}: data dimulai {start}.",
         "coverage_none": "Tidak ada cakupan data pada bulan ini: data dimulai {start}.",
         "open": "Bulan ini masih berjalan: angka dihitung sampai {time}.",
+        "waiting": (
+            "Tidak ada koneksi dengan CDP sejak {time} UTC: {n} menit setelah pengambilan terakhir masih menunggu "
+            "data dan dihitung setelah berkasnya tiba."
+        ),
         "contents": "Daftar isi",
         "headline": "Bulan ini dalam angka",
         "page": "Halaman",
@@ -326,6 +338,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "cause_field_missing": "Field wajib hilang",
         "cause_flagged": "Ditandai",
         "cause_detection": "Deteksi terkonfirmasi",
+        "cause_power_down": "Listrik bandara padam",
+        "cause_dcp_down": "DCP atau sensor mati",
+        "cause_link_down": "Starlink terputus",
+        "no_loss": "tidak ada menit yang hilang: data sudah diisi",
         "dur_days": "{d} hr {h} j",
         "dur_hours": "{h} j {m} mnt",
         "dur_hours_only": "{h} j",

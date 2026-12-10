@@ -81,7 +81,9 @@
     "levelFull": "Tanpa menit hilang",
     "legendNote": "Pilih sel untuk melihat rincian per menit",
     "thresholdNote": "Warna adalah ambang tampilan, bukan target resmi.",
-    "recalculating": "Menghitung ulang {days} setelah ada perubahan. Angka di sini diperbarui setelah selesai."
+    "recalculating": "Menghitung ulang {days} setelah ada perubahan. Angka di sini diperbarui setelah selesai.",
+    "noConnection": "Tidak ada koneksi sejak {time}: kemungkinan listrik padam atau internet terputus di bandara. Data yang hilang akan diisi setelah koneksi kembali.",
+    "waiting": "{n} menit menunggu data"
   },
   "kpi": {
     "sla": "SLA",
@@ -91,7 +93,8 @@
     "uptimeHint": "menit saat CDP ini menghasilkan data AWOS",
     "uptimeOf": "Uptime {cdp}",
     "pooled": "Semua komponen",
-    "pooledHint": "menit komponen yang valid di semua lokasi"
+    "pooledHint": "menit komponen yang valid di semua lokasi",
+    "olaHintOne": "ketersediaan data dari satu-satunya lokasi"
   },
   "day": {
     "subtitle": "Per menit, UTC",
@@ -141,7 +144,10 @@
       "no_record": "Tidak ada rekaman data",
       "field_missing": "Field wajib hilang",
       "flagged": "Ditandai",
-      "detection": "Deteksi terkonfirmasi"
+      "detection": "Deteksi terkonfirmasi",
+      "power_down": "Listrik bandara padam",
+      "dcp_down": "DCP atau sensor mati",
+      "link_down": "Starlink terputus"
     },
     "minutes": "{n} menit",
     "summary": "{minutes} menit hilang dalam {n} rentang",
@@ -163,7 +169,8 @@
       "week": "Per minggu",
       "month": "Per bulan"
     },
-    "durHoursOnly": "{h} j"
+    "durHoursOnly": "{h} j",
+    "noLoss": "tidak ada menit yang hilang: data sudah diisi"
   },
   "live": {
     "componentsTitle": "Komponen dengan data valid saat ini",
@@ -182,7 +189,8 @@
       "unreachable": "Tidak terjangkau",
       "degraded": "Terganggu",
       "unknown": "Belum diuji"
-    }
+    },
+    "noConnection": "Tidak ada koneksi sejak {time}"
   },
   "problems": {
     "title": "Masalah",
@@ -211,7 +219,8 @@
       "alarms_active": "{n} alarm AWOS aktif | {n} alarm AWOS aktif",
       "aftn_not_sent": "{n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir | {n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir",
       "aftn_stopped": "Laporan tidak terkirim lewat AFTN",
-      "aftn_other_cdp": "{n} pesan AFTN dikirim dari {cdp} dalam 24 jam terakhir"
+      "aftn_other_cdp": "{n} pesan AFTN dikirim dari {cdp} dalam 24 jam terakhir",
+      "no_connection": "{system}: tidak ada koneksi, kemungkinan listrik padam atau internet terputus"
     }
   },
   "status": {
@@ -290,7 +299,9 @@
     "yes": "Ya",
     "no": "Tidak",
     "aftnFiles": "Log AFTN",
-    "lastAftn": "Pesan terakhir"
+    "lastAftn": "Pesan terakhir",
+    "fetch": "Halaman web AWOS (diambil lewat Tailscale)",
+    "lastFetch": "Pengambilan berhasil terakhir"
   },
   "overview": {
     "title": "Dasbor",
@@ -1329,7 +1340,8 @@
       "bySeed": "diatur dari nama alarm",
       "saved": "Tersimpan",
       "note": "Setiap perubahan tercatat di log audit."
-    }
+    },
+    "subtitleOne": "Yang dilaporkan AWOS tentang dirinya sendiri, dibaca dari berkas alarm CDP-nya. Alarm dikonfirmasi di AWOS, bukan di sini."
   },
   "reports": {
     "title": "METAR, MET REPORT dan TAF",
@@ -1402,7 +1414,8 @@
       "notCheckedTitle": "Laporan ini hanya dicatat CDP lain. AFTN dikirim dari {cdp}, CDP utama, jadi laporan ini tidak diperiksa.",
       "summaryNotChecked": "{n} tidak diperiksa",
       "otherCdpTitle": "AFTN seharusnya hanya dikirim dari {sender}. Pesan dari {cdp} berarti ada yang salah."
-    }
+    },
+    "subtitleOne": "Laporan yang diterbitkan AWOS, persis seperti dikirim, dibaca dari log CDP-nya. Waktu dalam UTC."
   },
   "quality": {
     "title": "Kualitas data",
@@ -1451,7 +1464,8 @@
         "name": "SLA (ketersediaan sistem)",
         "what": "Porsi menit ketika paling sedikit satu CDP menghasilkan data. Satu menit hilang hanya bila kedua CDP tidak menghasilkan data.",
         "formula": "menit dengan data dari CDP mana pun ÷ menit yang diharapkan × 100",
-        "note": "Uji jaringan (probe) tidak pernah mengubah SLA."
+        "note": "Uji jaringan (probe) tidak pernah mengubah SLA.",
+        "whatOne": "Porsi menit ketika CDP menghasilkan data. Satu menit hilang bila CDP tidak menghasilkan data: tidak ada baris di berkasnya."
       },
       "uptime": {
         "name": "Uptime CDP",

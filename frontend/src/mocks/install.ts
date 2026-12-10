@@ -9,6 +9,7 @@ import * as data from './data'
 import { exportFile, reportFile } from './exports'
 import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections } from './dq'
 import { flagsRoute, publicFlags } from './flags'
+import * as widb from './widb'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -17,6 +18,34 @@ function json(body: unknown, status = 200): Response {
 const SEVERITY_RANK: Record<string, number> = { critical: 0, major: 1, minor: 2, info: 3 }
 const bySeverity = <T extends { severity: string }>(list: T[]): T[] =>
   [...list].sort((a, b) => (SEVERITY_RANK[a.severity] ?? 9) - (SEVERITY_RANK[b.severity] ?? 9))
+
+/** WIDB, AWOS CAT.I Tambelan (docs/design/tambelan.md): its real minutes and reports, no AFTN. */
+function widbRoute(rest: string, q: URLSearchParams, from: number, to: number, now: number): Response {
+  const signInFirst = () => json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
+  if (rest === '') return json(widb.SYSTEM)
+  if (rest === '/kpis') return json(widb.kpis(from, to, now))
+  if (rest === '/matrix') return json(widb.matrix(from, to, (q.get('bucket') ?? 'day') as MatrixBucket, now))
+  if (rest === '/minutes') return json(widb.minutes(q.get('day') ?? '', q.get('scope') ?? 'sla', now))
+  if (rest === '/outages') {
+    if (to - from > data.MAX_OUTAGE_SPAN)
+      return json({ code: 'period_too_long', title: 'period longer than 93 days', status: 422 }, 422)
+    return json(widb.outages(from, to, q.get('scope') ?? 'sla', now, Number(q.get('limit') ?? 100)))
+  }
+  if (rest === '/status') return json(widb.status(now))
+  if (rest === '/problems')
+    return json({ generated_at: new Date(now).toISOString(), problems: widb.problems(now) })
+  if (rest === '/reports/latest') return json(widb.latestReports(now))
+  if (rest === '/reports/search') return json(widb.reportSearch(now, q))
+  if (rest === '/reports')
+    return json(widb.reportDay(now, q.get('day') ?? '', (q.get('type') ?? 'metar') as never))
+  if (rest === '/flags' || rest === '/detections') return json([])
+  if (rest === '/assets') return json(widb.assets())
+  if (rest === '/alarms/active') return signedIn() ? json(widb.noAlarms()) : signInFirst()
+  if (rest === '/alarms') return signedIn() ? json(widb.noAlarmHistory()) : signInFirst()
+  if (rest === '/trace') return signedIn() ? json([]) : signInFirst()
+  // WIDB doesn't use AFTN (D:WIDB-T2); nothing else is drafted for it yet
+  return json({ code: 'not_found', title: 'Not found', status: 404 }, 404)
+}
 
 function route(url: URL, method: string, body: unknown): Response {
   const now = Date.now()
@@ -48,6 +77,8 @@ function route(url: URL, method: string, body: unknown): Response {
   const q = url.searchParams
   const from = Date.parse(q.get('from') ?? '')
   const to = Date.parse(q.get('to') ?? '')
+  const w = p.match(/^\/systems\/WIDB-CAT1(\/.*)?$/)
+  if (w) return widbRoute(w[1] ?? '', q, from, to, now)
   // CSV exports are for signed-in users (FR-EXP-003).
   const ex = p.match(/^\/systems\/[^/]+\/exports\/([a-z]+)\.csv$/)
   if (ex) {
@@ -81,7 +112,7 @@ function route(url: URL, method: string, body: unknown): Response {
   }
   if (p === '/settings/display')
     return json({ color_thresholds: { good: 99, warning: 95 }, grace_minutes: 3 })
-  if (p === '/systems') return json(data.systems(now))
+  if (p === '/systems') return json([...data.systems(now), widb.summary(now)])
   if (p === `/systems/${data.SYSTEM.code}`) return json(data.SYSTEM)
   if (p.endsWith('/kpis')) return json(data.kpis(from, to, now))
   if (p.endsWith('/matrix')) {
