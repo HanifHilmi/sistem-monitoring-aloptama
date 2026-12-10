@@ -97,12 +97,10 @@ services:
         bind:
           create_host_path: false
           propagation: rslave
-      # The copies of the fetched files (WIDB): written by the worker, read like a share.
-      - type: bind
-        source: ${SIMOLA_FETCH_DIR:-./data/fetch}
-        target: /data/fetch
-        bind:
-          create_host_path: true
+      # The copies of the fetched files (WIDB): written by the worker, read like a share. A named volume: Docker
+      # fills a new one from the image's /data/fetch, owned by the worker's user (a host folder Docker creates would
+      # be root's, and the worker can't write there).
+      - fetch-copies:/data/fetch
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -172,3 +170,6 @@ services:
         condition: service_completed_successfully
     mem_limit: 256m
 
+volumes:
+  # WIDB's fetched copies (FR-ING-016); they can always be fetched again.
+  fetch-copies:

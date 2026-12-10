@@ -30,8 +30,9 @@ In the admin console of the tailnet the Tambelan CDP is in:
 3. **Coolify.** In each SIMOLA application's variables:
    - `SIMOLA_TS_AUTHKEY`: that environment's key, as a secret (used once: the device is kept in its state folder);
    - `SIMOLA_FETCH_URLS`: `{"WIDB-CAT1:CDP1": "http://<the CDP's Tailscale address>"}`;
-   - optional: `SIMOLA_FETCH_DIR` and `SIMOLA_TS_STATE_DIR` (default: inside Coolify's folder for the application),
-     e.g. `/var/lib/simola/<environment>/fetch` and `/var/lib/simola/<environment>/tailscale`.
+   - optional: `SIMOLA_TS_STATE_DIR` (default: inside Coolify's folder for the application), e.g.
+     `/var/lib/simola/<environment>/tailscale`. The fetched copies are in the named volume `fetch-copies`, which
+     the worker's user owns; they can always be fetched again.
 
 ## 2. Deploy
 

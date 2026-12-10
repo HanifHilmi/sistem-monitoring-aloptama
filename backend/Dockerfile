@@ -13,7 +13,10 @@ FROM python:3.13.13-slim-bookworm AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
     && rm -rf /var/lib/apt/lists/*
-RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin simola
+RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin simola \
+    && mkdir -p /data/fetch && chown simola:simola /data/fetch
+# /data/fetch: the copies of a fetched system's files (WIDB). Mounted as a named volume, which takes this folder,
+# owner included, the first time; a host folder Docker creates belongs to root, and the worker runs as simola.
 WORKDIR /app
 COPY --from=build --chown=simola:simola /app /app
 ENV PATH="/app/.venv/bin:${PATH}" \
