@@ -66,6 +66,8 @@ INTERNAL_ROUTES = (
     "/api/v1/systems/{code}/trace",
     "/api/v1/systems/{code}/alarms/active",
     "/api/v1/systems/{code}/alarms",
+    # a day's AFTN messages (FR-RPT-006): signed in only, like each report's AFTN status [D:AFTN-D5]
+    "/api/v1/systems/{code}/aftn",
     # CSV exports (FR-EXP-003)
     "/api/v1/systems/{code}/exports/daily.csv",
     "/api/v1/systems/{code}/exports/minutes.csv",
