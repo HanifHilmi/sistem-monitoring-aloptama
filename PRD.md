@@ -6,9 +6,9 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.2 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11) |
-| **Date** | 2026-12-10 |
+| **Version** | 2.3 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11) |
+| **Date** | 2026-12-11 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
 | **Related documents** | `ASSESSMENT.md` (existing-system assessment; private, not in the public repository) · [`QUESTIONS.md`](QUESTIONS.md) (Stage 3 decisions) |
@@ -32,6 +32,7 @@
 | 2.0 | 2026-12-10 | Product Owner (recorded by Claude) | **AWOS CAT.I Tambelan, WIDB** (Post-MVP A). Tambelan is a remote island on Starlink with unstable electricity, so SIMOLA doesn't mount its share: it fetches WIDB's files from the AWOS's own web page over its own Tailscale device every 2 minutes, keeps a copy and reads it. Nothing is lost when the link drops; when contact returns, the missed files are fetched and each gap gets its cause from the files (Starlink down, airport power down, DCP or sensors down). Same SLA/OLA as WIDN with one site, no AFTN check. New: FR-ING-016, FR-ING-017, §9.2.1, E18–E20. Changed: §7.3.1 (`M(P)`), FR-KPI-003, FR-KPI-009, FR-ING-001, -002, -007, -008, -009, -013, -015, FR-DSH-003, FR-DSH-010 (three items), FR-RPT-005, FR-EXP-001 (items 9 and 10), §6.3, §11.7, §12.9 (H-5), §16.2, §17.2, F4b, glossary. `[D:WIDB-T1]`…`[D:WIDB-T11]` are the Product Owner's decisions and `[D:WIDB-P1]`…`[D:WIDB-P7]` the details approved with them, in `docs/design/tambelan.md` §3 and §5 (2026-12-10). No existing requirement ID changes |
 | 2.1 | 2026-12-10 | Product Owner (recorded by Claude) | **WIDB's gap causes reworded** [D:WIDB-T12]. The CDP's own alarm log shows that some short gaps happen while the CDP is running but has lost the DCP, and others look like the CDP itself stopping. So "airport power down" becomes **"power cut or CDP stopped"** (no contact and no lines) and "DCP or sensors down" becomes **"DCP or its connection to the CDP down"** (contact but no lines; a failed sensor still leaves a line, counted against that sensor). Wording only: how causes are decided, the figures and the data are unchanged. Changed: §7.3 (the cause list), FR-ING-017 |
 | 2.2 | 2026-12-11 | Product Owner (recorded by Claude) | **Wrong AFTN headings marked; the monthly PDF signed off** [D:AFTN-D10]. The station confirmed that a routine METAR sent under the SPECI heading `SPID32` is an observer's mistake (149 times from January to December 2026). A message under the heading of another kind of report is now marked "wrong heading" on the day's AFTN messages, which can be filtered to them, and on its report's AFTN status; it still counts as sent. **OPEN-16 closed:** the Product Owner signed off the monthly PDF layout (2026-12-10, on WIDB's September 2026 PDF from staging). OPEN-01 stays deferred (2026-12-11). Also, WIDB's two Problems thresholds (6 and 8 minutes) became Admin-editable in Settings, as FR-DSH-010 and FR-ADM-003 already require. Changed: FR-RPT-005, FR-RPT-006, §18. No requirement ID changes |
+| 2.3 | 2026-12-11 | Product Owner (recorded by Claude) | **AWS Digi** (Post-MVP B, first part; AWS Lagoi / Pekan Arba and the ARG network come later). AWS Digi is two devices: a logger that reads the sensors, and the AWS Digi server on the station LAN, which keeps the logger's data in daily history files and runs BMKG's web app. SIMOLA signs in to the server's web app with the existing account, downloads only the rows added to the day's file every minute, keeps a copy and reads it; history from 1 August 2024. The server is counted like an AWOS CDP and the logger like the DCP, so the AWOS formulas apply under AWS names: "data availability" (SLA) and "sensor availability" (OLA). Gaps get causes as on WIDB; daily values are worked out from the minutes, because a server restart sets the server's own daily values back to zero. New: FR-ING-018, FR-DSH-014, §9.2.2, E21–E24, H-6, RK-14, RK-15. Changed: §6.3, §7.3.1, FR-KPI-003, FR-KPI-009, FR-ING-001, -002, -007, -013, -017, FR-DQ-001, FR-DSH-001, -003, -010, FR-EXP-001, §9.1, §9.4, §11.7, §12.9, §16, §17.2, §18, glossary. `[D:DIGI-D1]`…`[D:DIGI-D10]` are the Product Owner's decisions and `[D:DIGI-P1]`…`[D:DIGI-P5]` the details approved with them, in `docs/design/aws-digi.md` §3 and §5 (2026-12-11). Three details are marked [P], awaiting approval: the server is not probed (FR-ING-007), a refused sign-in has its own Problems wording (E24), and the AWS component types are AWS Digi's own (§9.2.2). No existing requirement ID changes |
 
 ### 1.2 How to read this document
 
@@ -316,7 +317,8 @@ The MVP is **AWOS CAT.III WIDN** with everything below **[D:A1]** **[D:A3]**:
 | Item | Planned phase | Decision |
 |---|---|---|
 | AWOS CAT.I Tambelan, WIDB | Post-MVP A: design approved 2026-12-10 (`docs/design/tambelan.md`) | [D:A2] [D:F4b] |
-| AWS Digi, AWS Lagoi / Pekan Arba, ARG rain gauges | Post-MVP | [D:A2]; data source [O:02] |
+| AWS Digi | Post-MVP B, first part: design decided 2026-12-11 (`docs/design/aws-digi.md`) | [D:A2] [D:DIGI-D4] |
+| AWS Lagoi / Pekan Arba, ARG rain gauges | Post-MVP B, after AWS Digi | [D:A2]; data source [O:02] |
 | Push notifications (Telegram, email, etc.) | Later phase | [D:D1] |
 | Maintenance/incident log and "adjusted" KPIs | Later phase | [D:B10] |
 | Acknowledging AWOS alarms inside SIMOLA | Not planned | [D:D2] |
@@ -443,7 +445,7 @@ All times are UTC, at **minute resolution**. A minute `m` stands for the interva
 |---|---|---|
 | `P = [t₀, t₁)` | Reporting period: **start-inclusive, end-exclusive**, UTC boundaries | [D:B6] |
 | `G` | Freshness grace, default **3 minutes**, Admin-configurable | [P] |
-| `M(P)` | Evaluated minutes: `t₀ ≤ m < min(t₁, now − G)`, and `m ≥ coverage_start`, and the component is in service. For a system whose CDP files are fetched (FR-ING-016), also `m` ≤ the last minute fetched before an open period without contact: later minutes are *waiting for data* | [P] [D:WIDB-P1] |
+| `M(P)` | Evaluated minutes: `t₀ ≤ m < min(t₁, now − G)`, and `m ≥ coverage_start`, and the component is in service. For a system whose CDP files are fetched (FR-ING-016, FR-ING-018), also `m` ≤ the last minute fetched before an open period without contact: later minutes are *waiting for data* | [P] [D:WIDB-P1] |
 | `N` | `|M(P)|`: expected minutes | — |
 | `DF(c, m)` | **Data flow.** 1 if CDP `c`'s 1-minute file contains a parseable record for minute `m`, else 0. A record whose fields are all missing still counts as data flow (0–3 such minutes per month observed [V]) | [D:B2] [D:OPEN-06] |
 | `PING(c, m)` | **Reachability.** 1 if ≥ 1 probe of `c` succeeded during `m`; 0 if probes ran and all failed; *no sample* if no probe ran | [D:B2] |
@@ -463,6 +465,8 @@ All times are UTC, at **minute resolution**. A minute `m` stands for the interva
 | **OLA** | Arithmetic mean of `A_s` over the system's sites | v2 rule [P] |
 | **Pooled component availability** | `Σ_s Σ_k Σ_m CV / Σ_s |K(s)| × N × 100` | v2 rule [P] |
 
+**AWS (v2.3).** AWS Digi uses these formulas unchanged, under AWS names [D:DIGI-D2]. **Data availability** is the SLA, with the AWS Digi server as the system's only CDP: `DF` is 1 when the server's history file has a row for the minute. **Sensor availability** is the OLA of its one site, with the logger in the DCP's place (`DV`: some sensor value is valid in the minute) and the 9 sensors as its components (§9.2.2). Per-node uptime equals data availability, as there is one server; reachability is not measured (FR-ING-007).
+
 #### 7.3.2 Requirements
 
 **FR-KPI-001 · Single availability engine** — `Must · R1 · BO-1 · [V] D-11`
@@ -476,7 +480,7 @@ Supported periods: UTC day, ISO week (Monday–Sunday) [P], calendar month, quar
 
 **FR-KPI-003 · Expected minutes and grace** — `Must · R1 · BO-1 · [P]`
 For periods that include the present, evaluation shall stop at `now − G`. Every figure for an open period shows its "as of" time.
-For a system whose files are fetched (FR-ING-016), evaluation also stops at the last minute fetched before an open period without contact. The minutes after it are **waiting for data**: counted neither up nor down until the files arrive, when they are evaluated like any other minute. Every figure that has them shows how many [D:WIDB-P1].
+For a system whose files are fetched (FR-ING-016, FR-ING-018), evaluation also stops at the last minute fetched before an open period without contact. The minutes after it are **waiting for data**: counted neither up nor down until the files arrive, when they are evaluated like any other minute. Every figure that has them shows how many [D:WIDB-P1].
 1. At 10:30:00 UTC with G = 3, today's expected minutes are 627 (00:00–10:26).
 2. Changing G (Admin setting) is audited and affects only open periods.
 3. WIDB, last minute fetched 03:11 UTC and no contact since: at 10:30:00 UTC (G = 3) the day's figures cover 00:00–03:11 (192 minutes) and show 435 minutes waiting for data.
@@ -517,6 +521,8 @@ For any scope (system, CDP, site, component) and period, the engine shall list c
 - CDP not producing data. For a fetched CDP, this cause is the one FR-ING-017 records: power cut or CDP stopped, or DCP or its connection to the CDP down [D:WIDB-T7] [D:WIDB-T8] [D:WIDB-T12].
 
 For a fetched CDP, periods without contact whose data arrived later are listed too, as "Starlink down", with no minutes lost.
+
+For AWS Digi the causes are its own (FR-ING-017): power cut or server stopped; logger or its link to the server down; logger or sensors down. Periods without contact whose data arrived later are listed as "LAN or server's web app unreachable, nothing lost" [D:DIGI-D6].
 1. Interval durations for a period add up exactly to its missing minutes.
 
 **FR-KPI-010 · Definitions page** — `Should · R3 · BO-1 · [P]`
@@ -527,7 +533,7 @@ A public page shall explain each KPI in Indonesian and English, including curren
 ### 7.4 Ingestion (FR-ING)
 
 **FR-ING-001 · Read both CDPs independently (read-only)** — `Must · R1 · BO-1 · [D:B5]`
-In each cycle (≤ 60 s), the worker shall read the current-day 1-minute file from **each** CDP share independently. A failure on one CDP shall not delay or block the other. Shares are mounted read-only (NFR-SEC-006). A CDP whose files are fetched over HTTP (FR-ING-016) is read from the copy SIMOLA keeps; the copy takes the share's place here and in FR-ING-006, FR-ING-008, FR-ING-009 and FR-ING-013 [D:WIDB-T5].
+In each cycle (≤ 60 s), the worker shall read the current-day 1-minute file from **each** CDP share independently. A failure on one CDP shall not delay or block the other. Shares are mounted read-only (NFR-SEC-006). A CDP whose files are fetched over HTTP (FR-ING-016) is read from the copy SIMOLA keeps; the copy takes the share's place here and in FR-ING-006, FR-ING-008, FR-ING-009 and FR-ING-013 [D:WIDB-T5]. AWS Digi's server is read the same way, from SIMOLA's copy of its history files (FR-ING-018) [D:DIGI-D4].
 1. With CDP1's share unavailable, CDP2's data is still ingested, and CDP1 shows "source unavailable" in the Problems panel.
 2. The ingestion process has no write access to the shares (verified in deployment tests).
 
@@ -547,8 +553,11 @@ Token rules:
 Lines with an unparseable timestamp are skipped and counted.
 
 WIDB's file has the same format with one station, `21`, and 11 fields at its own positions: WS, WD, WGS, WGD, TEMP, DEWP, RH, QNH, DA, RA, SOL (§9.2.1) [V]. A line dated a day other than the file's (a clock reset to 1970, say) is dropped and counted, like a future time (E5) [D:WIDB-P7].
+
+AWS Digi's history file is CSV [V] [D:DIGI-P2]: a header row that starts with `ts`, then one row per minute, with `ts` in epoch seconds (UTC) and 61 parameters (§9.2.2). Columns are read by name from the header; an unknown column is logged, not fatal, and a known column that is absent is missing in every row. An empty cell, or a value that isn't a number, is missing. NUL bytes (left by a write cut off by a power cut) are removed and counted with a warning, and the row after them is read (E21). Rows of another day are dropped and counted (E20); a minute that appears twice keeps its last row.
 1. Golden-file tests with at least 3 real daily files pass (including the 2026-11-03 files with gaps).
 2. For every rule kept from v2, the output is identical to v2's parser on the same files.
+3. Golden-file tests with AWS Digi's files of 4 and 10 December 2026 pass: 1,440 minutes on the 10th; on the 4th, no rows for 20:16–20:34, and the 20:35 row read after the NUL bytes.
 
 **FR-ING-003 · Per-CDP source records** — `Must · R1 · BO-1 · [D:B5] [D:B8]`
 Parsed records shall be stored per CDP, so that merging and data flow can be recomputed at any time without re-reading files.
@@ -571,7 +580,7 @@ Each cycle shall re-read the whole current-day file, and the previous day's file
 **FR-ING-007 · Network probes** — `Must · R1 · BO-2 · [D:B2]`
 The worker shall probe each CDP every 15 s [P] using an explicitly configured method. Default: TCP connect to the SMB port 445, which is the service SIMOLA depends on [P]. ICMP is optional and needs a ping binary plus the `NET_RAW` capability. (v2 claimed "ICMP first", but its image has no `ping` binary, so every v2 probe was a TCP connect to ports 80/443/22/2049 [V].)
 
-For each CDP and minute it stores: probes attempted, probes succeeded, minimum round-trip time, method, and last error. Probes never feed SLA. For a fetched CDP (FR-ING-016) the probe is a TCP connect to the web page's port through SIMOLA's Tailscale, every 15 s [D:WIDB-P3].
+For each CDP and minute it stores: probes attempted, probes succeeded, minimum round-trip time, method, and last error. Probes never feed SLA. For a fetched CDP (FR-ING-016) the probe is a TCP connect to the web page's port through SIMOLA's Tailscale, every 15 s [D:WIDB-P3]. AWS Digi's server is not probed: its fetch every minute already shows contact (FR-ING-017), so its reachability shows "not measured" [P].
 1. A healthy minute has about 4 attempts and 4 successes.
 2. A worker outage leaves "no sample" minutes, which are not counted as failures.
 3. The configured probe method is shown on the health page (Viewer+).
@@ -619,7 +628,7 @@ For each source, the system shall track:
 - last successful read and last record time;
 - lag behind now;
 - parse warnings;
-- share availability; for a fetched CDP, the last successful fetch, its age and the contact state (FR-ING-016, FR-ING-017).
+- share availability; for a fetched CDP, the last successful fetch, its age and the contact state (FR-ING-016, FR-ING-017, FR-ING-018).
 
 These feed the Problems panel and the health page.
 1. Unmounting a share raises "source unavailable" within 2 cycles.
@@ -657,7 +666,7 @@ For a CDP whose share can't be mounted (WIDB's: a remote island on Starlink, wit
 2. A fetched file and the same file copied from the CDP give the same stored minutes.
 3. An answer that is not a 1-minute file stores nothing and counts as a failed fetch.
 
-**FR-ING-017 · Contact periods and gap causes** — `Must · Post-MVP A · BO-1, BO-2 · [D:WIDB-T7] [D:WIDB-T8]`
+**FR-ING-017 · Contact periods and gap causes** — `Must · Post-MVP A (AWS Digi: Post-MVP B) · BO-1, BO-2 · [D:WIDB-T7] [D:WIDB-T8] [D:DIGI-D6]`
 For a fetched CDP, the system shall log every period without contact: from the last successful fetch to the next one. When contact returns, the worker fetches every missed day, oldest first, from the web page's file lists, and records the cause of each minute without data:
 - no contact, and the files have lines for those minutes: **Starlink down**. The minutes count as data; the SLA is not lowered;
 - no contact, and no lines: **power cut or CDP stopped**. The SLA is lowered;
@@ -665,8 +674,34 @@ For a fetched CDP, the system shall log every period without contact: from the l
 - a line whose values are all missing keeps its meaning from §7.3.1: SLA up, DCP and sensors down.
 
 A period can be split where the lines stop: lines until 05:00 and none after means Starlink went first and the electricity after it.
+
+**AWS Digi** [D:DIGI-D6]: the server plays the CDP's part and the logger the DCP's. The same rules give its own causes:
+- no contact, and the server's file has rows for those minutes: **LAN or server's web app unreachable, nothing lost**. Data availability is not lowered;
+- no contact, and no rows: **power cut or server stopped**. Data availability is lowered;
+- contact, and no rows: **logger or its link to the server down**. Data availability is lowered;
+- a row whose values are all empty: **logger or sensors down**. Data availability is kept; the logger and the sensors are down (§7.3.1).
+
+A refused sign-in counts as no contact: SIMOLA could not read the server's files, whatever the logger did (E24).
 1. A 3-hour period without contact, whose files have lines for the first hour only, shows 1 hour "Starlink down" and 2 hours "power cut or CDP stopped", and the SLA loses 2 hours.
 2. Fetching the missed days twice changes nothing.
+3. AWS Digi: a 30-minute period without contact, whose file has rows for the first 10 minutes only, shows 10 minutes "LAN or server's web app unreachable, nothing lost" and 20 minutes "power cut or server stopped", and data availability loses 20 minutes.
+
+**FR-ING-018 · Fetch AWS Digi's history files** — `Must · Post-MVP B · BO-1, BO-2 · [D:DIGI-D4] [D:DIGI-D5] [D:DIGI-D9] [D:DIGI-P4] [D:DIGI-P5]`
+The worker shall sign in to the AWS Digi server's web app over the station LAN, download the day's history file, keep a copy and read the copy:
+- every minute, only the rows added since the last download: today's file is asked for from where the kept copy ends (HTTP Range), about 290 bytes a minute. The whole file is downloaded at the day's first download, after a period without contact, when the server sends the whole file or answers that the range doesn't fit, and once for yesterday early each day to check the copy;
+- only three calls are allowed: sign in (`POST /api/login`), refresh the token (`POST /api/refresh_token`) and one day's file (`GET /api/historical/<date>.csv`). The client refuses any other path or method. SIMOLA never changes anything on the server or the logger;
+- each request has a 30 s limit, requests to the server never overlap, and a slow answer never delays another system;
+- an answer counts only if it is a history file: its header starts with `ts,`. Anything else, a sign-in page or an error page for example, is a failed fetch;
+- the latest copy of each day is kept as for WIDB (FR-ING-016): a reprocess reads it without downloading again, and a file shorter than the kept copy is kept beside it with a warning;
+- the server's address, the username and the password are settings of each environment, entered in Coolify by the Product Owner, the password as a secret (H-6). They are never logged, shown or kept in the repository, and the tokens are kept in memory only. SIMOLA uses the existing account; the Product Owner can't create a read-only one;
+- no Tailscale and no new network: the worker reaches the server through the host's LAN route, the way the host reaches the CDPs;
+- staging fetches too, with its own settings;
+- the history is fetched by a job from 1 August 2024, one file at a time with a pause between them. Days the server has no file for are listed, never invented (E23).
+1. A request to any path or with any method outside the three calls is refused before it is sent, and a test proves it.
+2. With the server unreachable, the worker keeps running and WIDN's and WIDB's ingestion is not delayed.
+3. A day downloaded in parts, minute by minute, and the same day downloaded whole give the same stored minutes.
+4. An answer that is not a history file stores nothing and counts as a failed fetch.
+5. The password and the tokens appear in no log, API response or audit entry.
 
 ---
 
@@ -681,7 +716,7 @@ The system shall support these rules per metric field, scoped to a component typ
 | **Stuck** | Value unchanged for too long | minimum consecutive minutes, optional values to ignore (e.g. 0 for rainfall or night-time solar) |
 | **Spike** | Implausible jump between consecutive valid minutes | maximum absolute change, optional minute window |
 
-Starting values are **proposed from the historical data** (10+ months) and instrument norms, then reviewed by the Product Owner. Rules stay **disabled** until approved [D:OPEN-08].
+Starting values are **proposed from the historical data** (10+ months) and instrument norms, then reviewed by the Product Owner. Rules stay **disabled** until approved [D:OPEN-08]. For AWS Digi, a range rule on the pressure differences (`pressure_diff_*`) is proposed for the values of about −1008 mb seen in its files; like every rule it starts disabled, and it touches no mandatory field [D:DIGI-P3].
 1. Missing values never trigger a rule, and a missing minute breaks stuck and spike sequences.
 2. Each rule type has unit tests for its boundary values.
 
@@ -721,7 +756,7 @@ For a period, show minutes and counts of confirmed detections and flags by compo
 
 **FR-DSH-001 · Overview** — `Must · R1 · BO-2, BO-3 · [P]`
 The overview lists configured systems with headline status: SLA today and month-to-date, OLA month-to-date, and active problem count. It shows only configured systems, with no "coming soon" placeholders.
-Since v1.2 (dashboard approved by the Product Owner on 2026-11-09), each system has a panel with its current problems, its CDPs' data flow, the last data minute, the latest METAR, the month so far day by day (each day opens the system dashboard on that day) and every site's component status. Cards under the panels cover every system: the largest outages of the last 7 days and calibration status for everyone; active AWOS alarms and last month's report for Viewers and Admins. A new system adds a panel and its share of each card.
+Since v1.2 (dashboard approved by the Product Owner on 2026-11-09), each system has a panel with its current problems, its CDPs' data flow, the last data minute, the latest METAR, the month so far day by day (each day opens the system dashboard on that day) and every site's component status. Cards under the panels cover every system: the largest outages of the last 7 days and calibration status for everyone; active AWOS alarms and last month's report for Viewers and Admins. A new system adds a panel and its share of each card. AWS Digi's panel (v2.3) shows its two figures under the AWS names (§7.3.1), its server's data flow and contact, and its sensors' status; it has no reports or alarms [D:DIGI-D2] [D:DIGI-D10].
 
 **FR-DSH-002 · System dashboard** — `Must · R1 · BO-1, BO-2 · [D:B3]`
 For the selected period, the dashboard shows SLA, per-node uptime, reachability (informational), OLA and pooled availability. Each figure can show its valid / expected / missing minutes. One period selector controls the whole page [P] (v2 had three independent pickers).
@@ -736,7 +771,7 @@ For each CDP, show:
 - per-node uptime and reachability for the period;
 - for a fetched CDP: the contact state, "No connection since *hh:mm*" when there is none (FR-ING-017) [D:WIDB-P1] [D:WIDB-P3].
 
-IP addresses and share paths are shown to Viewers and Admins only.
+IP addresses and share paths are shown to Viewers and Admins only. AWS Digi's server is shown here as its system's CDP, with a fetched CDP's contact state [D:DIGI-D1].
 
 **FR-DSH-004 · Site cards** — `Must · R1 · BO-2`
 For each site, show availability for the period and component status chips (vocabulary in UX-002). Each card links to its site page.
@@ -789,12 +824,12 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | Reports not sent over AFTN (Viewer/Admin) [D:AFTN-D4] | ≥ 1 report "not sent" (FR-RPT-005) in the last 24 h: count, linking to them | Major |
 | AFTN not sending (Viewer/Admin) [D:AFTN-D4] | the last 2 or more issued reports "not sent", and nothing sent since: "nothing sent since *hh:mm*" | Critical |
 | AFTN sent from another CDP (Viewer/Admin) [D:AFTN-D9] | ≥ 1 AFTN message filed by a CDP other than the default CDP in the last 24 h: count, linking to the day's messages | Major |
-| No connection with a fetched CDP (WIDB) [D:WIDB-T9] | no successful fetch: "WIDB: no connection since *hh:mm*, possibly a power cut or an internet outage". From 15 min on, WIDB's screens say so (E18) | Major after 1 h, Critical after 24 h |
-| Fetched CDP not producing data while it answers (WIDB) [D:WIDB-P2] | > 6 min: "WIDB: no data since *hh:mm*, the AWOS answers" | Critical |
-| Fetched CDP ingestion stale (WIDB) [D:WIDB-P2] | lag > 8 min | Major |
+| No connection with a fetched CDP (WIDB, AWS Digi) [D:WIDB-T9] [D:DIGI-D7] | no successful fetch: "WIDB: no connection since *hh:mm*, possibly a power cut or an internet outage"; "AWS Digi: no connection since *hh:mm*, possibly a power cut at the server or a fault on the station LAN". From 15 min on, the system's screens say so (E18, E22) | Major after 1 h, Critical after 24 h |
+| Fetched CDP not producing data while it answers (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | > 6 min: "WIDB: no data since *hh:mm*, the AWOS answers"; "AWS Digi: no data since *hh:mm*, the server answers" | Critical |
+| Fetched CDP ingestion stale (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | lag > 8 min | Major |
 | Calibration overdue | any | Minor |
 
-For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes.
+For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes. The same holds for AWS Digi, with the same 6 and 8 minutes: one pair of limits for every fetched system [D:DIGI-D7]. While the server refuses SIMOLA's sign-in, the first item reads "AWS Digi: sign-in refused since *hh:mm*", with the same severities (E24) [P].
 
 Each item links to its detail. Resolved items disappear automatically. There are no push notifications [D:D1].
 1. In staging, an injected fault appears within the SM-4 target.
@@ -807,6 +842,11 @@ Availability colours follow Admin-configurable thresholds (defaults: ≥ 99 % go
 
 **FR-DSH-013 · Shareable links** — `Should · R1 · BO-2 · [P]`
 The view state (system, site, period, chart window) is kept in the URL, so a link reopens the same view.
+
+**FR-DSH-014 · AWS daily values** — `Must · Post-MVP B · BO-1, BO-2 · [D:DIGI-D8]`
+For each UTC day, SIMOLA shall work out AWS Digi's daily values (rain, maximum and minimum temperature, evaporation, sunshine duration and radiation) from the minutes it holds, and show them on AWS Digi's board. It never takes the server's daily (`_86400`) columns as they are: a server restart sets them back to zero (E23). A day with missing minutes shows how many.
+1. On days without a restart (10 December 2026 among them), each value agrees with the server's own daily value at the day's close.
+2. On 4 December 2026, the day's rain includes the 52.2 mm that fell before the server's restart at 20:34 UTC.
 
 ---
 
@@ -876,7 +916,9 @@ For a system and a UTC calendar month, generate a PDF in Indonesian or English (
 7. Data-quality summary (FR-DQ-008).
 8. Calibration status table.
 9. AFTN, for systems that send AFTN: reports sent over AFTN, *x* of *y* (*p* %), and the longest run not sent (FR-RPT-005) [D:AFTN-D7]; messages sent from another CDP, if any [D:AFTN-D9].
-10. For a fetched CDP (WIDB): the periods without connection with their causes (FR-ING-017), and the minutes still waiting for data, if any [D:WIDB-P1].
+10. For a fetched CDP (WIDB, and AWS Digi's server): the periods without connection with their causes (FR-ING-017), and the minutes still waiting for data, if any [D:WIDB-P1] [D:DIGI-D6].
+
+For AWS Digi (v2.3) the figures carry the AWS names (§7.3.1), and there is no alarm summary and no AFTN [D:DIGI-D2].
 
 Acceptance:
 - Every figure equals the dashboard for the same month.
@@ -1118,6 +1160,10 @@ sequenceDiagram
 | E18 | No connection with a fetched CDP (WIDB) | Minutes after the last one fetched are "waiting for data". After 15 min, WIDB's screens say: "No connection since *hh:mm*: possibly a power cut or an internet outage at the airport. The missing data will be filled in when the connection returns." (Indonesian: "Tidak ada koneksi sejak *hh:mm*: kemungkinan listrik padam atau internet terputus di bandara. Data yang hilang akan diisi setelah koneksi kembali.") When contact returns, the missed days are fetched and each gap gets its cause | FR-ING-016, FR-ING-017, FR-KPI-003, FR-DSH-010 [D:WIDB-P1] |
 | E19 | A fetched file is shorter than the copy kept (cut short by a power cut, say) | Both are kept, a warning is logged, and the minutes already stored stay | FR-ING-016 [D:WIDB-P6] |
 | E20 | Lines dated a day other than the file's (clock reset) | Dropped and counted as parse warnings | FR-ING-002 [D:WIDB-P7] |
+| E21 | AWS Digi's history file has NUL bytes (a write cut off by a power cut at the server) | The NUL bytes are removed and counted with a warning; the row after them is read | FR-ING-002 [D:DIGI-P2] |
+| E22 | No connection with AWS Digi's server | As E18: minutes after the last one fetched are "waiting for data". After 15 min, AWS Digi's screens say: "No connection since *hh:mm*: possibly a power cut at the AWS Digi server or a fault on the station LAN. The missing data will be filled in when the connection returns, if the server kept it." (Indonesian: "Tidak ada koneksi sejak *hh:mm*: kemungkinan listrik padam di server AWS Digi atau gangguan LAN stasiun. Data yang hilang akan diisi setelah koneksi kembali, jika server menyimpannya.") When contact returns, the missed rows are fetched and each gap gets its cause | FR-ING-017, FR-ING-018, FR-DSH-010 [D:DIGI-D6] [D:DIGI-D7] |
+| E23 | AWS Digi's server restarts during a day, or has no file for a day | After a restart the server's daily values start again from zero; SIMOLA's don't, as they're worked out from the minutes. A day without a file is listed by the history job and its minutes have no data; nothing is invented | FR-DSH-014, FR-ING-018 [D:DIGI-D8] [D:DIGI-D9] |
+| E24 | AWS Digi's server refuses SIMOLA's sign-in (the password was changed, say) | No file is read, so it counts as no contact (FR-ING-017), never as "logger or its link down". Problems says "sign-in refused" [P]; the Product Owner updates the password in Coolify | FR-ING-018, FR-DSH-010 |
 
 ---
 
@@ -1129,9 +1175,9 @@ sequenceDiagram
 
 | Entity | Purpose | Key attributes | Status |
 |---|---|---|---|
-| System type | Kind of system (AWOS CAT.III, AWOS CAT.I, AWS, ARG) | code, name, KPI profile (SLA/OLA or uptime + validity) | Confirmed [D:A2] [D:G4] |
+| System type | Kind of system (AWOS CAT.III, AWOS CAT.I, AWS, ARG) | code, name, KPI profile (SLA/OLA; AWS uses it under AWS names [D:DIGI-D2]; ARG's is decided with ARG) | Confirmed [D:A2] [D:G4] |
 | System | A monitored installation (e.g. AWOS CAT.III WIDN) | code, type, station metadata, coverage start | Confirmed |
-| CDP node | Processing node of an AWOS | code (CDP1/CDP2), preferred order, address and share (deployment config only) | Confirmed [V] |
+| CDP node | Processing node of an AWOS; for AWS Digi, its server [D:DIGI-D1] | code (CDP1/CDP2), preferred order, address and share (deployment config only) | Confirmed [V] |
 | Site | Measurement site (runway site) | code, WIDN station code (`04`/`M`/`22`), metadata | Confirmed [V] |
 | Component | Monitored unit at a site (DCP, ATRH…) | code, type, site, in-service period, metadata | Confirmed [V]; in-service period proposed |
 | Metric field | A measured value of a component | code, unit, type, scale, source slice per site | Confirmed [V] |
@@ -1170,6 +1216,25 @@ Alarm prefix mapping seed [I]: `DCPA` → RWY 04, `DCPB` → Middle, `DCPC` → 
 | Runway 21 (`RWY21` / `21`) | DCP, ATRH, BARO, ANEM, RAIN, SOLR | ATRH: TEMP, DEWP, RH · BARO: QNH, DA · ANEM: WS, WD, WGS, WGD · RAIN: RA · SOLR: SOL |
 
 System `WIDB-CAT1`, a new system type AWOS CAT.I with the SLA/OLA profile. Its minutes go into the same tables as WIDN's, whose columns include all 11 of its fields [D:WIDB-P4]. Mandatory fields as WIDN's defaults; every component counts [D:WIDB-T4]. No visibility sensor, ceilometer or present-weather sensor [V]. One CDP, CDP1; its address is deployment configuration. Alarm prefix: `DCPA` → Runway 21 [V]. Coverage starts on 1 May 2025 [D:WIDB-T10].
+
+#### 9.2.2 Seed data: AWS Digi (Post-MVP B) [V] [D:DIGI-D1] [D:DIGI-D3]
+
+System `DIGI-AWS`, a new system type AWS with the SLA/OLA profile under AWS names (§7.3.1). One server, counted as the system's CDP; its address is deployment configuration. One site; its name is the station's answer to Q2 in `docs/design/aws-digi.md` (until then "AWS Digi"). Coverage starts on 1 August 2024, or at the server's earliest file if that is later [D:DIGI-D9]. The AWS component types are AWS Digi's own, so changing their mandatory fields never touches an AWOS [P]. The other fields are grouped by the files' column names [P]; all 61 are stored [D:DIGI-P1]. No AWOS alarms and no reports.
+
+| Component (10) | Mandatory field | Other fields |
+|---|---|---|
+| Logger | *(DCP rule, §7.3)* | `battery_voltage_avg_60`, `battery_current_avg_60`, `logger_temperature_avg_60`, `logger_voltage_avg_60`, `pv_input_voltage_avg_60`, `backup_input_voltage_avg_60` |
+| Thermohygrometer | `temperature_avg_60`, `humidity_avg_60` | `temperature_avg_600`, `temperature_max_600`, `temperature_min_600`, `temperature_max_86400`, `temperature_min_86400`, `dewpoint_avg_60`, `wetbulb_avg_60`, `health_temperature`, `health_humidity` |
+| Barometer | `pressure_avg_60` | `qnh_avg_60`, `qfe_avg_60`, `qff_avg_60`, `pressure_diff_10800`, `pressure_diff_43200`, `pressure_diff_86400`, `health_pressure` |
+| Anemometer | `wind_speed_avg_60` | `wind_speed_avg_600`, `wind_speed_max_60`, `wind_speed_min_60`, `wind_speed_max_600`, `wind_speed_min_600`, `wind_speed_pick_10`, `health_wind_speed` |
+| Wind vane | `wind_direction_prevailing_60` | `wind_direction_prevailing_600`, `wind_direction_max_60`, `wind_direction_min_60`, `wind_direction_max_600`, `wind_direction_min_600`, `wind_direction_pick_10`, `health_wind_direction` |
+| Rain gauge | `precipitation_accum_3600` (the files have no 1-minute rain field; the rolling 1-hour total stands in) | `precipitation_accum_10800`, `precipitation_accum_21600`, `precipitation_accum_86400`, `health_precipitation` |
+| Pyranometer | `solar_radiation_avg_60` | `solar_radiation_joule_86400`, `sunshine_duration_accum_86400` (measured or worked out from radiation: Q4 in the design note), `health_radiation` |
+| Evaporation pan level sensor | `ev_water_level_avg_60` | `ev_water_level_00`, `evaporation_accum_86400`, `health_ev_water_level` |
+| Evaporation pan water thermometer | `ev_water_temperature_avg_60` | `ev_water_temperature_max_86400`, `ev_water_temperature_min_86400`, `health_ev_water_temperature` |
+| Evaporation pan anemometer | `ev_wind_speed_avg_60` | `ev_wind_speed_accum_86400`, `health_ev_wind_speed` |
+
+The `health_*` and logger power fields were empty in every file read so far; they are stored, and are not figures while they stay empty.
 
 ### 9.3 Entity relationships [P]
 
@@ -1213,7 +1278,8 @@ erDiagram
 | `alarm_event`, `report_entry` | Hypertables keyed by `(time, natural key)` | Idempotent re-reads |
 | `availability_daily` | Regular table keyed by `(day, scope_type, scope_id)` with `valid_minutes`, `expected_minutes`, `computed_at`. Maintained by recompute jobs. The current day is computed live | Consistent, fast history. Explicit recompute fits flags and rules |
 | Compression | Hypertable chunks compressed after 7 days. **No retention policy** [D:E1] | Storage ≈ a few MB per month per system |
-| Future system types | One wide table per type (e.g. `aws_minute`, `arg_minute`) registered through the registry [D:G4] | Typed and fast. The engine is driven by registry metadata |
+| `aws_minute` (v2.3) | Hypertable. Primary key `(time, site_id)`. One typed column per AWS parameter, all 61, the empty ones included [D:G4] [D:DIGI-P1]. The server's data flow goes into `cdp_minute_fact` like a CDP's | Nothing has to be fetched again when a sensor or figure is added |
+| Future system types | One wide table per type (e.g. `arg_minute`) registered through the registry [D:G4] | Typed and fast. The engine is driven by registry metadata |
 
 ### 9.5 Data validation requirements
 
@@ -1497,8 +1563,8 @@ Implements FR-AUTH-001…007. The mechanism [P]:
 | Cloudflare Tunnel / Access | Inbound edge | HTTPS | MVP | [D:G1]; Access for staging [P] |
 | Off-host backup destination | Outbound | Depends on choice (S3 API, rclone remote, SSH) | MVP | [O:01] |
 | AWOS CAT.I Tambelan (WIDB) CDP | Read | HTTP GET from the AWOS web page, over SIMOLA's own Tailscale device (FR-ING-016) | Post-MVP A | [D:F4b] [D:WIDB-T5] |
-| AWS Lagoi / Pekan Arba, ARG | Subscribe | MQTT (BMKG broker, as in v1) | Post-MVP | [O:02] |
-| AWS Digi | Read | HTTP login + WebSocket real-time (as in v1) | Post-MVP | [V] v1 |
+| AWS Digi server | Read | HTTP sign-in and GET of the day's history file from the server's web app over the station LAN, only the new bytes each minute (HTTP Range) (FR-ING-018). Not the WebSocket v1 used | Post-MVP B | [D:DIGI-D4] [D:DIGI-D5] |
+| AWS Lagoi / Pekan Arba, ARG | Subscribe | MQTT (BMKG broker, as in v1) | Post-MVP B, after AWS Digi | [O:02] |
 
 ### 11.8 File and asset storage
 
@@ -1636,6 +1702,7 @@ These are host-level changes that SIMOLA depends on. They are **not** performed 
 | H-3 | Add Cloudflare Tunnel public hostnames and Access policies | §12.4 |
 | H-4 | Configure the off-host backup destination credentials | OPEN-01 |
 | H-5 | (Post-MVP A) Tailscale for WIDB, done by the Product Owner in the Tailscale admin: a tag for SIMOLA, one single-use key per environment entered in Coolify as a secret, and an access rule letting that tag reach only WIDB's CDP web page (port 80) | [D:F4b] [D:WIDB-T5] |
+| H-6 | (Post-MVP B) AWS Digi, done by the Product Owner in Coolify: the server's address, the username and the password (as a secret) for each environment. No Tailscale and no new network; before building, one TCP connect from the staging worker confirms the LAN route | [D:DIGI-D4] |
 
 ---
 
@@ -1865,19 +1932,22 @@ A release (R1, R2, R3) is accepted when:
 | RK-10 | Public repository exposes infrastructure details or secrets | Security | Medium | High | Public repository under NFR-SEC-010 [D:OPEN-09]: blocking secret scan, no internal addresses, sensitive documents kept private |
 | RK-11 | Alarm timestamps turn out not to be UTC | Technical | Low | Medium | Verification in R3 [O:11]; timezone offset configurable per source [P] |
 | RK-12 | Coolify or Cloudflare changes break deploys or access | Operational | Low | Medium | Pinned Coolify version; staging first; documented manual deploy fallback |
-| RK-13 | AWS/ARG data source (MQTT) no longer available | External | Unknown | Medium (post-MVP) | Confirm before that phase [O:02]; adapter framework allows another source |
+| RK-13 | AWS Lagoi / Pekan Arba and ARG data source (MQTT) no longer available | External | Unknown | Medium (post-MVP) | Confirm before that phase [O:02]; adapter framework allows another source |
+| RK-14 | SIMOLA holds the password of an AWS Digi account that can also change the server's settings, restart it and manage its users (there is no read-only account) | Security | Low | High | Only three calls allowed, refused in the client otherwise and tested (FR-ING-018); the password is a Coolify secret, never logged or shown; tokens in memory only |
+| RK-15 | A software update on the AWS Digi server changes its history file or its web app | Technical | Medium | Medium | Header checks and golden-file tests (FR-ING-002); a changed answer is a failed fetch that Problems shows; the kept copies allow a reprocess once the reader is fixed |
 
 ### 16.2 External dependencies
 
 | Dependency | Used for | Owner |
 |---|---|---|
 | AWOS CDP1/CDP2 SMB shares and their file formats | All CAT.III data | AWOS installation (station / vendor) |
-| Station LAN between host and CDPs | Ingestion, probes | Station |
+| Station LAN between host and CDPs, and to the AWS Digi server | Ingestion, probes | Station |
+| AWS Digi server's web app and history files | AWS Digi (Post-MVP B) | Station (BMKG's software on the server) |
 | Cloudflare (Tunnel, Access, DNS) | Public access, staging protection, redirect | Product Owner's account |
 | Coolify on the host | Deployment | Product Owner |
 | GitHub (repository, Actions) | Source, CI | Product Owner |
 | Off-host backup destination | Backups | Free or already-owned [D:AS-6]; to be chosen [O:01] |
-| BMKG MQTT broker | AWS/ARG (post-MVP) | BMKG [O:02] |
+| BMKG MQTT broker | AWS Lagoi / Pekan Arba, ARG (Post-MVP B) | BMKG [O:02] |
 | Tailscale to WIDB's CDP; the station's Starlink and electricity | CAT.I (Post-MVP A) | Tailscale: Product Owner [D:F4b]; Starlink and electricity: station |
 
 ### 16.3 Known constraints
@@ -1910,13 +1980,14 @@ Cutover happens after R1 is accepted [D:OPEN-18]. R2 and R3 then go to productio
 
 ### 17.2 Subsequent phases
 
-Order decided: **the AFTN check first**, then **Tambelan CAT.I**, then AWS/ARG [D:OPEN-10] [D:AFTN-D8].
+Order decided: **the AFTN check first**, then **Tambelan CAT.I**, then AWS/ARG [D:OPEN-10] [D:AFTN-D8]. Post-MVP B starts with **AWS Digi only** (Product Owner, 2026-12-11).
 
 | Phase | Scope | Notes |
 |---|---|---|
 | R3.12 | **AFTN check** for AWOS CAT.III | FR-ING-015, FR-RPT-005, FR-RPT-006. Design: `docs/design/aftn.md` |
 | Post-MVP A | **AWOS CAT.I Tambelan, WIDB** (1 CDP, 1 site) | FR-ING-016, FR-ING-017. Files fetched from the AWOS web page over Tailscale [D:F4b], read by the AWOS file readers with a CAT.I profile. Design: `docs/design/tambelan.md` |
-| Post-MVP B | **AWS Digi**, **AWS Lagoi / Pekan Arba**, **ARG** network | MQTT and HTTP/WebSocket adapters [O:02]. The KPI profile for AWS/ARG (e.g. uptime + validity instead of SLA/OLA) is decided at the start of the phase [P] |
+| Post-MVP B, first part | **AWS Digi** (1 server, 1 logger, 9 sensors, 1 site) | FR-ING-018, FR-DSH-014. The server's history files fetched over the station LAN; the AWOS formulas under AWS names [D:DIGI-D2]. Design: `docs/design/aws-digi.md` |
+| Post-MVP B, after AWS Digi | **AWS Lagoi / Pekan Arba**, **ARG** network | MQTT adapter [O:02]. The KPI profile for ARG (e.g. uptime + validity instead of SLA/OLA) is decided at the start of that part [P] |
 
 ### 17.3 Future enhancements (unscheduled)
 
@@ -1951,6 +2022,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | E1 / E3 | Keep all data forever; monthly PDF + CSV exports |
 | F1 / F3 / F5 | Single shared host; staging on the same host; single operator |
 | F4b | Tambelan via Tailscale: the AWOS web page, fetched over SIMOLA's own Tailscale device (detailed 2026-12-10, `docs/design/tambelan.md`) |
+| DIGI | AWS Digi first in Post-MVP B: its server's history files over the station LAN, the server counted like a CDP and the logger like the DCP (decided 2026-12-11, `docs/design/aws-digi.md`) |
 | G1 / G2 / G4 | Keep stack; TypeScript; one wide table per system type |
 | OPEN-03 | Technicians = Admin, station head = Viewer; fewer than 10 accounts |
 | OPEN-04 | Import v2 live probe samples as legacy reachability at cutover |
@@ -1976,7 +2048,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | ID | Open item | Current proposal | Needed by |
 |---|---|---|---|
 | OPEN-01 | Which free or already-owned off-host backup destination? [D:AS-6] | Cloudflare R2 free tier (10 GB, S3 API), Google Drive via rclone, or a station LAN machine. Expected backup set is well under 10 GB | Deferred by the Product Owner (2026-11-13, again 2026-12-11); needed before v2 is removed (its final dump goes off-host first) |
-| OPEN-02 | Is the BMKG MQTT broker still available, with credentials? | — | Before the AWS/ARG phase |
+| OPEN-02 | Is the BMKG MQTT broker still available, with credentials? | — | Before AWS Lagoi / Pekan Arba and ARG; AWS Digi doesn't need it |
 | OPEN-11 | Are alarm file timestamps UTC? | Yes, per evidence (ASSESSMENT §9). Verify against data gaps in R3 | During R3 |
 
 **Resolved items** (kept for traceability): OPEN-03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 15, 16, 17, 18. See §18.1.
@@ -2040,6 +2112,10 @@ All remaining items tagged **[P]** are approved, changed or rejected together wi
 | **SYNOP / ATIS** | Synoptic surface observation / Automatic Terminal Information Service (out of MVP scope) |
 | **AWS** | Automatic Weather Station |
 | **ARG** | Automatic Rain Gauge |
+| **AWS Digi server** | The computer on the station LAN that receives AWS Digi's data from its logger, keeps it in daily history files and runs BMKG's "DIGITALISASI BMKG" web app. SIMOLA counts it as the system's CDP |
+| **Logger** | The AWS device that reads the sensors and passes their values to the server. SIMOLA counts it like a DCP |
+| **Data availability / sensor availability** | The names of SLA and OLA for an AWS (§7.3.1) |
+| **HTTP Range** | Asking a web server for part of a file; SIMOLA asks AWS Digi's server only for the bytes added since its last download |
 | **SLA (in SIMOLA)** | System availability: % of minutes in which at least one CDP produced AWOS data (§7.3.1) |
 | **OLA (in SIMOLA)** | Mean site data availability of a system (§7.3.1) |
 | **Data flow** | A CDP produced a parseable 1-minute record for a given minute |

@@ -1,0 +1,176 @@
+# SIMOLA design: AWS Digi (Post-MVP B, first part)
+
+**Status:** decided, 2026-12-11. The Product Owner took D1–D10 one by one and P1–P5 as written (§3, §5). PRD v2.3
+records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`. Nothing is built. Next: screens from
+screenshots, the build, staging and production, each with its own approval.
+**Source:** PRD v2.2: §7.3 (FR-KPI), §7.4 (FR-ING), §7.6 (FR-DSH), §17.2 (Post-MVP B). Facts in §2 come from
+read-only requests to the AWS Digi server's web app on 2026-12-11 (its page and scripts, which need no sign-in), and
+from three days of its history files and one partial download that the Product Owner made after signing in (4, 10
+and 11 December 2026). v1's collector (`monitoring_aws_digi`) was read as a reference only.
+
+The Product Owner decided on 2026-12-11 that Post-MVP B starts with **AWS Digi only**; AWS Lagoi / Pekan Arba and
+the ARG network come later (they need the BMKG MQTT broker, OPEN-02). AWS Digi is an automatic weather station in
+two parts: **the logger**, which reads the sensors, and **the AWS Digi server** on the station LAN, which receives
+the logger's data, keeps it in daily history files and runs BMKG's "DIGITALISASI BMKG" web app. SIMOLA doesn't
+monitor it today; v1 read the server's live feed into Grafana. **SIMOLA would sign in to the server's web app,
+download each day's history file, keep a copy and read it**, the way it already fetches Tambelan's files. The address
+and the account stay in Coolify's settings, never in this repository.
+
+In SIMOLA's AWOS terms, **the server plays the CDP's part and the logger the DCP's**: the server keeps the files, the
+logger produces the values.
+
+---
+
+## 1. Why
+
+- Nobody follows the AWS's data availability day by day, or knows which sensor is failing until someone looks at
+  the page.
+- When the server stops (as on 4 December, §2), the daily figures in its files start again from zero. Without a
+  record of the minutes, the day's rain total and maximum temperature are wrong and nobody can tell.
+
+## 2. What the web app and the files show (verified)
+
+**The server's web app.** A Nuxt app on the AWS Digi server, on the station LAN (the same route as the CDPs' shares).
+Software v1.5.22; it last started on 4 December 2026 at 20:34:17 UTC (`/api/info`, which answers without signing
+in; the history files don't).
+
+| What | Address (on the server) | Sign-in |
+|---|---|---|
+| Sign in | `POST /api/login` with username and password; returns an access token and a refresh token | — |
+| Refresh the token | `POST /api/refresh_token` | — |
+| One day's history | `GET /api/historical/<YYYY-MM-DD>.csv` | access token (401 without) |
+| Live values | WebSocket `/ws/realtime`: one item per parameter, `{from: "logger", parameter, value}` | access token |
+| Logs and events | `/api/logger_logs`, `/api/sensor_logs`, `/api/station_logs`, `/api/parameter-monitor/events/<parameter>` | access token |
+| Version and start time | `GET /api/info` | none |
+
+The same account can also change the server's settings, restart it and manage its users. SIMOLA would only ever
+call the first three rows (§4).
+
+**The history files.**
+
+- **One row per minute**, `ts` in epoch seconds (UTC), then 61 parameters. 10 December: 1,440 rows, 00:00–23:59,
+  none missing, none duplicated.
+- **Today's file is written live:** downloaded at 04:15 UTC, it held every minute up to 04:15. So the server's clock
+  is right and the file is as current as the live feed. 10 December's file was last written at 23:59:04 UTC, so a
+  minute's row appears a few seconds after the minute it's labelled with.
+- **Part of a file can be asked for** (HTTP Range): from byte 400,000, 10 December's file answered
+  `206 Partial Content` with exactly the last 21,085 bytes, plus `Accept-Ranges: bytes` and `Last-Modified`. So
+  SIMOLA can download only the rows added since its last download, about 290 bytes a minute.
+- **History goes back at least to 1 January 2025.** 1 Jan and 1 Jun 2025, 1 Jan, 1 Jun and 1 Nov 2026 all answer
+  with a full day (about 420 KB). The earliest file isn't known yet.
+- **Parameters:** mostly 1-minute values (`_avg_60`): temperature, humidity, dew point, wet bulb, pressure, QNH, QFE,
+  QFF, wind speed and direction, solar radiation, and the evaporation pan's water level, water temperature and wind.
+  Also 10-minute values (`_600`), rolling rain totals (1, 3, 6 and 24 hours), pressure differences (3, 12, 24 hours),
+  and daily values (`_86400`: rain, evaporation, sunshine, radiation, max/min temperature).
+- **Always empty in the three files:** the 10 `health_*` columns (one per sensor group: temperature, humidity,
+  pressure, wind speed, wind direction, precipitation, radiation, and the pan's water level, water temperature and
+  wind) and the 6 logger power columns (battery voltage and current, logger temperature and voltage, solar panel and
+  backup input).
+- **Daily values** close in the 00:00 row and start again at 00:01 UTC.
+
+**A stop (4 December).**
+
+- The last row before the stop is 20:15 UTC; nothing for 20:16–20:34 (19 minutes). The server's software started
+  again at 20:34:17.
+- Then 289 NUL bytes, with the 20:35 row written straight after them: a file cut off mid-write, as by a power cut
+  at the server. The 20:35 row is intact once the NUL bytes are removed.
+- **The daily values started again from zero with the restart**: the day's rain went from 52.2 mm to 0.00, the day's
+  maximum temperature from 30.5 to 25.0 °C. The pressure differences stay empty for 3 hours (3 hours of history are
+  needed).
+- 4–6 empty cells in each main parameter that day; none on 10 or 11 December.
+- Not seen yet: a stop of the logger alone, while the server runs. Whether the server then writes rows with empty
+  values or no rows at all decides how such a stop is counted (Q6).
+
+**Odd values.**
+
+- **Pressure differences of about −1008 mb** for a few minutes: 3 on 10 December (15:21–15:51 UTC), 12 on
+  4 December. Pressure itself stays normal. Some wind cells are empty around the same minutes.
+- **The pan's water level** read about 105.5 most of 4 December, 6.3 by 23:59, and about 6 on 10 December (Q3).
+
+## 3. Decisions (Product Owner, 2026-12-11)
+
+Each row was taken by the Product Owner on 2026-12-11. All but D9 as Claude proposed them; D1's sensor list is the
+station's answer to Q4.
+
+| # | Question | Decision |
+|---|---|---|
+| D1 | The system | **`DIGI-AWS`, type AWS, one site** (name: Q2), with **one server** (counted like an AWOS CDP) and **one logger** (counted like the DCP), so a server stop and a logger stop show as different causes. **9 sensors**, one per instrument: thermohygrometer (temperature and humidity), barometer, anemometer (speed), wind vane (direction), rain gauge, pyranometer, and the evaporation pan's level sensor, water thermometer and anemometer |
+| D2 | Figures | **The same two figures as the AWOS, with AWS names:** "data availability" = % of minutes with a row in the server's file (the SLA formula, PRD §7.3.1, with the server as the only CDP), and "sensor availability" = the mean of the logger's and the sensors' availability by their mandatory fields (the OLA formula; the logger counts as valid in a minute when any sensor value is there, like the DCP). Per-sensor availability, the outage breakdown and the monthly PDF as for WIDB. The engine needs no new formula |
+| D3 | Mandatory fields | **One 1-minute field per measured value, the pan included:** `temperature_avg_60` and `humidity_avg_60` (thermohygrometer), `pressure_avg_60`, `wind_speed_avg_60`, `wind_direction_prevailing_60`, `precipitation_accum_3600` (the files have no 1-minute rain field; the rolling 1-hour total stands in), `solar_radiation_avg_60`, `ev_water_level_avg_60`, `ev_water_temperature_avg_60`, `ev_wind_speed_avg_60`. Admin-editable afterwards, as on WIDN |
+| D4 | Source | **The server's daily history file, over the station LAN**, signed in with the existing account (the Product Owner can't create a read-only one). Not the WebSocket: the file is already current to the minute, and one reader is simpler |
+| D5 | How often | **Every minute, only the new rows:** SIMOLA asks for today's file from where its copy ends (HTTP Range), about 290 bytes a minute, so the newest data is at most about 2 minutes old (the PRD's freshness target is 3). The whole file is downloaded again at the first download of a day, after a gap, when the server answers that the range doesn't fit (the file got shorter or was rewritten), and once for yesterday early each day to check the copy. About 2 MB a day per environment, instead of about 300 MB for whole files every minute |
+| D6 | No contact, and gaps | **As WIDB** (FR-ING-017): each period without an answer from the server is logged; when contact returns, the missed files are fetched and each gap minute gets a cause: rows there = "LAN or server's web app unreachable, nothing lost"; no rows and no contact = "power cut or server stopped"; contact but no rows = "logger or its link to the server down"; rows with every value empty = "logger or sensors down" (data availability kept, logger and sensors lowered, as on WIDN) |
+| D7 | Warnings | **As WIDB, with the same editable limits:** "AWS Digi: no data since *hh:mm*" Critical after 6 minutes; "ingestion stale" after 8; "no connection since *hh:mm*" shown after 15 minutes, Major after 1 hour, Critical after 24 hours. One pair of limits for every fetched system: AWS Digi gets no separate ones |
+| D8 | Daily values | **SIMOLA works out daily figures from the minutes it holds**, never takes the `_86400` columns as they are, because a restart resets them (§2). The method is checked against the files' own totals on days without a restart |
+| D9 | History | **From 1 August 2024** (the Product Owner's choice; Claude had proposed 1 January 2025). About 860 days, about 360 MB, one file at a time with a pause, so the server is never busy. Files back to 1 January 2025 are verified (§2); whether the server has August–December 2024 is checked before the build. Days the server has no file for are listed, not invented |
+| D10 | Who sees it | **As WIDN and WIDB**, the public page included |
+
+## 4. How SIMOLA gets the files
+
+**Every minute:** sign in if there's no valid token (refresh first, sign in again if that fails) → ask for today's
+file from the end of the kept copy (HTTP Range, 30 s limit) → append the new bytes to the copy → check the new rows
+(P2) → the worker reads them. If the server sends the whole file instead, or says the range doesn't fit, SIMOLA
+downloads the whole file instead; one shorter than the kept copy is kept beside it with a warning (P4).
+
+**Only these calls:** `POST /api/login`, `POST /api/refresh_token`, `GET /api/historical/<date>.csv`. The client
+refuses any other path or method, and a test proves it. SIMOLA never changes anything on the server or the logger.
+
+**Credentials:** three settings in Coolify per environment, entered by the Product Owner: the server's address, the
+username and the password (secret). They are never logged, never shown, and never in the repository. Tokens are kept
+in memory only.
+
+**No Tailscale, no new network.** The worker reaches the server through the host's LAN route, the way the host
+reaches the CDPs. Before building, one TCP connect from the staging worker confirms that route. The network safety
+check runs before every deploy as now.
+
+## 5. Details (approved as written, Product Owner, 2026-12-11)
+
+| # | Question | Proposal |
+|---|---|---|
+| P1 | Storage | **A new wide table for the AWS type** (PRD decision G4: one wide table per system type) with all 61 parameters, so nothing has to be re-fetched if a sensor or figure is added later. The `health_*` and logger power columns are stored even while empty |
+| P2 | Checks on every file | The header must start with `ts,` and name the known parameters (an unknown column is logged, not fatal); **NUL bytes are removed and counted**, with a warning; rows of another day are dropped and counted; a duplicated minute keeps the last row; a value that isn't a number counts as missing |
+| P3 | Odd values | The pressure differences of about −1008 mb become **a validity rule** (as on WIDN, FR-DQ-001), proposed off by default for the Product Owner to switch on; they don't touch any mandatory field |
+| P4 | The kept copy | **As WIDB (P6 there):** the latest copy of each day stays, a reprocess reads it without downloading again, and a file shorter than the kept copy is kept beside it with a warning |
+| P5 | Staging | Fetches too, with its own copy of the settings: two readers on the server, each asking for a few hundred bytes a minute |
+
+## 6. What gets built (sketch)
+
+As written into PRD v2.3:
+
+- **FR-ING-018 · Fetch AWS Digi's history files** (new): the server's web app with sign-in, partial downloads and
+  the call list in §4; history from 1 August 2024.
+- **FR-ING-017 · Contact periods and gap causes** (changed): the AWS causes in D6.
+- **FR-ING-002 · Parsing** (changed): the AWS CSV (P2).
+- **§7.3.1, FR-KPI-003, FR-KPI-009** (changed): the AWS names of the two figures (D2), waiting for data, the causes.
+- **FR-DSH-014 · AWS daily values** (new): daily values from the minutes (D8).
+- **FR-DSH-001, -003, -010, FR-EXP-001** (changed): the AWS on the Overview, its board, outages and monthly PDF;
+  warnings per D7.
+- **§9.2.2** (seed): system `DIGI-AWS`, its site, server, logger, 9 sensors and mandatory fields (D1, D3).
+- **Data:** a migration with the AWS system type, the wide table (P1) and the registry rows. Nothing existing is
+  dropped.
+
+**Screens to approve from screenshots before building**, on the real files: the Overview with three systems, the
+AWS board, its outages with causes, the Problems items, and the monthly PDF.
+
+## 7. Out of scope
+
+- The WebSocket, and the server's logs (logger, sensor, station) and parameter events (possible later, like the
+  AWOS alarm viewer).
+- The `health_*` and logger power columns as figures, while they stay empty (they're stored).
+- Anything written to the server or the logger: settings, restarts, users, the password.
+- AWS Lagoi / Pekan Arba and the ARG network (MQTT, OPEN-02).
+
+## 8. Questions for the station (not blocking the decisions)
+
+- **Q1:** The address in Coolify's settings is the AWS Digi server, and the logger is a separate device (Product
+  Owner, 2026-12-11). How does the logger reach the server: a cable, the LAN, radio? Do both share a power supply or
+  a UPS?
+- **Q2:** What should SIMOLA call its site on screen (the station's name, the garden, …)?
+- **Q3:** The evaporation pan's water level read about 105.5 most of 4 December and about 6 since. A refill, a
+  sensor change, or a unit change?
+- **Q4:** Answered in part (2026-12-11, D1): temperature and humidity are one instrument, wind speed and direction
+  two. Still open: is sunshine measured, or worked out from radiation?
+- **Q5:** Did something happen on 4 December at 20:15 UTC (03:15 WIB on the 5th)? The server's file looks cut by a
+  power cut, and its software restarted at 20:34. 52 mm of rain had fallen that day.
+- **Q6:** When the logger stops or loses its link while the server keeps running, does the server's file get rows
+  with empty values, or no rows? A day when that happened would show it.
