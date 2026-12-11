@@ -118,6 +118,7 @@ async def test_signed_in_users_see_whether_each_report_was_sent(engine: AsyncEng
         assert states["21:27:57"]["cdp"] == "CDP1" and states["21:27:57"]["filed_at"].startswith(
             "2026-11-01T21:28"
         )
+        assert states["21:27:57"]["wrong_heading"] is None
         taf = (await viewer.get(f"{SYS}/reports?day=2026-11-01&type=taf")).json()
         assert {r["aftn"]["state"] for r in taf["reports"]} == {"sent"}  # the bulletin heading is ignored
         latest = (await viewer.get(f"{SYS}/reports/latest")).json()
@@ -136,6 +137,8 @@ async def test_signed_in_users_see_whether_each_report_was_sent(engine: AsyncEng
         assert [(m["channel"], m["text"][:19]) for m in unmatched] == [("MCA001", "METAR WIDN 010000Z ")]
         assert day["messages"][1]["report"]["type"] in ("metar", "metreport")
         assert all(m["addressees"] == ["WIDNZTZA"] and m["originator"] == "WIDNYMYX" for m in day["messages"])
+        # every heading fits its kind of report [D:AFTN-D10]
+        assert not any(m["wrong_heading"] for m in day["messages"])
 
 
 async def test_a_reprocess_can_read_the_aftn_logs_only(engine: AsyncEngine) -> None:

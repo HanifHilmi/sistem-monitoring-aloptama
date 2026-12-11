@@ -117,6 +117,8 @@ function seed(now: number): State {
         site_no_data_min: 2,
         field_missing_min: 5,
         ingest_lag_min: 5,
+        fetch_no_data_min: 6,
+        fetch_lag_min: 8,
       },
       calibration_due_soon_days: 30,
       changed: { problem_thresholds: { at: iso(now - 50 * H), by: 'budi' } },

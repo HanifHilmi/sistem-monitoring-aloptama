@@ -91,6 +91,27 @@ def test_sent_waiting_not_sent_and_unknown() -> None:
     assert _window(later, msgs, both).status(T, METAR, BY_CDP1).state == "not_sent"
 
 
+def test_a_message_under_another_kinds_heading_is_marked() -> None:
+    """D10: a routine METAR under the SPECI heading SPID32 is an observer's mistake; it still counts as sent."""
+    p = aftn.parse_text(LOG, DAY)
+    assert [aftn.message_kind(m.text) for m in p.messages] == ["METAR", "TAF"]
+    assert not any(aftn.wrong_heading(m.heading, m.text) for m in p.messages)
+    speci = "SPECI WIDN 280041Z 27015G28KT 3000 TSRA BKN012CB="
+    assert aftn.wrong_heading("SPID32 WIDNYMYX 280030", METAR)
+    assert aftn.wrong_heading("SAID32 WIDNYMYX 280041", speci)
+    assert not aftn.wrong_heading("SPID32 WIDNYMYX 280041", speci)
+    assert not aftn.wrong_heading("SAID32 WIDNYMYX 280030", "MET REPORT WIDN 280030Z 09003KT VIS 10KM=")
+    assert not aftn.wrong_heading("SPID32 WIDNYMYX 280041", "SPECIAL WIDN 280041Z 27015G28KT VIS 3000M=")
+    assert aftn.wrong_heading("ZZZZZZZZ", METAR)  # the commissioning days' test heading
+    assert not aftn.wrong_heading("ZZZZZZZZ", "AAXX 24001 96xxx=")  # a test SYNOP isn't judged
+    later = T + timedelta(hours=1)
+    read = {(1, DAY): later}
+    wrong = aftn.Sent(1, 1, "MCA001", T, aftn.match_key(METAR), "SPID32 WIDNYMYX 280030", True)
+    s = _window(later, [wrong], read).status(T, METAR, BY_CDP1)
+    assert (s.state, s.view()["wrong_heading"]) == ("sent", "SPID32")
+    assert _window(later, [_sent(1, 1, T)], read).status(T, METAR, BY_CDP1).view()["wrong_heading"] is None
+
+
 def test_a_report_only_cdp2_logged_is_not_checked() -> None:
     """D9: AFTN goes out from the default CDP only; CDP2's own reports are not counted."""
     later = T + timedelta(hours=1)

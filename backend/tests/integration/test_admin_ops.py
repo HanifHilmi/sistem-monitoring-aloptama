@@ -125,7 +125,13 @@ async def test_settings_are_validated_saved_audited_and_public(engine: AsyncEngi
             "site_no_data_min",
             "field_missing_min",
             "ingest_lag_min",
+            "fetch_no_data_min",
+            "fetch_lag_min",
         }
+        assert (
+            doc["problem_thresholds"]["fetch_no_data_min"] == 6
+            and doc["problem_thresholds"]["fetch_lag_min"] == 8
+        )
         assert doc["changed"] == {}
 
         r = await admin.send("PUT", "/api/v1/admin/settings/grace_minutes", {"value": 4})
@@ -139,7 +145,7 @@ async def test_settings_are_validated_saved_audited_and_public(engine: AsyncEngi
             "PUT", "/api/v1/admin/settings/color_thresholds", {"value": {"good": 99.5, "warning": 97}}
         )
         assert r.status_code == 200
-        problems = {**doc["problem_thresholds"], "cdp_no_data_min": 3}
+        problems = {**doc["problem_thresholds"], "cdp_no_data_min": 3, "fetch_no_data_min": 7}
         assert (
             await admin.send("PUT", "/api/v1/admin/settings/problem_thresholds", {"value": problems})
         ).status_code == 200
@@ -149,7 +155,9 @@ async def test_settings_are_validated_saved_audited_and_public(engine: AsyncEngi
         async with engine.connect() as conn:
             stored = await conn.scalar(text("SELECT value FROM setting WHERE key = 'problem_thresholds'"))
         assert (
-            stored["cdp_no_data_min"] == 3 and "backup_overdue_h" in stored
+            stored["cdp_no_data_min"] == 3
+            and stored["fetch_no_data_min"] == 7
+            and "backup_overdue_h" in stored
         )  # keys the page does not edit stay
         changed = await _audit(admin, "setting_changed")
         grace = next(e for e in changed if e["entity_id"] == "grace_minutes")

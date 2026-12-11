@@ -21,6 +21,10 @@ filed around it, so a reprocess or a late file changes the answer without editin
 - **unknown**: no such message, and the default CDP's log for that time was not read (E17).
 - **not checked**: only another CDP logged the report. AFTN goes out from the default CDP only (CDP1, the one with
   the lowest preference) [D:AFTN-D9]: another CDP's own reports are not counted, and a message it files is a fault.
+
+A message under the heading of another kind of report is marked as a **wrong heading** (``wrong_heading``), e.g. a
+routine METAR under the SPECI heading SPID32: an observer's mistake when sending [D:AFTN-D10]. It still counts as
+sent.
 """
 
 from __future__ import annotations
@@ -56,6 +60,18 @@ _FILING = re.compile(r"^(\d{2})(\d{2})(\d{2})$")
 # A TAF's bulletin heading repeated as the first line of the text, e.g. "FTID32 WIDN 280500".
 _HEADING_LINE = re.compile(r"^[A-Z]{4}\d{2} [A-Z]{4} \d{6}(?: [A-Z]{3})?[ \t]*\n")
 _NOTE_AT_END = re.compile(r"\s*\([^()]*\)\s*$")
+# The first word(s) of a message's text, after a TAF's bulletin heading line.
+_KIND = re.compile(r"^(MET REPORT|METAR|SPECIAL|SPECI|TAF)\b")
+# The bulletin heading each kind of report goes under, by its first two letters (the WMO data type): METAR and MET
+# REPORT under SA (SAID32 here), SPECI and SPECIAL under SP (SPID32), TAF under FT or FC (FTID32) [D:AFTN-D10].
+# Another kind (a test SYNOP) is not judged.
+HEADINGS: dict[str, tuple[str, ...]] = {
+    "METAR": ("SA",),
+    "MET REPORT": ("SA",),
+    "SPECI": ("SP",),
+    "SPECIAL": ("SP",),
+    "TAF": ("FT", "FC"),
+}
 
 
 def sender(system: System) -> Cdp:
@@ -76,6 +92,19 @@ def match_key(text: str) -> str:
     while (shorter := _NOTE_AT_END.sub("", t)) != t:
         t = shorter
     return " ".join(t.split())
+
+
+def message_kind(text: str) -> str | None:
+    """METAR, SPECI, MET REPORT, SPECIAL or TAF, from the start of a message's text; None for anything else."""
+    t = _HEADING_LINE.sub("", text.strip().replace("\r", ""), count=1).lstrip()
+    m = _KIND.match(t)
+    return m.group(1) if m else None
+
+
+def wrong_heading(heading: str, text: str) -> bool:
+    """The message went out under the heading of another kind of report [D:AFTN-D10]."""
+    kind = message_kind(text)
+    return kind is not None and not heading.strip().startswith(HEADINGS[kind])
 
 
 # ------------------------------------------------------------------------------------------ parsing
@@ -266,6 +295,8 @@ class Sent:
     channel: str
     filed_at: datetime
     key: str
+    heading: str = ""
+    wrong_heading: bool = False
 
 
 @dataclass(frozen=True)
@@ -276,6 +307,7 @@ class Status:
     channel: str | None = None
     copies: int = 0
     message_ids: tuple[int, ...] = ()
+    wrong_heading: str | None = None  # the heading it was sent under, when that's another kind's
 
     def view(self) -> dict[str, Any]:
         return {
@@ -284,6 +316,7 @@ class Status:
             "cdp": self.cdp,
             "channel": self.channel,
             "copies": self.copies,
+            "wrong_heading": self.wrong_heading,
         }
 
 
@@ -333,6 +366,7 @@ class Window:
                 first.channel,
                 len(found),
                 tuple(m.id for m in found),
+                first.heading.split(" ", 1)[0] if first.wrong_heading else None,
             )
         if self.now < logged_at + WAIT:
             return Status("waiting")
@@ -345,12 +379,23 @@ async def window(
     """What deciding the reports issued from ``start`` to ``end`` (both included) needs."""
     rows = await conn.execute(
         sql("""
-        SELECT id, cdp_id, channel, filed_at, text FROM aftn_message
+        SELECT id, cdp_id, channel, filed_at, heading, text FROM aftn_message
         WHERE system_id = :s AND filed_at >= :a AND filed_at <= :b
     """),
         {"s": system.id, "a": start - BEFORE, "b": end + AFTER},
     )
-    messages = [Sent(r.id, r.cdp_id, r.channel, r.filed_at, match_key(r.text)) for r in rows]
+    messages = [
+        Sent(
+            r.id,
+            r.cdp_id,
+            r.channel,
+            r.filed_at,
+            match_key(r.text),
+            r.heading,
+            wrong_heading(r.heading, r.text),
+        )
+        for r in rows
+    ]
     files = {
         (r.cdp_id, r.day): r.checked_at
         for r in await conn.execute(
@@ -615,6 +660,7 @@ async def day_messages(conn: AsyncConnection, system: System, d: date) -> dict[s
                 "filed_at": m.filed_at,
                 "originator": m.originator,
                 "heading": m.heading,
+                "wrong_heading": wrong_heading(m.heading, m.text),
                 "text": m.text,
                 "report": report_for(m),
             }

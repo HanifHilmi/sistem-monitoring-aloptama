@@ -4,8 +4,9 @@ import { useI18n } from 'vue-i18n'
 import type { AftnStatus } from '@/api/types'
 
 // Whether the AWOS handed this report to AFTN (FR-RPT-005), for Viewers and Admins. Sent shows the filing time, CDP
-// and channel ID; not sent is marked, with AUTO beside it for an automatic report. "compact" is the icon alone, for
-// the short rows under the latest report.
+// and channel ID (a wrong heading is shown beside it, AftnWrongHeading, and named in the title) [D:AFTN-D10]; not
+// sent is marked, with AUTO beside it for an automatic report. "compact" is the icon alone, for the short rows under
+// the latest report.
 const props = withDefaults(defineProps<{ status: AftnStatus; auto?: boolean; compact?: boolean }>(), {
   auto: false,
   compact: false,
@@ -33,7 +34,8 @@ const title = computed(() => {
   if (s.state === 'sent')
     return (
       t('reports.aftn.sentTitle', { time: time.value, cdp: s.cdp ?? '', channel: s.channel ?? '' }) +
-      (s.copies > 1 ? ` · ${t('reports.aftn.copies', { n: s.copies })}` : '')
+      (s.copies > 1 ? ` · ${t('reports.aftn.copies', { n: s.copies })}` : '') +
+      (s.wrong_heading ? `. ${t('reports.aftn.wrongHeadingTitle', { heading: s.wrong_heading })}` : '')
     )
   if (s.state === 'not_checked') return t('reports.aftn.notCheckedTitle', { cdp: s.cdp ?? '' })
   return t(`reports.aftn.${s.state === 'not_sent' ? 'notSentTitle' : `${s.state}Title`}`)

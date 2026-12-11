@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ReportEntry } from '@/api/types'
 import AftnStatus from './AftnStatus.vue'
+import AftnWrongHeading from './AftnWrongHeading.vue'
 import ReportKind from './ReportKind.vue'
 import ReportText from './ReportText.vue'
 
@@ -27,6 +28,7 @@ defineProps<{ entry: ReportEntry; withDate?: boolean; highlight?: string }>()
     >
       <span>{{ entry.cdps.join(' + ') }}</span>
       <AftnStatus v-if="entry.aftn" :status="entry.aftn" :auto="/ AUTO /.test(` ${entry.text} `)" />
+      <AftnWrongHeading v-if="entry.aftn?.wrong_heading" :heading="entry.aftn.wrong_heading" />
     </p>
   </li>
 </template>

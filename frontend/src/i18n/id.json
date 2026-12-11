@@ -797,7 +797,9 @@
       "cdp_unreachable_min": "CDP tidak menjawab selama",
       "site_no_data_min": "Situs (DCP) tanpa data lebih dari",
       "field_missing_min": "Field wajib hilang lebih dari",
-      "ingest_lag_min": "Data datang terlambat lebih dari"
+      "ingest_lag_min": "Data datang terlambat lebih dari",
+      "fetch_no_data_min": "CDP yang diambil (WIDB) tidak menghasilkan data lebih dari",
+      "fetch_lag_min": "File yang diambil (WIDB) datang terlambat lebih dari"
     },
     "minutes": "menit",
     "min": "mnt",
@@ -1413,7 +1415,11 @@
       "notChecked": "AFTN: tidak diperiksa",
       "notCheckedTitle": "Laporan ini hanya dicatat CDP lain. AFTN dikirim dari {cdp}, CDP utama, jadi laporan ini tidak diperiksa.",
       "summaryNotChecked": "{n} tidak diperiksa",
-      "otherCdpTitle": "AFTN seharusnya hanya dikirim dari {sender}. Pesan dari {cdp} berarti ada yang salah."
+      "otherCdpTitle": "AFTN seharusnya hanya dikirim dari {sender}. Pesan dari {cdp} berarti ada yang salah.",
+      "wrongHeading": "heading salah",
+      "wrongHeadingTitle": "Dikirim dengan heading {heading}, heading untuk jenis laporan lain. Heading yang benar: SA… untuk METAR dan MET REPORT, SP… untuk SPECI dan SPECIAL, FT… untuk TAF.",
+      "wrongHeadingRowTitle": "Heading untuk jenis laporan lain. Heading yang benar: SA… untuk METAR dan MET REPORT, SP… untuk SPECI dan SPECIAL, FT… untuk TAF.",
+      "onlyWrongHeading": "Hanya heading salah"
     },
     "subtitleOne": "Laporan yang diterbitkan AWOS, persis seperti dikirim, dibaca dari log CDP-nya. Waktu dalam UTC."
   },

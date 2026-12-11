@@ -36,7 +36,7 @@ METAR WIDN 280030Z VRB02KT 9999 SCT018 28/26 Q1014 NOSIG=
 
 - **Headings:** METAR and MET REPORT go under `SAID32`, SPECI and SPECIAL under `SPID32`, TAF under `FTID32`. A TAF
   repeats its bulletin heading in the text. 135 routine METARs (about 12 a month) were sent under `SPID32`, the
-  SPECI heading. That may be wrong (Q3).
+  SPECI heading. That is an observer's mistake (Q3); such messages are marked since D10.
 - **Text:** usually one line. 2.9% of messages run over 2–5 lines. The AWOS's own notes, e.g. `(04)`, are not sent.
 - **Addresses:** from 28 December 2025 on, every message from CDP1 has priority `GG`, addressee `WIDNZTZA` (3 went
   to `WIDNYFYA`) and originator `WIDNYMYX`. The first files, 24–26 December 2025, used test addresses (`XXXXXXXX`),
@@ -78,6 +78,7 @@ sent is a question for the observers (Q2).
 | D7 | Monthly PDF | **Add one line:** "Reports sent over AFTN: *x* of *y* (*p*%), longest gap *from–to*". Could be left out |
 | D8 | Order | **R3.12 before Tambelan.** Tambelan is waiting for the sample files and an account anyway. If Tambelan's MetObserver keeps the same log, the same check comes with Tambelan's phase |
 | D9 | One CDP sends (2026-11-30) | **AFTN goes out from one CDP only: the default CDP, CDP1.** CDP2 sending anything means something is wrong. So only reports the default CDP logged are checked; a report only CDP2 logged shows "not checked" and is left out of the counts, the Problems panel and the PDF. A message filed by CDP2 is a fault: Major item "*n* AFTN messages sent from CDP2 in the last 24 hours". Only the default CDP's log has to be read for "not sent" (a dead CDP2 share no longer turns reports "unknown") |
+| D10 | Wrong headings (Q3, 2026-12-11) | **Marked, still counted as sent.** A message whose heading belongs to another kind of report is marked "wrong heading" on the day's AFTN messages (with a filter, "Only wrong headings") and on its report's AFTN status, for Viewers and Admins. The rule goes by the heading's first two letters, the WMO data type: `SA` for METAR and MET REPORT (`SAID32` here), `SP` for SPECI and SPECIAL (`SPID32`), `FT` or `FC` for TAF (`FTID32`). Other texts, such as the commissioning days' test SYNOPs, are not judged. On production's log up to 10 Dec 2026 this marks the 149 routine METARs under `SPID32` (on 93 days, 3 Jan – 7 Dec 2026) and the commissioning test messages under `ZZZZZZZZ` (24–27 Dec 2025); every SPECI, SPECIAL, MET REPORT and TAF carries its own heading. No Problems item and no PDF line |
 
 ### 3.1 What the run over both CDPs showed (2026-11-30)
 
@@ -127,8 +128,8 @@ the "not sent" filter, the day's AFTN messages, the Problems panel items, and th
 - Sending, resending or editing anything: SIMOLA stays read-only towards the AWOS.
 - Notifications other than the Problems panel (PRD D1).
 - SYNOP, ATIS and the other report files (PRD §6.5).
-- Checking channel numbers, addresses or headings for mistakes (§2, Q3, Q4). They're shown, not judged.
-  This could be a later "Could".
+- Checking channel numbers or addresses for mistakes (§2, Q4). They're shown, not judged. Headings are checked
+  since D10 (Q3).
 
 ## 6. Questions for the station (not blocking)
 
@@ -139,8 +140,8 @@ the "not sent" filter, the day's AFTN messages, the Problems panel items, and th
   AUTO. **Answered (2026-12-10):** yes, AUTO reports are sent over AFTN too. An AUTO report that wasn't sent counts
   as not sent and stays marked AUTO (D1, unchanged).
 - **Q3:** Should a routine METAR ever go under the SPECI heading `SPID32`? It happened 135 times.
-  **Answered (2026-12-10):** no. It's an observer's mistake when sending, not intended. SIMOLA still shows headings
-  without judging them (§5); marking a wrong heading is a possible later addition.
+  **Answered (2026-12-10):** no. It's an observer's mistake when sending, not intended. Such messages are marked
+  "wrong heading" since 2026-12-11 (D10).
 - **Q4:** CDP2's AFTN settings still have the test originator `XXXXYYYY`. Should a technician correct it? It sent
   two real messages under it (27 May and 8 Oct 2026, §3.1). **Answered (2026-12-10):** CDP2 no longer sends over
   AFTN; for now everything goes out from CDP1 only (as D9). No change now. If CDP2 is ever set to send again, its

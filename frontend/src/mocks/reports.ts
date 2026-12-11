@@ -270,8 +270,9 @@ export function search(now: number, q: URLSearchParams, signedIn = false): Repor
 // As on the real CDP1: it hands nearly every report to AFTN within a minute, priority GG to WIDNZTZA from WIDNYMYX,
 // under channel IDs MCA001… that restart each day. CDP2 has no AFTN log on most days. Fixed for screenshots and
 // tests: yesterday's 20:00 METAR and MET REPORT were not sent (two in a row, then sending went on), and at 12:07 a
-// METAR COR went out that the AWOS never logged. On some other days one MET REPORT or SPECIAL is not sent. A report
-// with no message yet is "waiting" for 10 minutes. With sessionStorage "simola.sample.aftn" set to "stopped",
+// METAR COR went out that the AWOS never logged. On some other days one MET REPORT or SPECIAL is not sent. A routine
+// METAR now and then goes out under the SPECI heading SPID32, an observer's mistake [D:AFTN-D10]: two of yesterday's,
+// and one on about a third of the other days. A report with no message yet is "waiting" for 10 minutes. With sessionStorage "simola.sample.aftn" set to "stopped",
 // nothing issued in the last 45 minutes was sent (the Problems panel's critical item).
 
 const WAIT = 10 * MIN
@@ -297,15 +298,16 @@ const matchKey = (text: string) =>
 
 const ddhhmm = (t: number) => `${ddhh(t)}${pad(new Date(t).getUTCMinutes())}`
 
-/** The bulletin heading: METAR and MET REPORT under SAID32, SPECI and SPECIAL under SPID32, TAF under FTID32. */
-function heading(kind: string, text: string, filed: number): string {
+/** The bulletin heading: METAR and MET REPORT under SAID32, SPECI and SPECIAL under SPID32, TAF under FTID32; "wrong"
+ * swaps SAID32 and SPID32. */
+function heading(kind: string, text: string, filed: number, wrong = false): string {
   if (kind.startsWith('TAF')) return `FTID32 WIDNYMYX ${ddhhmm(filed)}`
   const stamp =
     text
       .split(' ')
       .find((w) => /^\d{6}Z$/.test(w))
       ?.slice(0, 6) ?? ddhhmm(filed)
-  return `${kind === 'SPECI' || kind === 'SPECIAL' ? 'SPID32' : 'SAID32'} WIDNYMYX ${stamp}`
+  return `${(kind === 'SPECI' || kind === 'SPECIAL') !== wrong ? 'SPID32' : 'SAID32'} WIDNYMYX ${stamp}`
 }
 
 interface Send {
@@ -315,6 +317,8 @@ interface Send {
   text: string
   /** CDP2 sending at all is a fault (D9): yesterday it sent one MET REPORT that CDP1 sent too */
   cdp?: 'CDP2'
+  /** sent under the other kind's heading [D:AFTN-D10] */
+  wrong?: boolean
 }
 
 /** What CDP1 sends for one day's reports (the whole day, not cut at now). */
@@ -331,14 +335,22 @@ function sendsFor(dayNum: number, todayNum: number): Send[] {
     const pick = entries.filter((e) => e.kind === 'MET REPORT' || e.kind === 'SPECIAL')
     if (pick.length) skip.add(pick[Math.floor(r() * pick.length)]!.id)
   }
-  const out: Send[] = entries
-    .filter((e) => !skip.has(e.id) && e.cdps.includes('CDP1'))
-    .map((e) => ({
-      at: Date.parse(e.logged_at) + (5 + Math.floor(r() * 50)) * 1000,
-      entry: e,
-      kind: e.kind,
-      text: e.bulletin ? `${e.bulletin}\n${e.text}` : e.text,
-    }))
+  const sent = entries.filter((e) => !skip.has(e.id) && e.cdps.includes('CDP1'))
+  const wrong = new Set<number>()
+  const metars = sent.filter((e) => e.kind === 'METAR')
+  if (dayNum === todayNum - 1) {
+    for (const i of [12, 29]) if (metars[i]) wrong.add(metars[i].id)
+  } else {
+    const rw = rng(dayNum * 31 + 9)
+    if (rw() < 0.35 && metars.length) wrong.add(metars[Math.floor(rw() * metars.length)]!.id)
+  }
+  const out: Send[] = sent.map((e) => ({
+    at: Date.parse(e.logged_at) + (5 + Math.floor(r() * 50)) * 1000,
+    entry: e,
+    kind: e.kind,
+    text: e.bulletin ? `${e.bulletin}\n${e.text}` : e.text,
+    wrong: wrong.has(e.id),
+  }))
   if (dayNum === todayNum - 1) {
     const at = dayNum * DAY + (12 * 60 + 7) * MIN + 12_000
     out.push({
@@ -386,7 +398,8 @@ function messagesOn(dayNum: number, now: number): AftnMessage[] {
           filing: ddhhmm(filed),
           filed_at: new Date(filed).toISOString(),
           originator: x.cdp ? 'XXXXYYYY' : 'WIDNYMYX',
-          heading: heading(x.kind, x.text, filed),
+          heading: heading(x.kind, x.text, filed, x.wrong),
+          wrong_heading: !!x.wrong,
           text: x.text,
           report: x.entry
             ? { id: x.entry.id, type: x.entry.type, kind: x.entry.kind, logged_at: x.entry.logged_at }
@@ -421,6 +434,7 @@ function statusOf(e: ReportEntry, now: number): AftnStatus {
       cdp: found[0]!.cdp,
       channel: found[0]!.channel,
       copies: found.length,
+      wrong_heading: found[0]!.wrong_heading ? found[0]!.heading.split(' ')[0]! : null,
     }
   return {
     state: now - t < WAIT ? 'waiting' : 'not_sent',

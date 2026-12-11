@@ -6,8 +6,8 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.1 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10) |
+| **Version** | 2.2 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11) |
 | **Date** | 2026-12-10 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
@@ -31,6 +31,7 @@
 | 1.9 | 2026-11-29 | Product Owner (recorded by Claude) | **AFTN check** (release R3.12, before Tambelan). For each issued report, SIMOLA shows whether the AWOS handed it to AFTN, when and by which CDP, and the Problems panel warns when reports are not going out. A read-only study of CDP1's files found 365 reports issued from 2 to 5 November 2026 that were never sent, with no AWOS alarm. New: FR-ING-015, FR-RPT-005, FR-RPT-006, E16, E17. Changed: FR-ING-010 (source "AFTN"), FR-DSH-010 (two items), FR-EXP-001 (item 9), §5.4 (one row), §17.2 (order). `[D:AFTN-D1]`…`[D:AFTN-D8]` are the decisions in `docs/design/aftn.md` §3, taken as recommended on 2026-11-29; `[D:AFTN-D9]` (2026-11-30): AFTN goes out from the default CDP only, so only its reports are checked and a message from another CDP is a fault. No existing requirement ID changes |
 | 2.0 | 2026-12-10 | Product Owner (recorded by Claude) | **AWOS CAT.I Tambelan, WIDB** (Post-MVP A). Tambelan is a remote island on Starlink with unstable electricity, so SIMOLA doesn't mount its share: it fetches WIDB's files from the AWOS's own web page over its own Tailscale device every 2 minutes, keeps a copy and reads it. Nothing is lost when the link drops; when contact returns, the missed files are fetched and each gap gets its cause from the files (Starlink down, airport power down, DCP or sensors down). Same SLA/OLA as WIDN with one site, no AFTN check. New: FR-ING-016, FR-ING-017, §9.2.1, E18–E20. Changed: §7.3.1 (`M(P)`), FR-KPI-003, FR-KPI-009, FR-ING-001, -002, -007, -008, -009, -013, -015, FR-DSH-003, FR-DSH-010 (three items), FR-RPT-005, FR-EXP-001 (items 9 and 10), §6.3, §11.7, §12.9 (H-5), §16.2, §17.2, F4b, glossary. `[D:WIDB-T1]`…`[D:WIDB-T11]` are the Product Owner's decisions and `[D:WIDB-P1]`…`[D:WIDB-P7]` the details approved with them, in `docs/design/tambelan.md` §3 and §5 (2026-12-10). No existing requirement ID changes |
 | 2.1 | 2026-12-10 | Product Owner (recorded by Claude) | **WIDB's gap causes reworded** [D:WIDB-T12]. The CDP's own alarm log shows that some short gaps happen while the CDP is running but has lost the DCP, and others look like the CDP itself stopping. So "airport power down" becomes **"power cut or CDP stopped"** (no contact and no lines) and "DCP or sensors down" becomes **"DCP or its connection to the CDP down"** (contact but no lines; a failed sensor still leaves a line, counted against that sensor). Wording only: how causes are decided, the figures and the data are unchanged. Changed: §7.3 (the cause list), FR-ING-017 |
+| 2.2 | 2026-12-11 | Product Owner (recorded by Claude) | **Wrong AFTN headings marked; the monthly PDF signed off** [D:AFTN-D10]. The station confirmed that a routine METAR sent under the SPECI heading `SPID32` is an observer's mistake (149 times from January to December 2026). A message under the heading of another kind of report is now marked "wrong heading" on the day's AFTN messages, which can be filtered to them, and on its report's AFTN status; it still counts as sent. **OPEN-16 closed:** the Product Owner signed off the monthly PDF layout (2026-12-10, on WIDB's September 2026 PDF from staging). OPEN-01 stays deferred (2026-12-11). Also, WIDB's two Problems thresholds (6 and 8 minutes) became Admin-editable in Settings, as FR-DSH-010 and FR-ADM-003 already require. Changed: FR-RPT-005, FR-RPT-006, §18. No requirement ID changes |
 
 ### 1.2 How to read this document
 
@@ -842,9 +843,9 @@ Text search within a type and date range (e.g. `SPECI`, `TS`).
 **FR-RPT-004 · Decoding** — `Won't (now)`
 No decoding of reports into structured fields.
 
-**FR-RPT-005 · AFTN status per report** — `Must · R3.12 · BO-2 · [D:AFTN-D1] [D:AFTN-D2] [D:AFTN-D3] [D:AFTN-D5] [D:AFTN-D9]`
+**FR-RPT-005 · AFTN status per report** — `Must · R3.12 · BO-2 · [D:AFTN-D1] [D:AFTN-D2] [D:AFTN-D3] [D:AFTN-D5] [D:AFTN-D9] [D:AFTN-D10]`
 For Viewers and Admins, every report in Latest, the daily archive and search shows whether the AWOS sent it over AFTN. This covers METAR, SPECI, MET REPORT, SPECIAL and TAF, AUTO reports included:
-- **sent**: either CDP filed a message with the same text between 5 min before and 30 min after the report was issued. Spaces, the AWOS's notes and the TAF bulletin heading are ignored. The filing time, the CDP and the channel ID are shown.
+- **sent**: either CDP filed a message with the same text between 5 min before and 30 min after the report was issued. Spaces, the AWOS's notes and the TAF bulletin heading are ignored. The filing time, the CDP and the channel ID are shown, and "wrong heading" when the message went out under the heading of another kind of report (see FR-RPT-006).
 - **waiting**: no such message yet, and the report is less than 10 min old.
 - **not sent**: no such message 10 min after it was issued. AUTO reports are marked AUTO.
 - **unknown**: no CDP shows it sent, and the default CDP's AFTN log for that time could not be read.
@@ -855,9 +856,10 @@ The archive shows "*x* of *y* sent" for the day (reports not checked left out) a
 2. With CDP1's share unavailable, a report from that time shows "unknown" unless CDP2 shows it sent; with CDP2's share unavailable, statuses are unchanged.
 3. A report only CDP2 logged shows "not checked".
 
-**FR-RPT-006 · AFTN messages of a day** — `Should · R3.12 · BO-2 · [D:AFTN-D5]`
-Viewers and Admins can list a UTC day's AFTN messages per CDP, as logged: channel ID, priority, addressees, filing time, originator, heading and text, with the report each one matches. Messages that match no issued report are marked. Channel numbers, addresses and headings are shown, not judged.
+**FR-RPT-006 · AFTN messages of a day** — `Should · R3.12 · BO-2 · [D:AFTN-D5] [D:AFTN-D10]`
+Viewers and Admins can list a UTC day's AFTN messages per CDP, as logged: channel ID, priority, addressees, filing time, originator, heading and text, with the report each one matches. Messages that match no issued report are marked. Channel numbers and addresses are shown, not judged. A heading is marked "wrong heading" when it belongs to another kind of report, by its first two letters: SA… for METAR and MET REPORT, SP… for SPECI and SPECIAL, FT… or FC… for TAF; other texts (test SYNOPs) are not judged. The list can be filtered to messages without a report and to wrong headings.
 1. The list has as many messages per CDP as that day's file.
+2. A routine METAR sent under `SPID32` is marked on the message and on its report's AFTN status, and still counts as sent.
 
 ---
 
@@ -1964,6 +1966,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | OPEN-15 | Staging at `simola-staging.stamet-rhf.com` (until 2026-11-21 `simola-staging.hilmihanif.my.id`) behind Cloudflare Access |
 | OPEN-17 | Component in-service periods: Must |
 | OPEN-18 | Cutover after R1 acceptance (the one-month parallel run was waived in v1.3; cutover done 2026-11-11) |
+| OPEN-16 | Monthly PDF layout signed off by the Product Owner (2026-12-10, on WIDB's September 2026 PDF from staging; recorded in v2.2) |
 | AS-6 | Free or already-owned services only |
 
 ### 18.2 Open items
@@ -1972,12 +1975,11 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 
 | ID | Open item | Current proposal | Needed by |
 |---|---|---|---|
-| OPEN-01 | Which free or already-owned off-host backup destination? [D:AS-6] | Cloudflare R2 free tier (10 GB, S3 API), Google Drive via rclone, or a station LAN machine. Expected backup set is well under 10 GB | Deferred by the Product Owner (2026-11-13); needed before v2 is removed (its final dump goes off-host first) |
+| OPEN-01 | Which free or already-owned off-host backup destination? [D:AS-6] | Cloudflare R2 free tier (10 GB, S3 API), Google Drive via rclone, or a station LAN machine. Expected backup set is well under 10 GB | Deferred by the Product Owner (2026-11-13, again 2026-12-11); needed before v2 is removed (its final dump goes off-host first) |
 | OPEN-02 | Is the BMKG MQTT broker still available, with credentials? | — | Before the AWS/ARG phase |
 | OPEN-11 | Are alarm file timestamps UTC? | Yes, per evidence (ASSESSMENT §9). Verify against data gaps in R3 | During R3 |
-| OPEN-16 | Monthly PDF layout sign-off | Sample produced in R3 for the Product Owner and station head | R3 |
 
-**Resolved items** (kept for traceability): OPEN-03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 15, 17, 18. See §18.1.
+**Resolved items** (kept for traceability): OPEN-03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 15, 16, 17, 18. See §18.1.
 For OPEN-08, the process is decided. The proposed rule values themselves are delivered in R2 for review.
 
 ### 18.3 Proposals awaiting approval

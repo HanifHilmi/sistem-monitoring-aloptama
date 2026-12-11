@@ -5,6 +5,7 @@ import type { ReportEntry, ReportType } from '@/api/types'
 import { since } from '@/utils/alarms'
 import { formatUtc } from '@/utils/time'
 import AftnStatus from './AftnStatus.vue'
+import AftnWrongHeading from './AftnWrongHeading.vue'
 import ReportKind from './ReportKind.vue'
 import ReportText from './ReportText.vue'
 
@@ -42,6 +43,7 @@ const clock = (iso: string) => iso.slice(11, 19)
         </span>
         <span class="num ml-auto flex items-center gap-2 text-[0.6875rem] text-ink-3">
           <AftnStatus v-if="newest.aftn" :status="newest.aftn" :auto="/ AUTO /.test(` ${newest.text} `)" />
+          <AftnWrongHeading v-if="newest.aftn?.wrong_heading" :heading="newest.aftn.wrong_heading" />
           {{ newest.cdps.join(' + ') }}
         </span>
       </template>

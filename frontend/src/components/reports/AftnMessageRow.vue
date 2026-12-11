@@ -5,7 +5,8 @@ import type { AftnMessage } from '@/api/types'
 import ReportKind from './ReportKind.vue'
 
 // One message as a CDP's AFTN log has it (FR-RPT-006): filing time and channel ID, the addresses and heading, the
-// text as sent, and the issued report it matches. A message without a report is marked, not judged.
+// text as sent, and the issued report it matches. A message without a report is marked, not judged; a heading of
+// another kind of report is marked as wrong [D:AFTN-D10].
 const props = defineProps<{ message: AftnMessage; sender: string }>()
 const { t } = useI18n()
 const reportLink = () => {
@@ -39,7 +40,14 @@ const reportLink = () => {
     <div class="min-w-0">
       <p class="num text-[0.6875rem] text-ink-3">
         {{ message.priority }} {{ message.addressees.join(' ') }} ·
-        {{ t('reports.aftn.from', { originator: message.originator }) }} · {{ message.heading }}
+        {{ t('reports.aftn.from', { originator: message.originator }) }} ·
+        <span
+          v-if="message.wrong_heading"
+          class="rounded bg-warn/10 px-1 font-semibold text-warn"
+          :title="t('reports.aftn.wrongHeadingRowTitle')"
+          data-testid="aftn-wrong-heading"
+          >{{ message.heading }} · {{ t('reports.aftn.wrongHeading') }}</span
+        ><template v-else>{{ message.heading }}</template>
       </p>
       <pre class="num whitespace-pre-wrap break-words text-xs leading-snug text-ink">{{ message.text }}</pre>
     </div>

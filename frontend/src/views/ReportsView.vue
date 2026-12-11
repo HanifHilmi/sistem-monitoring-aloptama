@@ -136,6 +136,7 @@ const fileTone = (f: AftnDay['files'][number], sender: string) =>
 const aftnPage = shallowRef<AftnDay | null>(null)
 const aftnError = ref(false)
 const unmatchedOnly = ref(false)
+const wrongOnly = ref(false)
 watch(
   [tab, day],
   async () => {
@@ -150,9 +151,12 @@ watch(
   { immediate: true },
 )
 const aftnRows = computed(() =>
-  (aftnPage.value?.messages ?? []).filter((m) => !unmatchedOnly.value || !m.report),
+  (aftnPage.value?.messages ?? []).filter(
+    (m) => (!unmatchedOnly.value || !m.report) && (!wrongOnly.value || m.wrong_heading),
+  ),
 )
 const unmatched = computed(() => (aftnPage.value?.messages ?? []).filter((m) => !m.report).length)
+const wrongHeadings = computed(() => (aftnPage.value?.messages ?? []).filter((m) => m.wrong_heading).length)
 
 // ---- search -------------------------------------------------------------------------------------
 const MAX_DAYS = 31
@@ -327,6 +331,16 @@ watch(
           <input v-model="unmatchedOnly" type="checkbox" />
           {{ t('reports.aftn.onlyUnmatched') }}
           <span v-if="aftnPage" class="num text-ink-3">{{ unmatched }}</span>
+        </label>
+        <label class="flex items-center gap-2 pb-1 text-xs text-ink-2">
+          <input v-model="wrongOnly" type="checkbox" data-testid="aftn-only-wrong-heading" />
+          {{ t('reports.aftn.onlyWrongHeading') }}
+          <span
+            v-if="aftnPage"
+            class="num"
+            :class="wrongHeadings ? 'font-semibold text-warn' : 'text-ink-3'"
+            >{{ wrongHeadings }}</span
+          >
         </label>
       </div>
       <p class="max-w-3xl text-xs text-ink-3">{{ t('reports.aftn.messagesHint') }}</p>

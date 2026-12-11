@@ -22,6 +22,8 @@ const problems = reactive<ProblemThresholds>({
   site_no_data_min: 2,
   field_missing_min: 5,
   ingest_lag_min: 5,
+  fetch_no_data_min: 6,
+  fetch_lag_min: 8,
 })
 const dueSoon = ref(30)
 function reset(s: AdminSettings) {
@@ -42,6 +44,8 @@ const PROBLEM_KEYS: (keyof ProblemThresholds)[] = [
   'site_no_data_min',
   'field_missing_min',
   'ingest_lag_min',
+  'fetch_no_data_min',
+  'fetch_lag_min',
 ]
 const dirty = computed(() => {
   const s = loader.data.value

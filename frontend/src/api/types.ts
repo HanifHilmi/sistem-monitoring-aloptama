@@ -510,6 +510,8 @@ export interface ProblemThresholds {
   site_no_data_min: number
   field_missing_min: number
   ingest_lag_min: number
+  fetch_no_data_min: number
+  fetch_lag_min: number
 }
 
 export interface AdminSettings {
@@ -1087,6 +1089,8 @@ export interface AftnStatus {
   channel: string | null
   /** messages with this text in the window: 2 when it was sent twice */
   copies: number
+  /** sent under the heading of another kind of report, e.g. "SPID32" for a METAR [D:AFTN-D10]; else null */
+  wrong_heading?: string | null
 }
 
 export type AftnCounts = Record<AftnState, number>
@@ -1120,6 +1124,8 @@ export interface AftnMessage {
   originator: string
   /** bulletin heading, e.g. "SAID32 WIDNYMYX 280030" */
   heading: string
+  /** the heading is another kind of report's, e.g. a METAR under SPID32 [D:AFTN-D10] */
+  wrong_heading: boolean
   text: string
   /** the issued report it matches, or null when the AWOS logged no such report */
   report: { id: number; type: ReportType; kind: string; logged_at: string } | null

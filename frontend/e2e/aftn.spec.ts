@@ -1,6 +1,7 @@
 // The AFTN check (R3.12, FR-RPT-005/006): for Viewers and Admins only. The sample fixes yesterday's data: the METAR
 // and MET REPORT logged at 19:59 were not sent, a METAR COR went out at 12:07 with no report behind it, CDP2 logged
-// five METARs of its own from 21:30 (not checked, D9) and sent one MET REPORT at about 16:00 (a fault).
+// five METARs of its own from 21:30 (not checked, D9) and sent one MET REPORT at about 16:00 (a fault), and two
+// routine METARs went out under the SPECI heading SPID32 (D10).
 import { BOARD, expect, expectNoPageScroll, signIn, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the tests rely on the fixed sample day')
@@ -53,6 +54,36 @@ test.describe('AFTN check', () => {
     await expect(list.getByTestId('aftn-message')).toHaveCount(1)
     await expect(list.getByTestId('aftn-no-report')).toBeVisible()
     await expect(list).toContainText('METAR COR')
+    await expectNoPageScroll(page)
+  })
+
+  test('a METAR under the SPECI heading is marked, on the message and on the report', async ({ page, t }) => {
+    await page.goto('/login')
+    await signIn(page, t)
+    await page.waitForURL((u) => !u.pathname.startsWith('/login'))
+    await page.goto(`${REPORTS}?tab=aftn&day=${yesterday()}`)
+    const list = page.getByTestId('aftn-message-list')
+    await expect(list.getByTestId('aftn-message').first()).toBeVisible()
+    await expect(list.getByTestId('aftn-wrong-heading')).toHaveCount(2)
+    await page.getByLabel(t('reports.aftn.onlyWrongHeading')).check()
+    const rows = list.getByTestId('aftn-message')
+    await expect(rows).toHaveCount(2)
+    for (const row of await rows.all()) {
+      await expect(row.getByTestId('aftn-wrong-heading')).toContainText('SPID32')
+      await expect(row.locator('pre')).toContainText(/^METAR /)
+    }
+    await expectNoPageScroll(page)
+
+    await page.goto(`${REPORTS}?tab=archive&day=${yesterday()}`)
+    const reports = page.getByTestId('report-day-list')
+    await expect(reports.getByTestId('aftn-status').first()).toBeVisible()
+    const marked = reports.getByTestId('aftn-wrong-heading')
+    await expect(marked).toHaveCount(2)
+    await expect(marked.first()).toHaveText(`SPID32 · ${t('reports.aftn.wrongHeading')}`)
+    const markedRows = reports
+      .getByTestId('report-row')
+      .filter({ has: page.getByTestId('aftn-wrong-heading') })
+    await expect(markedRows.locator('[data-aftn="sent"]')).toHaveCount(2) // still sent
     await expectNoPageScroll(page)
   })
 })

@@ -218,6 +218,10 @@ class ProblemThresholds(BaseModel):
     site_no_data_min: int = Field(ge=1, le=120)
     field_missing_min: int = Field(ge=1, le=120)
     ingest_lag_min: int = Field(ge=1, le=120)
+    # A fetched CDP (WIDB) sends data every 2 minutes, 2-4 minutes old: its own limits [D:WIDB-P2], editable since
+    # PRD v2.2.
+    fetch_no_data_min: int = Field(ge=1, le=120)
+    fetch_lag_min: int = Field(ge=1, le=120)
 
 
 SETTING_TYPES: dict[str, TypeAdapter[Any]] = {
@@ -230,7 +234,13 @@ DEFAULTS: dict[str, Any] = {
     "color_thresholds": {"good": 99, "warning": 95},
     "grace_minutes": 3,
     "problem_thresholds": ProblemThresholds(
-        cdp_no_data_min=2, cdp_unreachable_min=2, site_no_data_min=2, field_missing_min=5, ingest_lag_min=5
+        cdp_no_data_min=2,
+        cdp_unreachable_min=2,
+        site_no_data_min=2,
+        field_missing_min=5,
+        ingest_lag_min=5,
+        fetch_no_data_min=6,
+        fetch_lag_min=8,
     ).model_dump(),
     "calibration_due_soon_days": 30,
 }
