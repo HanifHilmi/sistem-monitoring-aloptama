@@ -2,7 +2,7 @@
 
 **Status:** decided, 2026-12-11. The Product Owner took D1–D10 one by one and P1–P5 as written (§3, §5). PRD v2.3
 records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`; v2.4 adds P6–P8. The screens were approved from screenshots on
-2026-12-11, with one anemometer and the AWOS's component codes (PRD v2.5). Nothing is built. Next: the build, staging
+2026-12-11, with one anemometer and the AWOS's component codes (PRD v2.5); D11 followed (PRD v2.6). Nothing is built. Next: the build, staging
 and production, each with its own approval.
 **Source:** PRD v2.2: §7.3 (FR-KPI), §7.4 (FR-ING), §7.6 (FR-DSH), §17.2 (Post-MVP B). Facts in §2 come from
 read-only requests to the AWS Digi server's web app on 2026-12-11 (its page and scripts, which need no sign-in), and
@@ -118,6 +118,7 @@ station's answer to Q4.
 | D8 | Daily values | **SIMOLA works out daily figures from the minutes it holds**, never takes the `_86400` columns as they are, because a restart resets them (§2). The method is checked against the files' own totals on days without a restart |
 | D9 | History | **From 1 August 2024** (the Product Owner's choice; Claude had proposed 1 January 2025). About 860 days, about 360 MB, one file at a time with a pause, so the server is never busy. Files back to 1 January 2025 are verified (§2); whether the server has August–December 2024 is checked before the build. Days the server has no file for are listed, not invented |
 | D10 | Who sees it | **As WIDN and WIDB**, the public page included |
+| D11 | Bad minutes in daily values | **Minutes confirmed as bad are left out of the daily values** (Product Owner, later on 2026-12-11, after the −39.9 °C readings of November, §2). "Confirmed" means a detection an Admin confirmed (PRD FR-DQ-004) or a manual flag (FR-DQ-006); suspect minutes not yet reviewed count as they are. For the maximum and minimum temperature, a left-out minute takes with it every 10-minute extreme whose window holds it. The day's row says how many minutes were left out. For rain, evaporation, sunshine and radiation, which come from the server's running daily totals, a bad minute can't be taken out of the total: if that total's field has a confirmed bad minute in the day, the day's value shows as not available, with the reason (P9, approved by the Product Owner the same day) |
 
 ## 4. How SIMOLA gets the files
 
