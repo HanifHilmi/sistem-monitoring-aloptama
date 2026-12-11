@@ -1,8 +1,9 @@
 # SIMOLA design: AWS Digi (Post-MVP B, first part)
 
 **Status:** decided, 2026-12-11. The Product Owner took D1–D10 one by one and P1–P5 as written (§3, §5). PRD v2.3
-records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`; v2.4 adds P6–P8. Nothing is built. Next: screens from
-screenshots, the build, staging and production, each with its own approval.
+records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`; v2.4 adds P6–P8. The screens were approved from screenshots on
+2026-12-11, with one anemometer and the AWOS's component codes (PRD v2.5). Nothing is built. Next: the build, staging
+and production, each with its own approval.
 **Source:** PRD v2.2: §7.3 (FR-KPI), §7.4 (FR-ING), §7.6 (FR-DSH), §17.2 (Post-MVP B). Facts in §2 come from
 read-only requests to the AWS Digi server's web app on 2026-12-11 (its page and scripts, which need no sign-in), and
 from three days of its history files and one partial download that the Product Owner made after signing in (4, 10
@@ -87,6 +88,19 @@ call the first three rows (§4).
   4 December. Pressure itself stays normal. Some wind cells are empty around the same minutes.
 - **The pan's water level** read about 105.5 most of 4 December, 6.3 by 23:59, and about 6 on 10 December (Q3).
 
+**What 41 days show (1 November – 11 December 2026, downloaded by the Product Owner on 2026-12-11).**
+
+- **Daily values:** on the 37 days without a stop, all six values worked out from the minutes (FR-DSH-014) equal the
+  server's own at the day's close. Three more stops besides 4 December: 6 November 05:41–05:55, 3 December
+  07:11–07:16 and 11 December 06:04–06:18 UTC. Each was followed by the server's daily values starting again from
+  zero, but none left a cut file (no NUL bytes), so what stopped is not known (Q5).
+- **Air temperature of −39.9 °C and humidity of 0 %** on 1, 6, 11, 13, 14 and 20 November, for 12 to 69 minutes
+  each. The server's daily minimum then reads −39.90 (Q7).
+- **The server's daily evaporation** equals the day's rain on wet days, and is 0.0–0.4 mm on dry, sunny days
+  (8 December: 10 hours of sunshine, 0.0 mm). It read 104.2 and 99.9 mm on 8 and 15 November, when the pan's level
+  jumped from about 6 to 105.7 (Q3).
+- **The anemometer** gave no wind direction for 75 minutes on 23 November: a real "mandatory field missing" case.
+
 ## 3. Decisions (Product Owner, 2026-12-11)
 
 Each row was taken by the Product Owner on 2026-12-11. All but D9 as Claude proposed them; D1's sensor list is the
@@ -94,7 +108,7 @@ station's answer to Q4.
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | The system | **`DIGI-AWS`, type AWS, one site** (name: Q2), with **one server** (counted like an AWOS CDP) and **one logger** (counted like the DCP), so a server stop and a logger stop show as different causes. **9 sensors**, one per instrument: thermohygrometer (temperature and humidity), barometer, anemometer (speed), wind vane (direction), rain gauge, pyranometer, and the evaporation pan's level sensor, water thermometer and anemometer |
+| D1 | The system | **`DIGI-AWS`, type AWS, one site** (name: Q2), with **one server** (counted like an AWOS CDP) and **one logger** (counted like the DCP), so a server stop and a logger stop show as different causes. **8 sensors**, one per instrument: thermohygrometer (temperature and humidity), barometer, the 10 m ultrasonic anemometer (speed and direction), rain gauge, pyranometer, and the evaporation pan's level sensor, water thermometer and anemometer. *Changed by the Product Owner later on 2026-12-11: the anemometer is one ultrasonic instrument for speed and direction, so there is no separate wind vane (it was 9 sensors)* |
 | D2 | Figures | **The same two figures as the AWOS, with AWS names:** "data availability" = % of minutes with a row in the server's file (the SLA formula, PRD §7.3.1, with the server as the only CDP), and "sensor availability" = the mean of the logger's and the sensors' availability by their mandatory fields (the OLA formula; the logger counts as valid in a minute when any sensor value is there, like the DCP). Per-sensor availability, the outage breakdown and the monthly PDF as for WIDB. The engine needs no new formula |
 | D3 | Mandatory fields | **One 1-minute field per measured value, the pan included:** `temperature_avg_60` and `humidity_avg_60` (thermohygrometer), `pressure_avg_60`, `wind_speed_avg_60`, `wind_direction_prevailing_60`, `precipitation_accum_3600` (the files have no 1-minute rain field; the rolling 1-hour total stands in), `solar_radiation_avg_60`, `ev_water_level_avg_60`, `ev_water_temperature_avg_60`, `ev_wind_speed_avg_60`. Admin-editable afterwards, as on WIDN |
 | D4 | Source | **The server's daily history file, over the station LAN**, signed in with the existing account (the Product Owner can't create a read-only one). Not the WebSocket: the file is already current to the minute, and one reader is simpler |
@@ -120,7 +134,8 @@ username and the password (secret). They are never logged, never shown, and neve
 in memory only.
 
 **No Tailscale, no new network.** The worker reaches the server through the host's LAN route, the way the host
-reaches the CDPs. Before building, one TCP connect from the staging worker confirms that route. The network safety
+reaches the CDPs. Before building, one TCP connect from the staging worker confirms that route: done on 2026-12-11,
+connected in 35 ms from the staging worker on its own Coolify network, so no new network is needed. The network safety
 check runs before every deploy as now.
 
 ## 5. Details (approved as written, Product Owner, 2026-12-11)
@@ -134,7 +149,7 @@ check runs before every deploy as now.
 | P5 | Staging | Fetches too, with its own copy of the settings: two readers on the server, each asking for a few hundred bytes a minute |
 | P6 | Probes | **The server is not probed**: its fetch every minute already shows contact, so its reachability shows "not measured" (PRD FR-ING-007) |
 | P7 | Refused sign-in | **Counts as no contact**, never as "logger or its link to the server down"; Problems says "AWS Digi: sign-in refused since *hh:mm*" with the no-connection item's severities, so the Product Owner knows to update the password in Coolify (PRD FR-DSH-010, E24) |
-| P8 | Sensor types | **AWS Digi's component types are its own**, so changing their mandatory fields never touches an AWOS (PRD §9.2.2) |
+| P8 | Sensor types | **AWS Digi's mandatory fields are its own**, so changing them never touches an AWOS (PRD §9.2.2). *Changed by the Product Owner on 2026-12-11, for consistency:* where the instrument is the AWOS's kind, AWS Digi uses the AWOS's component type, code and name: ATRH (Air Temperature & Humidity), BARO, ANEM, RAIN and SOLR (Solar Radiation Sensor); the logger and the pan's three sensors are its own. Mandatory fields are kept per system type, so sharing a type shares no mandatory field |
 
 P6–P8 were added with PRD v2.3 and approved as written by the Product Owner on 2026-12-11 (PRD v2.4).
 
@@ -150,7 +165,7 @@ As written into PRD v2.3:
 - **FR-DSH-014 · AWS daily values** (new): daily values from the minutes (D8).
 - **FR-DSH-001, -003, -010, FR-EXP-001** (changed): the AWS on the Overview, its board, outages and monthly PDF;
   warnings per D7.
-- **§9.2.2** (seed): system `DIGI-AWS`, its site, server, logger, 9 sensors and mandatory fields (D1, D3).
+- **§9.2.2** (seed): system `DIGI-AWS`, its site, server, logger, 8 sensors and mandatory fields (D1, D3).
 - **Data:** a migration with the AWS system type, the wide table (P1) and the registry rows. Nothing existing is
   dropped.
 
@@ -171,11 +186,17 @@ AWS board, its outages with causes, the Problems items, and the monthly PDF.
   Owner, 2026-12-11). How does the logger reach the server: a cable, the LAN, radio? Do both share a power supply or
   a UPS?
 - **Q2:** What should SIMOLA call its site on screen (the station's name, the garden, …)?
-- **Q3:** The evaporation pan's water level read about 105.5 most of 4 December and about 6 since. A refill, a
-  sensor change, or a unit change?
-- **Q4:** Answered in part (2026-12-11, D1): temperature and humidity are one instrument, wind speed and direction
-  two. Still open: is sunshine measured, or worked out from radiation?
+- **Q3:** The evaporation pan's water level read about 105.5 most of 4 December and about 6 since, and jumped from
+  about 6 to 105.7 on 8 and 15 November. A refill, a sensor change, or a unit change? The server's daily
+  evaporation equals the day's rain on wet days and stays at 0.0–0.4 mm on dry, sunny days: is that figure known
+  to be wrong?
+- **Q4:** Answered in part (2026-12-11, D1): temperature and humidity are one instrument; wind speed and direction
+  are one too, the 10 m ultrasonic anemometer (corrected by the Product Owner the same day). Still open: is sunshine measured, or worked out from radiation?
 - **Q5:** Did something happen on 4 December at 20:15 UTC (03:15 WIB on the 5th)? The server's file looks cut by a
   power cut, and its software restarted at 20:34. 52 mm of rain had fallen that day.
+  The same question for 6 November 05:41, 3 December 07:11 and 11 December 06:04 UTC: the rows stop for 5 to 19
+  minutes and the server's daily values start again from zero, but the file isn't cut.
 - **Q6:** When the logger stops or loses its link while the server keeps running, does the server's file get rows
   with empty values, or no rows? A day when that happened would show it.
+- **Q7:** On 1, 6, 11, 13, 14 and 20 November the thermohygrometer read −39.9 °C and 0 % humidity for 12 to 69
+  minutes. A known fault (a connector, the cable, the probe)?
