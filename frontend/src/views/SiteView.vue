@@ -114,7 +114,8 @@ function flagDone() {
               t('site.componentsValid', { n: liveSite.components_online, total: liveSite.components_total })
             }}</span>
             <span v-if="dcp" class="flex items-center gap-1"
-              >DCP <StatusPill :status="live.componentStatus(slug, dcp.type)"
+              >{{ dcp.type === 'DCP' ? 'DCP' : dcp.name[lc] }}
+              <StatusPill :status="live.componentStatus(slug, dcp.type)"
             /></span>
             <SiteAlarmChip
               v-if="alarms?.length"

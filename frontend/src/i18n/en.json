@@ -83,7 +83,8 @@
     "thresholdNote": "Colours are display thresholds, not official targets.",
     "recalculating": "Recalculating {days} after a change. The figures here update when it is done.",
     "noConnection": "No connection since {time}: possibly a power cut or an internet outage at the airport. The missing data will be filled in when the connection returns.",
-    "waiting": "{n} minute waiting for data | {n} minutes waiting for data"
+    "waiting": "{n} minute waiting for data | {n} minutes waiting for data",
+    "signInRefused": "Sign-in refused since {time}: the AWS Digi server answers but refuses SIMOLA's username or password, so no file can be read. Update the password in Coolify; the missing data is filled in afterwards, if the server kept it."
   },
   "kpi": {
     "sla": "SLA",
@@ -94,7 +95,9 @@
     "uptimeOf": "{cdp} uptime",
     "pooled": "All components",
     "pooledHint": "valid component-minutes over all sites",
-    "olaHintOne": "data availability of its only site"
+    "olaHintOne": "data availability of its only site",
+    "slaShort": "SLA",
+    "olaShort": "OLA"
   },
   "day": {
     "subtitle": "Minute-by-minute, UTC",
@@ -147,7 +150,8 @@
       "detection": "Confirmed detection",
       "power_down": "Power cut or CDP stopped",
       "dcp_down": "DCP or its connection to the CDP down",
-      "link_down": "Starlink down"
+      "link_down": "Starlink down",
+      "logger_down": "Every value empty"
     },
     "minutes": "{n} min",
     "summary": "{minutes} min lost in {n} interval | {minutes} min lost in {n} intervals",
@@ -190,7 +194,8 @@
       "degraded": "Degraded",
       "unknown": "Not probed"
     },
-    "noConnection": "No connection since {time}"
+    "noConnection": "No connection since {time}",
+    "signInRefused": "Sign-in refused since {time}"
   },
   "problems": {
     "title": "Problems",
@@ -220,7 +225,9 @@
       "aftn_not_sent": "{n} report not sent over AFTN in the last 24 hours | {n} reports not sent over AFTN in the last 24 hours",
       "aftn_stopped": "Reports aren't being sent over AFTN",
       "aftn_other_cdp": "{n} AFTN message sent from {cdp} in the last 24 hours | {n} AFTN messages sent from {cdp} in the last 24 hours",
-      "no_connection": "{system}: no connection, possibly a power cut or an internet outage"
+      "no_connection": "{system}: no connection, possibly a power cut or an internet outage",
+      "server_no_connection": "{system}: no connection with the server, possibly a power cut or a fault on the station LAN",
+      "sign_in_refused": "{system}: the server refuses SIMOLA's sign-in; update the password in Coolify"
     }
   },
   "status": {
@@ -1710,5 +1717,53 @@
     "calWhole": "The sensor as a whole",
     "calPartHint": "The unit the certificate names, if it names one.",
     "siteTitle": "Parts"
+  },
+  "daily": {
+    "title": "Daily values",
+    "hint": "Worked out from the minutes SIMOLA holds. A server restart sets the server's own daily values back to zero; these carry on.",
+    "day": "Day (UTC)",
+    "rain": "Rain",
+    "tmax": "Max temp",
+    "tmin": "Min temp",
+    "evaporation": "Evaporation",
+    "sunshine": "Sunshine",
+    "radiation": "Radiation",
+    "minutes": "Minutes",
+    "soFar": "so far",
+    "restart": "No data {from}–{to} UTC; after that the server's daily values started again from zero: its own figures for the day read rain {rain} mm, max temp {tmax} °C.",
+    "none": "No daily values in this period"
+  },
+  "aws": {
+    "server": "Server",
+    "kpi": {
+      "sla": "Data availability",
+      "slaHint": "minutes with a row in the AWS Digi server's history file",
+      "ola": "Sensor availability",
+      "olaHint": "mean availability of the logger and the sensors",
+      "olaHintOne": "mean availability of the logger and the sensors",
+      "uptimeOf": "Server uptime",
+      "uptimeHint": "minutes in which the server wrote a row; the same as data availability, as there is one server",
+      "pooled": "Logger and sensors",
+      "pooledHint": "valid minutes over the logger and the sensors",
+      "slaShort": "Data",
+      "olaShort": "Sensors"
+    },
+    "overview": {
+      "cdps": "{n} server | {n} servers",
+      "slaToday": "Data availability today",
+      "slaMonth": "Data availability this month",
+      "olaMonth": "Sensor availability this month"
+    },
+    "outages": {
+      "cause": {
+        "power_down": "Power cut or server stopped",
+        "dcp_down": "Logger or its link to the server down",
+        "link_down": "LAN or server's web app unreachable",
+        "logger_down": "Logger or sensors down"
+      }
+    },
+    "board": {
+      "noConnection": "No connection since {time}: possibly a power cut at the AWS Digi server or a fault on the station LAN. The missing data will be filled in when the connection returns, if the server kept it."
+    }
   }
 }

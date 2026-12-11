@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import type { SystemInfo, SystemSummary } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
+import { isAws } from '@/composables/useTerms'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { formatDuration, formatRange } from '@/utils/flags'
@@ -16,7 +17,7 @@ import { encodePeriod, floorMinute } from '@/utils/time'
 
 // The largest outages of the last 7 days over every system (OLA scope: every component), as the board lists them.
 const props = defineProps<{ systems: SystemSummary[] }>()
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
 const SHOWN = 4
@@ -58,6 +59,11 @@ const rows = computed(() =>
   ),
 )
 const several = computed(() => props.systems.length > 1)
+// an AWS names its causes after its server and logger (FR-ING-017 [D:DIGI-D6])
+const causeName = (o: SystemOutage) => {
+  const k = `outages.cause.${o.cause}`
+  return t(isAws(infos.value[o.system]) && te(`aws.${k}`) ? `aws.${k}` : k)
+}
 const tag = (o: SystemOutage) => infos.value[o.system]?.name[lc.value] ?? o.system
 const dayLink = (o: SystemOutage) => ({
   path: boardPath(o.system),
@@ -99,7 +105,7 @@ const weekLink = computed(() => {
             >
               <span class="min-w-0"
                 ><span v-if="several" class="mr-1 rounded bg-sunken px-1 text-[0.6875rem]">{{ tag(o) }}</span
-                >{{ t(`outages.cause.${o.cause}`) }}</span
+                >{{ causeName(o) }}</span
               >
               <span class="num text-right text-ink-2">{{ formatDuration(o.minutes, t) }}</span>
               <span class="num col-span-2 text-[0.6875rem] text-ink-3"

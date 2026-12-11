@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
 import type { KpiResponse, MatrixResponse, MatrixRow, Outage, SystemInfo } from '@/api/types'
 import AvailabilityMatrix from '@/components/AvailabilityMatrix.vue'
+import AwsDailyValues from '@/components/AwsDailyValues.vue'
 import DayDetail from '@/components/DayDetail.vue'
 import FigureTrace from '@/components/records/FigureTrace.vue'
 import KpiStrip, { type KpiItem } from '@/components/KpiStrip.vue'
@@ -14,6 +15,7 @@ import RowBreakdown from '@/components/RowBreakdown.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
+import { useTerms } from '@/composables/useTerms'
 import { usePeriodQuery } from '@/composables/useUrlState'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
@@ -44,7 +46,7 @@ const noConnection = computed(() =>
 )
 const waitingMinutes = computed(() => kpis.data.value?.period.waiting_minutes ?? 0)
 // OLA of a one-site system (WIDB) is that site's availability, not a mean of several
-const olaHint = computed(() => t(info.value?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint'))
+const olaHint = computed(() => tt(info.value?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint'))
 const urlPeriod = usePeriodQuery()
 const period = computed<Period>({
   get: () => (props.wall ? periodContaining('month', new Date()) : urlPeriod.value),
@@ -53,6 +55,8 @@ const period = computed<Period>({
 const code = computed(() => props.code)
 const info = ref<SystemInfo | null>(null)
 onMounted(async () => (info.value = await display.system(code.value)))
+// an AWS's own words: data and sensor availability, its server and logger (PRD §7.3.1 [D:DIGI-D2])
+const { aws, tt, cdpName } = useTerms(() => info.value)
 
 const bucket = computed(() => bucketFor(period.value))
 const previous = computed(() => shiftPeriod(period.value, -1))
@@ -121,8 +125,8 @@ const items = computed<KpiItem[]>(() => {
   const pk = prevKpis.data.value
   const cdpItems = (k?.cdps ?? []).map((c) => ({
     key: `cdp:${c.code}`,
-    label: t('kpi.uptimeOf', { cdp: c.code }),
-    hint: t('kpi.uptimeHint'),
+    label: tt('kpi.uptimeOf', { cdp: cdpName(c.code) }),
+    hint: tt('kpi.uptimeHint'),
     value: c.uptime.pct,
     previous: pk?.cdps.find((x) => x.code === c.code)?.uptime.pct ?? null,
     spark: sparkOf(`cdp:${c.code}`),
@@ -132,8 +136,8 @@ const items = computed<KpiItem[]>(() => {
   return [
     {
       key: 'sla',
-      label: t('kpi.sla'),
-      hint: t('kpi.slaHint'),
+      label: tt('kpi.sla'),
+      hint: tt('kpi.slaHint'),
       value: k?.sla.pct ?? null,
       previous: pk?.sla.pct ?? null,
       spark: sparkOf('sla'),
@@ -142,7 +146,7 @@ const items = computed<KpiItem[]>(() => {
     },
     {
       key: 'ola',
-      label: t('kpi.ola'),
+      label: tt('kpi.ola'),
       hint: olaHint.value,
       value: k?.ola.pct ?? null,
       previous: pk?.ola.pct ?? null,
@@ -152,8 +156,8 @@ const items = computed<KpiItem[]>(() => {
     ...cdpItems,
     {
       key: 'pooled',
-      label: t('kpi.pooled'),
-      hint: t('kpi.pooledHint'),
+      label: tt('kpi.pooled'),
+      hint: tt('kpi.pooledHint'),
       value: k?.pooled.pct ?? null,
       previous: pk?.pooled.pct ?? null,
       spark: pooledSpark.value,
@@ -199,9 +203,9 @@ function siteName(slug?: string) {
   return info.value?.sites.find((s) => s.slug === slug)?.name[lc.value] ?? slug ?? ''
 }
 function rowName(r: MatrixRow): string {
-  if (r.kind === 'sla') return t('kpi.sla')
-  if (r.kind === 'ola') return t('kpi.ola')
-  if (r.kind === 'cdp') return r.cdp ?? ''
+  if (r.kind === 'sla') return tt('kpi.sla')
+  if (r.kind === 'ola') return tt('kpi.ola')
+  if (r.kind === 'cdp') return cdpName(r.cdp ?? '')
   if (r.kind === 'site') return siteName(r.site)
   const comp = info.value?.sites.find((s) => s.slug === r.site)?.components.find((c) => c.type === r.type)
   return `${siteName(r.site)} · ${comp?.name[lc.value] ?? r.type}`
@@ -357,7 +361,11 @@ const levelsLegend = computed(() => {
       data-testid="no-connection"
     >
       <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-bad" aria-hidden="true" />
-      <span>{{ t('board.noConnection', { time: formatUtc(noConnection.since) }) }}</span>
+      <span>{{
+        noConnection.reason === 'sign_in_refused'
+          ? t('board.signInRefused', { time: formatUtc(noConnection.since) })
+          : tt('board.noConnection', { time: formatUtc(noConnection.since) })
+      }}</span>
     </p>
 
     <p
@@ -412,11 +420,11 @@ const levelsLegend = computed(() => {
         <div v-if="!wall" class="flex flex-col gap-2 px-1 text-[0.6875rem] text-ink-3">
           <dl class="contents">
             <div>
-              <dt class="inline font-medium text-ink-2">{{ t('kpi.sla') }}:</dt>
-              <dd class="ml-1 inline">{{ t('kpi.slaHint') }}</dd>
+              <dt class="inline font-medium text-ink-2">{{ tt('kpi.sla') }}:</dt>
+              <dd class="ml-1 inline">{{ tt('kpi.slaHint') }}</dd>
             </div>
             <div>
-              <dt class="inline font-medium text-ink-2">{{ t('kpi.ola') }}:</dt>
+              <dt class="inline font-medium text-ink-2">{{ tt('kpi.ola') }}:</dt>
               <dd class="ml-1 inline">{{ olaHint }}</dd>
             </div>
           </dl>
@@ -424,6 +432,9 @@ const levelsLegend = computed(() => {
         </div>
       </aside>
     </div>
+
+    <!-- an AWS's daily values, worked out from its minutes (FR-DSH-014) -->
+    <AwsDailyValues v-if="aws && !wall" :code="code" :from="period.from" :to="period.to" />
 
     <SidePanel
       :open="!!panel"

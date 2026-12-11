@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { api, MAX_OUTAGE_DAYS } from '@/api/client'
 import type { Outage, OutageCause, OutagesResponse, SystemInfo } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
+import { useTerms } from '@/composables/useTerms'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
 
@@ -19,6 +20,8 @@ const props = defineProps<{
 const emit = defineEmits<{ pick: [Outage] }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
+// an AWS names its causes after its server and logger (FR-ING-017 [D:DIGI-D6])
+const { aws, tt } = useTerms(() => props.info)
 
 const FIRST = 8
 const STEP = 20
@@ -46,6 +49,8 @@ const CAUSE_BG: Record<OutageCause, string> = {
   power_down: 'bg-bad',
   dcp_down: 'bg-bad/55',
   link_down: 'bg-ink-3/40',
+  // AWS Digi: a row whose values are all empty (the logger and its sensors lose the minute)
+  logger_down: 'bg-warn',
 }
 const data = computed(() => loader.data.value)
 const lost = computed(() => data.value?.availability.missing ?? 0)
@@ -88,7 +93,7 @@ function where(iv: Outage): string {
 }
 
 function what(iv: Outage): string {
-  const name = t(`outages.cause.${iv.cause}`)
+  const name = tt(`outages.cause.${iv.cause}`)
   if (iv.cause === 'detection' && iv.detections?.length)
     return `${name} · ${iv.detections.map((d) => `${t(`rules.type.${d.type}`)} ${d.field}`).join(', ')}`
   if (iv.cause === 'flagged' && iv.flags?.length)
@@ -98,7 +103,9 @@ function what(iv: Outage): string {
   const members = iv.components ?? []
   const fields = [...new Set(members.flatMap((m) => m.fields ?? []))]
   if (!fields.length) return `${name} · ${t('outages.allFields')}` // a DCP: every field was missing
-  return `${name} · ${fields.join(', ')}`
+  // an AWS's fields are long column names (pressure_avg_60): say them by name
+  const said = aws.value ? fields.map((f) => props.info.fields[f]?.name[lc.value] ?? f) : fields
+  return `${name} · ${said.join(', ')}`
 }
 
 function duration(minutes: number): string {
@@ -150,7 +157,7 @@ function range(iv: Outage): string {
         v-if="lost"
         class="flex h-2 gap-px overflow-hidden rounded-full bg-sunken"
         role="img"
-        :aria-label="causes.map((c) => `${t(`outages.cause.${c.cause}`)}: ${c.minutes}`).join(', ')"
+        :aria-label="causes.map((c) => `${tt(`outages.cause.${c.cause}`)}: ${c.minutes}`).join(', ')"
       >
         <span
           v-for="c in causes"
@@ -163,7 +170,7 @@ function range(iv: Outage): string {
       <ul v-if="lost" class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-2">
         <li v-for="c in causes" :key="c.cause" class="flex items-center gap-1.5" data-testid="outage-cause">
           <span class="h-2.5 w-2.5 rounded-[2px]" :class="CAUSE_BG[c.cause]" />
-          {{ t(`outages.cause.${c.cause}`) }}
+          {{ tt(`outages.cause.${c.cause}`) }}
           <span class="num text-ink">{{ t('outages.minutes', { n: int(c.minutes, lc) }) }}</span>
         </li>
       </ul>

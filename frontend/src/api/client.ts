@@ -1,5 +1,6 @@
 import type {
   ActiveAlarms,
+  DailyValuesResponse,
   DataQualitySummary,
   Definitions,
   LatestReports,
@@ -156,6 +157,9 @@ export const api = {
       `/systems/${encodeURIComponent(code)}/sites/${encodeURIComponent(site)}/components/${encodeURIComponent(component)}/series`,
       period(from, to),
     ),
+  /** An AWS's daily values worked out from its minutes (FR-DSH-014). */
+  daily: (code: string, from: Date, to: Date) =>
+    get<DailyValuesResponse>(`/systems/${encodeURIComponent(code)}/daily`, period(from, to)),
   matrix: (code: string, from: Date, to: Date, bucket: MatrixBucket) =>
     get<MatrixResponse>(`/systems/${encodeURIComponent(code)}/matrix`, { ...period(from, to), bucket }),
   minutes: (code: string, day: string, scope: string) =>

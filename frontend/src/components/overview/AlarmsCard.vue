@@ -13,7 +13,7 @@ import { int } from '@/utils/format'
 import { boardPath } from '@/utils/paths'
 
 // The AWOS's own active alarms (FR-ALM-001), for signed-in users: how many, the first few, and the way to the
-// alarm page. Each system that has an alarm viewer gets its own block.
+// alarm page. Each system that has an alarm viewer gets its own block; an AWS (AWS Digi) has none.
 const props = defineProps<{ systems: SystemSummary[] }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
@@ -32,7 +32,8 @@ const data = useLoader(async () => {
     }),
   )
   return each.filter(
-    (e): e is { code: string; name: string; alarms: ActiveAlarms; info: SystemInfo | null } => !!e.alarms,
+    (e): e is { code: string; name: string; alarms: ActiveAlarms; info: SystemInfo | null } =>
+      !!e.alarms && e.info?.logs !== false,
   )
 })
 usePolling(() => {

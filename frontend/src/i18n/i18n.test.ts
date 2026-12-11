@@ -30,6 +30,9 @@ const SAME_IN_BOTH = new Set([
   'nav.upcoming.awsArg',
   'kpi.sla',
   'kpi.ola',
+  'kpi.slaShort',
+  'kpi.olaShort',
+  'aws.kpi.slaShort',
   'day.code.v',
   'live.components',
   'problems.severity.minor',
@@ -99,6 +102,14 @@ const SAME_IN_BOTH = new Set([
   'reports.tab.aftn',
   'reports.aftn.sent',
   'reports.aftn.channel',
+  // AWS Digi: parameter names stay in English (FR-L10N-001); "Server" reads the same in both languages
+  'daily.rain',
+  'daily.tmax',
+  'daily.tmin',
+  'daily.evaporation',
+  'daily.sunshine',
+  'daily.radiation',
+  'aws.server',
 ])
 
 /** METAR weather words and cloud amounts: kept in English as a group, like the codes they decode. */

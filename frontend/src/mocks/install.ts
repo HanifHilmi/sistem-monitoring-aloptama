@@ -10,6 +10,7 @@ import { exportFile, reportFile } from './exports'
 import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections } from './dq'
 import { flagsRoute, publicFlags } from './flags'
 import * as widb from './widb'
+import * as digi from './digi'
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
@@ -47,6 +48,33 @@ function widbRoute(rest: string, q: URLSearchParams, from: number, to: number, n
   return json({ code: 'not_found', title: 'Not found', status: 404 }, 404)
 }
 
+/** AWS Digi (docs/design/aws-digi.md): its real minutes and daily values; no reports, alarms or AFTN. */
+function digiRoute(rest: string, q: URLSearchParams, from: number, to: number, now: number): Response {
+  const signInFirst = () => json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
+  if (rest === '') return json(digi.SYSTEM)
+  if (rest === '/kpis') return json(digi.kpis(from, to, now))
+  if (rest === '/matrix') return json(digi.matrix(from, to, (q.get('bucket') ?? 'day') as MatrixBucket, now))
+  if (rest === '/minutes') return json(digi.minutes(q.get('day') ?? '', q.get('scope') ?? 'sla', now))
+  if (rest === '/outages') {
+    if (to - from > data.MAX_OUTAGE_SPAN)
+      return json({ code: 'period_too_long', title: 'period longer than 93 days', status: 422 }, 422)
+    return json(digi.outages(from, to, q.get('scope') ?? 'sla', now, Number(q.get('limit') ?? 100)))
+  }
+  if (rest === '/daily') return json(digi.daily(from, to, now))
+  if (rest === '/status') return json(digi.status(now))
+  if (rest === '/problems')
+    return json({ generated_at: new Date(now).toISOString(), problems: digi.problems(now) })
+  const s = rest.match(/^\/sites\/[^/]+\/components\/([^/]+)\/series$/)
+  if (s) return json(digi.series(decodeURIComponent(s[1]!), from, to, now))
+  if (rest === '/reports/latest') return json(digi.noReports())
+  if (rest === '/flags' || rest === '/detections') return json([])
+  if (rest === '/assets') return json(digi.assets())
+  if (rest === '/alarms/active') return signedIn() ? json(digi.noAlarms()) : signInFirst()
+  if (rest === '/alarms') return signedIn() ? json(digi.noAlarmHistory()) : signInFirst()
+  if (rest === '/trace') return signedIn() ? json([]) : signInFirst()
+  return json({ code: 'not_found', title: 'Not found', status: 404 }, 404)
+}
+
 function route(url: URL, method: string, body: unknown): Response {
   const now = Date.now()
   const p = url.pathname.replace(/^\/api\/v1/, '')
@@ -79,6 +107,8 @@ function route(url: URL, method: string, body: unknown): Response {
   const to = Date.parse(q.get('to') ?? '')
   const w = p.match(/^\/systems\/WIDB-CAT1(\/.*)?$/)
   if (w) return widbRoute(w[1] ?? '', q, from, to, now)
+  const g = p.match(/^\/systems\/DIGI-AWS(\/.*)?$/)
+  if (g) return digiRoute(g[1] ?? '', q, from, to, now)
   // CSV exports are for signed-in users (FR-EXP-003).
   const ex = p.match(/^\/systems\/[^/]+\/exports\/([a-z]+)\.csv$/)
   if (ex) {
@@ -112,7 +142,7 @@ function route(url: URL, method: string, body: unknown): Response {
   }
   if (p === '/settings/display')
     return json({ color_thresholds: { good: 99, warning: 95 }, grace_minutes: 3 })
-  if (p === '/systems') return json([...data.systems(now), widb.summary(now)])
+  if (p === '/systems') return json([...data.systems(now), widb.summary(now), digi.summary(now)])
   if (p === `/systems/${data.SYSTEM.code}`) return json(data.SYSTEM)
   if (p.endsWith('/kpis')) return json(data.kpis(from, to, now))
   if (p.endsWith('/matrix')) {

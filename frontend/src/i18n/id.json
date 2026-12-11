@@ -83,7 +83,8 @@
     "thresholdNote": "Warna adalah ambang tampilan, bukan target resmi.",
     "recalculating": "Menghitung ulang {days} setelah ada perubahan. Angka di sini diperbarui setelah selesai.",
     "noConnection": "Tidak ada koneksi sejak {time}: kemungkinan listrik padam atau internet terputus di bandara. Data yang hilang akan diisi setelah koneksi kembali.",
-    "waiting": "{n} menit menunggu data"
+    "waiting": "{n} menit menunggu data",
+    "signInRefused": "Login ditolak sejak {time}: server AWS Digi menjawab tetapi menolak nama pengguna atau kata sandi SIMOLA, sehingga tidak ada file yang bisa dibaca. Perbarui kata sandi di Coolify; data yang hilang diisi setelahnya, jika server menyimpannya."
   },
   "kpi": {
     "sla": "SLA",
@@ -94,7 +95,9 @@
     "uptimeOf": "Uptime {cdp}",
     "pooled": "Semua komponen",
     "pooledHint": "menit komponen yang valid di semua lokasi",
-    "olaHintOne": "ketersediaan data dari satu-satunya lokasi"
+    "olaHintOne": "ketersediaan data dari satu-satunya lokasi",
+    "slaShort": "SLA",
+    "olaShort": "OLA"
   },
   "day": {
     "subtitle": "Per menit, UTC",
@@ -147,7 +150,8 @@
       "detection": "Deteksi terkonfirmasi",
       "power_down": "Listrik padam atau CDP berhenti",
       "dcp_down": "DCP atau koneksinya ke CDP terputus",
-      "link_down": "Starlink terputus"
+      "link_down": "Starlink terputus",
+      "logger_down": "Semua nilai kosong"
     },
     "minutes": "{n} menit",
     "summary": "{minutes} menit hilang dalam {n} rentang",
@@ -190,7 +194,8 @@
       "degraded": "Terganggu",
       "unknown": "Belum diuji"
     },
-    "noConnection": "Tidak ada koneksi sejak {time}"
+    "noConnection": "Tidak ada koneksi sejak {time}",
+    "signInRefused": "Login ditolak sejak {time}"
   },
   "problems": {
     "title": "Masalah",
@@ -220,7 +225,9 @@
       "aftn_not_sent": "{n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir | {n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir",
       "aftn_stopped": "Laporan tidak terkirim lewat AFTN",
       "aftn_other_cdp": "{n} pesan AFTN dikirim dari {cdp} dalam 24 jam terakhir",
-      "no_connection": "{system}: tidak ada koneksi, kemungkinan listrik padam atau internet terputus"
+      "no_connection": "{system}: tidak ada koneksi, kemungkinan listrik padam atau internet terputus",
+      "server_no_connection": "{system}: tidak ada koneksi ke server, kemungkinan listrik padam atau gangguan LAN stasiun",
+      "sign_in_refused": "{system}: server menolak login SIMOLA; perbarui kata sandi di Coolify"
     }
   },
   "status": {
@@ -1710,5 +1717,53 @@
     "calWhole": "Sensor secara keseluruhan",
     "calPartHint": "Unit yang disebut di sertifikat, bila ada.",
     "siteTitle": "Part"
+  },
+  "daily": {
+    "title": "Nilai harian",
+    "hint": "Dihitung dari menit yang disimpan SIMOLA. Restart server mengembalikan nilai harian milik server ke nol; nilai ini tetap berlanjut.",
+    "day": "Hari (UTC)",
+    "rain": "Rain",
+    "tmax": "Max temp",
+    "tmin": "Min temp",
+    "evaporation": "Evaporation",
+    "sunshine": "Sunshine",
+    "radiation": "Radiation",
+    "minutes": "Menit",
+    "soFar": "sejauh ini",
+    "restart": "Tidak ada data {from}–{to} UTC; sesudahnya nilai harian milik server mulai lagi dari nol: angka milik server untuk hari itu menjadi rain {rain} mm, max temp {tmax} °C.",
+    "none": "Tidak ada nilai harian pada periode ini"
+  },
+  "aws": {
+    "server": "Server",
+    "kpi": {
+      "sla": "Ketersediaan data",
+      "slaHint": "menit yang memiliki baris di file riwayat server AWS Digi",
+      "ola": "Ketersediaan sensor",
+      "olaHint": "rata-rata ketersediaan logger dan sensor",
+      "olaHintOne": "rata-rata ketersediaan logger dan sensor",
+      "uptimeOf": "Uptime server",
+      "uptimeHint": "menit saat server menulis baris; sama dengan ketersediaan data, karena hanya ada satu server",
+      "pooled": "Logger dan sensor",
+      "pooledHint": "menit valid dari logger dan sensor",
+      "slaShort": "Data",
+      "olaShort": "Sensor"
+    },
+    "overview": {
+      "cdps": "{n} server",
+      "slaToday": "Ketersediaan data hari ini",
+      "slaMonth": "Ketersediaan data bulan ini",
+      "olaMonth": "Ketersediaan sensor bulan ini"
+    },
+    "outages": {
+      "cause": {
+        "power_down": "Listrik padam atau server berhenti",
+        "dcp_down": "Logger atau koneksinya ke server terputus",
+        "link_down": "LAN atau aplikasi web server tidak terjangkau",
+        "logger_down": "Logger atau sensor mati"
+      }
+    },
+    "board": {
+      "noConnection": "Tidak ada koneksi sejak {time}: kemungkinan listrik padam di server AWS Digi atau gangguan LAN stasiun. Data yang hilang akan diisi setelah koneksi kembali, jika server menyimpannya."
+    }
   }
 }

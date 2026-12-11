@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router'
 import { ApiProblem, api } from '@/api/client'
 import type { SystemSummary } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
+import { isAws } from '@/composables/useTerms'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { saveBlob } from '@/utils/download'
@@ -19,6 +20,9 @@ const props = defineProps<{ systems: SystemSummary[] }>()
 const { t, te, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
+/** The two figures' short names: AWS systems use their own (§7.3.1). */
+const short = (aws: boolean, k: 'sla' | 'ola'): string =>
+  t(aws && te(`aws.kpi.${k}Short`) ? `aws.kpi.${k}Short` : `kpi.${k}Short`)
 
 const data = useLoader(async () => {
   const now = new Date()
@@ -29,7 +33,7 @@ const data = useLoader(async () => {
       if (!month) return null
       const [y, m] = month.split('-').map(Number) as [number, number]
       const k = await api.kpis(s.code, new Date(Date.UTC(y, m - 1, 1)), new Date(Date.UTC(y, m, 1)))
-      return { code: s.code, name: s.name[lc.value], month, sla: k.sla.pct, ola: k.ola.pct }
+      return { code: s.code, name: s.name[lc.value], month, sla: k.sla.pct, ola: k.ola.pct, aws: isAws(info) }
     }),
   )
   return each.filter((e) => e !== null)
@@ -91,8 +95,8 @@ const LANGS = [
           <span v-if="systems.length > 1" class="font-semibold">{{ r.name }} · </span>
           {{ t('overview.reportCard.ready', { month: monthLabel(r.month) }) }}
           <span class="num block"
-            >SLA <b class="text-ink">{{ pct(r.sla, lc) }} %</b> · OLA
-            <b class="text-ink">{{ pct(r.ola, lc) }} %</b></span
+            >{{ short(r.aws, 'sla') }} <b class="text-ink">{{ pct(r.sla, lc) }} %</b> ·
+            {{ short(r.aws, 'ola') }} <b class="text-ink">{{ pct(r.ola, lc) }} %</b></span
           >
         </p>
         <div class="flex flex-wrap gap-2">

@@ -541,6 +541,7 @@ export function outages(
     power_down: 0,
     dcp_down: 0,
     link_down: 0,
+    logger_down: 0,
   }
   let valid = 0
   let expected = 0

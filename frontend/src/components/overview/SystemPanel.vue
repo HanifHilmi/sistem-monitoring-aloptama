@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import type { ComponentStatus, Problem, StatusResponse, SystemInfo, SystemSummary } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
+import { useTerms } from '@/composables/useTerms'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { useLiveStore } from '@/stores/live'
@@ -28,6 +29,8 @@ const code = computed(() => props.summary.code)
 
 const info = shallowRef<SystemInfo | null>(null)
 watch(code, async (c) => (info.value = await display.system(c).catch(() => null)), { immediate: true })
+// an AWS's own words: data and sensor availability, its server (PRD §7.3.1 [D:DIGI-D2])
+const { tt, cdpName } = useTerms(() => info.value ?? props.summary)
 
 // The top bar already keeps its system's status and problems fresh; any other system is read here.
 const isLive = computed(() => live.systemCode === code.value)
@@ -134,7 +137,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
         }}</RouterLink>
       </h2>
       <span v-if="info" class="text-xs text-ink-3"
-        >{{ t('overview.cdps', { n: info.cdps.length }, info.cdps.length) }} ·
+        >{{ tt('overview.cdps', { n: info.cdps.length }, info.cdps.length) }} ·
         {{ t('overview.sites', { n: info.sites.length }, info.sites.length) }}</span
       >
       <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="pill" data-testid="system-state">{{
@@ -197,10 +200,12 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
               :class="c.contact?.state === 'lost' ? 'bg-bad' : FLOW_DOT[c.data_flow]"
               aria-hidden="true"
             />
-            {{ c.code }} ·
+            {{ cdpName(c.code) }} ·
             {{
               c.contact?.state === 'lost'
-                ? t('cdp.noConnection', { time: formatUtc(c.contact.since) })
+                ? t(c.contact.reason === 'sign_in_refused' ? 'cdp.signInRefused' : 'cdp.noConnection', {
+                    time: formatUtc(c.contact.since),
+                  })
                 : t(`cdp.flow.${c.data_flow}`)
             }}
           </span>
@@ -214,7 +219,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
           }}</span>
         </p>
         <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
-          <span class="text-xs text-ink-3">{{ t('overview.slaToday') }}</span>
+          <span class="text-xs text-ink-3">{{ tt('overview.slaToday') }}</span>
           <span
             class="num font-semibold"
             :class="LEVEL_TEXT[figureLevel(summary.sla_today, display.thresholds)]"
@@ -255,7 +260,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
         </h3>
         <dl class="grid grid-cols-2 gap-3">
           <div>
-            <dt class="text-xs text-ink-3">{{ t('overview.slaMonth') }}</dt>
+            <dt class="text-xs text-ink-3">{{ tt('overview.slaMonth') }}</dt>
             <dd class="num text-2xl font-semibold" :class="LEVEL_TEXT[slaLevel]">
               {{ pct(summary.sla_month.pct, lc) }}<span class="text-sm font-normal text-ink-3"> %</span>
             </dd>
@@ -274,12 +279,12 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
             </dd>
           </div>
           <div>
-            <dt class="text-xs text-ink-3">{{ t('overview.olaMonth') }}</dt>
+            <dt class="text-xs text-ink-3">{{ tt('overview.olaMonth') }}</dt>
             <dd class="num text-2xl font-semibold" :class="LEVEL_TEXT[olaLevel]">
               {{ pct(summary.ola_month.pct, lc) }}<span class="text-sm font-normal text-ink-3"> %</span>
             </dd>
             <dd class="text-[0.6875rem] text-ink-3">
-              {{ t(info?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint') }}
+              {{ tt(info?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint') }}
             </dd>
           </div>
         </dl>

@@ -13,7 +13,7 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
   test('a second system on the Dashboard, with its only site', async ({ page, t }) => {
     await page.goto('/')
     const panels = page.getByTestId('system-panel')
-    await expect(panels).toHaveCount(2)
+    await expect(panels).toHaveCount(3) // and AWS Digi (Post-MVP B)
     const widb = panels.nth(1)
     await expect(widb).toContainText('AWOS CAT.I WIDB')
     await expect(widb).toContainText('Runway 21')
@@ -49,10 +49,10 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await page.addInitScript(offline)
     await page.goto('/systems/WIDN-CAT3') // on WIDN's board, WIDB's menu still shows WIDB's state
     const tones = page.getByTestId('system-menu').getByTestId('system-tone')
-    await expect(tones).toHaveCount(2)
+    await expect(tones).toHaveCount(3) // WIDN, WIDB and AWS Digi
     await expect(tones.nth(1)).toHaveAttribute('data-tone', 'bad') // WIDB: no connection
     await page.goto(WIDB) // and on WIDB's, WIDN's menu still shows WIDN's
-    await expect(tones).toHaveCount(2)
+    await expect(tones).toHaveCount(3)
     await expect(tones.first()).not.toHaveAttribute('data-tone', 'bad')
   })
 

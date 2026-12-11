@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { isAws } from '@/composables/useTerms'
+import { useDisplayStore } from '@/stores/display'
 import { useLiveStore } from '@/stores/live'
 import { formatUtc } from '@/utils/time'
 
@@ -7,6 +9,9 @@ import { formatUtc } from '@/utils/time'
 // minute. Shown at the top of the system's menu; the menu button carries the overall colour (systemTone).
 const live = useLiveStore()
 const { t } = useI18n()
+const display = useDisplayStore()
+// an AWS's CDP is its server (PRD §7.3.1 [D:DIGI-D1])
+const cdpName = (code: string) => (isAws(display.systems[live.systemCode]) ? t('aws.server') : code)
 const DOT: Record<string, string> = {
   producing: 'bg-ok',
   not_producing: 'bg-bad',
@@ -24,7 +29,7 @@ const DOT: Record<string, string> = {
         :title="`${t(`cdp.flow.${c.data_flow}`)} · ${t(`cdp.reach.${c.reachability}`)}`"
       >
         <span class="h-2 w-2 rounded-full" :class="DOT[c.data_flow] ?? 'bg-ink-3'" aria-hidden="true" />
-        <span class="num">{{ c.code }}</span>
+        <span class="num">{{ cdpName(c.code) }}</span>
         <span class="sr-only">{{ t(`cdp.flow.${c.data_flow}`) }}</span>
       </span>
       <span class="flex items-center gap-1" :title="t('live.componentsTitle')">
@@ -39,7 +44,11 @@ const DOT: Record<string, string> = {
       class="num text-[0.6875rem] font-medium text-bad"
       data-testid="cdp-no-connection"
     >
-      {{ t('cdp.noConnection', { time: formatUtc(c.contact?.since) }) }}
+      {{
+        t(c.contact?.reason === 'sign_in_refused' ? 'cdp.signInRefused' : 'cdp.noConnection', {
+          time: formatUtc(c.contact?.since),
+        })
+      }}
     </p>
     <p class="num text-[0.6875rem] text-ink-3">
       {{ t('live.lastData', { time: formatUtc(live.status.last_data_minute) }) }}

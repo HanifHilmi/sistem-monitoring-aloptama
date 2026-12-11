@@ -92,7 +92,7 @@ test.describe('Dashboard and system menu', () => {
       await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
       const nav = page.locator('#mobile-nav')
       await expect(nav.getByTestId('system-status')).toContainText('CDP1')
-      await expect(nav.getByTestId('system-soon')).toHaveCount(2) // AWOS CAT.I (WIDB) is in SIMOLA now
+      await expect(nav.getByTestId('system-soon')).toHaveCount(1) // WIDB and AWS Digi are in SIMOLA now
       await expect(nav.getByTestId('system-soon').first()).toContainText(t('nav.comingSoon'))
       return
     }
@@ -103,10 +103,10 @@ test.describe('Dashboard and system menu', () => {
     await expect(status).toContainText(t('live.components'))
     await page.keyboard.press('Escape')
 
-    // AWOS CAT.I (WIDB) is in SIMOLA now (Post-MVP A): only the AWS systems are still to come
+    // AWOS CAT.I (WIDB, Post-MVP A) and AWS Digi (Post-MVP B) are in SIMOLA now: only AWS / ARG is still to come
     const soon = page.getByTestId('system-soon')
-    await expect(soon).toHaveCount(2)
-    await expect(soon.getByRole('button')).toHaveText([/AWS Digi/, /AWS \/ ARG/])
+    await expect(soon).toHaveCount(1)
+    await expect(soon.getByRole('button')).toHaveText([/AWS \/ ARG/])
     await soon.first().getByRole('button').click()
     await expect(page.getByRole('dialog')).toContainText(t('nav.comingSoon'))
     await expectNoPageScroll(page)

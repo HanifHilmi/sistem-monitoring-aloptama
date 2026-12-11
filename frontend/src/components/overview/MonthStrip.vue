@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { MatrixResponse } from '@/api/types'
+import { useTerms } from '@/composables/useTerms'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { int, LEVEL_BG, pct } from '@/utils/format'
@@ -13,13 +14,15 @@ import { boardPath } from '@/utils/paths'
 // the days still to come are outlined, so the strip also shows how far the month has run.
 const props = defineProps<{ code: string; matrix: MatrixResponse; now: Date }>()
 const { t, locale } = useI18n()
+// an AWS's short names: Data and Sensor (PRD §7.3.1 [D:DIGI-D2])
+const { tt } = useTerms(() => display.systems[props.code])
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
 
 const rows = computed(() =>
   (['sla', 'ola'] as const).map((kind) => ({
     kind,
-    name: t(`kpi.${kind}`),
+    name: tt(`kpi.${kind}Short`),
     cells: dayCells(
       props.matrix,
       props.matrix.rows.find((r) => r.kind === kind),
@@ -54,7 +57,7 @@ const ticks = computed(() =>
     return d === 1 || d % 5 === 0 || i === props.matrix.buckets.length - 1 ? String(d) : ''
   }),
 )
-const cols = computed(() => `2.25rem repeat(${props.matrix.buckets.length}, minmax(0, 1fr))`)
+const cols = computed(() => `minmax(2.25rem, auto) repeat(${props.matrix.buckets.length}, minmax(0, 1fr))`)
 </script>
 
 <template>

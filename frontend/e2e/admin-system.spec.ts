@@ -22,7 +22,7 @@ test.describe('Admin system chooser', () => {
     await page.locator('[data-testid="admin-system"]:visible').click()
     const menu = page.getByRole('menu', { name: t('admin.system.choose') })
     await expect(menu.getByRole('menuitemradio', { checked: true })).toContainText(CAT3)
-    await expect(menu.getByTestId('admin-system-soon')).toHaveCount(2) // AWOS CAT.I (WIDB) is in SIMOLA now
+    await expect(menu.getByTestId('admin-system-soon')).toHaveCount(1) // WIDB and AWS Digi are in SIMOLA now
     await expect(menu.getByTestId('admin-system-soon').first()).toContainText(t('nav.comingSoon'))
     await page.keyboard.press('Escape')
     await expect(menu).toHaveCount(0)

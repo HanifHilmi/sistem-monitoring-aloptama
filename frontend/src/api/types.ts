@@ -50,6 +50,8 @@ export interface SystemInfo {
   source?: 'share' | 'fetch'
   /** false for a system that doesn't use AFTN (WIDB, D:WIDB-T2): no AFTN status, tab or Problems items */
   aftn?: boolean
+  /** false for a system without AWOS alarm and report logs (AWS Digi): no Reports or Alarms pages */
+  logs?: boolean
 }
 
 export interface SystemSummary {
@@ -119,7 +121,13 @@ export interface StatusResponse {
     reachability: 'reachable' | 'unreachable' | 'degraded' | 'unknown'
     rtt_ms: number | null
     /** fetched CDPs only (FR-ING-017): "lost" after 15 min without a successful fetch, since the last one */
-    contact?: { state: 'ok' | 'lost'; since: string | null; last_fetch: string | null }
+    contact?: {
+      state: 'ok' | 'lost'
+      since: string | null
+      last_fetch: string | null
+      /** AWS Digi: the server answers but refuses SIMOLA's sign-in, so no file can be read (E24 [D:DIGI-P7]) */
+      reason?: 'sign_in_refused' | null
+    }
   }[]
   sites: {
     code: string
@@ -281,6 +289,42 @@ export interface DisplaySettings {
   grace_minutes: number
 }
 
+/** An AWS's daily values (FR-DSH-014 [D:DIGI-D8]); null where the day has no value for it. */
+export interface DailyNumbers {
+  /** mm */
+  rain: number | null
+  /** mm */
+  evaporation: number | null
+  /** hours */
+  sunshine: number | null
+  /** J/cm² */
+  radiation: number | null
+  /** °C */
+  tmax: number | null
+  /** °C */
+  tmin: number | null
+}
+
+export interface DailyValuesDay {
+  day: string
+  /** worked out from the minutes SIMOLA holds, each stretch between two server stops counted to its end */
+  values: DailyNumbers
+  /** the server's own daily columns at the day's last row, which a restart sets back to zero */
+  server: DailyNumbers
+  /** the server's stops that day (no rows for more than 5 minutes), UTC hh:mm */
+  stops: { from: string; to: string; minutes: number }[]
+  /** minutes with a row, and the minutes the day has had so far */
+  minutes: number
+  expected: number
+}
+
+export interface DailyValuesResponse {
+  system: string
+  from: string
+  to: string
+  days: DailyValuesDay[]
+}
+
 export type MatrixBucket = 'day' | 'week' | 'month'
 
 export interface MatrixCell {
@@ -346,7 +390,9 @@ export interface MinutesResponse {
  * Why minutes were lost (FR-KPI-009). `flagged` and `detection` arrive with data quality in R2. A fetched CDP
  * (WIDB, FR-ING-017) has `power_down` (no connection and no data: a power cut or the CDP stopped) and `dcp_down`
  * (connection, but no data: the DCP or its connection to the CDP) instead of `cdp_no_data`, and lists `link_down` (no connection, the data arrived
- * later: Starlink) with no minutes lost.
+ * later: Starlink) with no minutes lost. An AWS (AWS Digi, FR-ING-017 [D:DIGI-D6]) has the same three, said in its own
+ * words (the server for the CDP, the logger for the DCP), and `logger_down`: a row whose values are all empty, which
+ * keeps data availability but costs the logger and its sensors the minute.
  */
 export type OutageCause =
   | 'cdp_no_data'
@@ -357,6 +403,7 @@ export type OutageCause =
   | 'power_down'
   | 'dcp_down'
   | 'link_down'
+  | 'logger_down'
 
 export interface OutageComponent {
   site: string

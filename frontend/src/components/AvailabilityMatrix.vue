@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { MatrixResponse, MatrixRow, SystemInfo } from '@/api/types'
 import type { Locale } from '@/i18n'
+import { useTerms } from '@/composables/useTerms'
 import { useDisplayStore } from '@/stores/display'
 import { figureLevel, int, LEVEL_BG, LEVEL_ON, LEVEL_TEXT, matrixLost, pct } from '@/utils/format'
 import { isoWeek } from '@/utils/time'
@@ -16,6 +17,7 @@ const emit = defineEmits<{ cell: [MatrixRow, number]; row: [MatrixRow] }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
+const { tt, cdpName } = useTerms(() => props.info)
 
 interface Group {
   key: string
@@ -78,9 +80,10 @@ function milestone(i: number): boolean {
 }
 
 function rowLabel(r: MatrixRow): string {
-  if (r.kind === 'sla') return t('kpi.sla')
-  if (r.kind === 'ola') return t('kpi.ola')
-  if (r.kind === 'cdp') return r.cdp ?? ''
+  // short names: the label column is narrow, and an AWS's names are long ("Ketersediaan sensor")
+  if (r.kind === 'sla') return tt('kpi.slaShort')
+  if (r.kind === 'ola') return tt('kpi.olaShort')
+  if (r.kind === 'cdp') return cdpName(r.cdp ?? '')
   if (r.kind === 'site') return t('board.siteTotal')
   return r.type ?? ''
 }
@@ -91,9 +94,10 @@ function rowTitle(r: MatrixRow): string {
     const comp = site?.components.find((c) => c.type === r.type)
     return comp ? `${site?.name[lc.value]} · ${comp.name[lc.value]}` : rowLabel(r)
   }
-  if (r.kind === 'sla') return t('kpi.slaHint')
-  if (r.kind === 'ola') return t(props.info.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint')
-  if (r.kind === 'cdp') return t('kpi.uptimeHint')
+  if (r.kind === 'sla') return `${tt('kpi.sla')}: ${tt('kpi.slaHint')}`
+  if (r.kind === 'ola')
+    return `${tt('kpi.ola')}: ${tt(props.info.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint')}`
+  if (r.kind === 'cdp') return tt('kpi.uptimeHint')
   return rowLabel(r)
 }
 
