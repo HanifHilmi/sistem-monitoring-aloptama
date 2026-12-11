@@ -1,7 +1,7 @@
 # SIMOLA design: AWS Digi (Post-MVP B, first part)
 
 **Status:** decided, 2026-12-11. The Product Owner took D1–D10 one by one and P1–P5 as written (§3, §5). PRD v2.3
-records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`. Nothing is built. Next: screens from
+records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`; v2.4 adds P6–P8. Nothing is built. Next: screens from
 screenshots, the build, staging and production, each with its own approval.
 **Source:** PRD v2.2: §7.3 (FR-KPI), §7.4 (FR-ING), §7.6 (FR-DSH), §17.2 (Post-MVP B). Facts in §2 come from
 read-only requests to the AWS Digi server's web app on 2026-12-11 (its page and scripts, which need no sign-in), and
@@ -132,6 +132,11 @@ check runs before every deploy as now.
 | P3 | Odd values | The pressure differences of about −1008 mb become **a validity rule** (as on WIDN, FR-DQ-001), proposed off by default for the Product Owner to switch on; they don't touch any mandatory field |
 | P4 | The kept copy | **As WIDB (P6 there):** the latest copy of each day stays, a reprocess reads it without downloading again, and a file shorter than the kept copy is kept beside it with a warning |
 | P5 | Staging | Fetches too, with its own copy of the settings: two readers on the server, each asking for a few hundred bytes a minute |
+| P6 | Probes | **The server is not probed**: its fetch every minute already shows contact, so its reachability shows "not measured" (PRD FR-ING-007) |
+| P7 | Refused sign-in | **Counts as no contact**, never as "logger or its link to the server down"; Problems says "AWS Digi: sign-in refused since *hh:mm*" with the no-connection item's severities, so the Product Owner knows to update the password in Coolify (PRD FR-DSH-010, E24) |
+| P8 | Sensor types | **AWS Digi's component types are its own**, so changing their mandatory fields never touches an AWOS (PRD §9.2.2) |
+
+P6–P8 were added with PRD v2.3 and approved as written by the Product Owner on 2026-12-11 (PRD v2.4).
 
 ## 6. What gets built (sketch)
 
