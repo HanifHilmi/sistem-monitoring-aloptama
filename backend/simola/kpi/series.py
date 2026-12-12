@@ -28,7 +28,8 @@ from simola.registry import Component, MetricField, Site, System
 
 MAX_POINTS = 1000
 # How some fields are charted (agreed with the user 2026-11-05; field codes of the AWOS registry).
-DOT_FIELDS = frozenset({"WD", "LR1"})  # dots: a direction line jumps at 360/0; cloud bases are not a curve
+# dots: a direction line jumps at 360/0; cloud bases are not a curve. AWS Digi's wind direction too.
+DOT_FIELDS = frozenset({"WD", "LR1", "wind_direction_prevailing_60"})
 ZERO_IS_NONE = frozenset({"LR1"})  # cloud base 0 = no cloud detected: not a reading for the chart or figures
 GUST_FIELDS = frozenset({"WGS", "WGD"})  # shown as gust events (sensors.gust_events), not as lines
 TEXT_SUMMARIES = {

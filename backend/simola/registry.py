@@ -90,6 +90,11 @@ class System:
     def fetched(self) -> bool:
         return self.source == "fetch"
 
+    @property
+    def logs(self) -> bool:
+        """Whether the system has AWOS alarm and report logs (AWS Digi has none: no Reports or Alarms pages)."""
+        return self.type_code in ("AWOS_CAT3", "AWOS_CAT1")
+
     def site_by_slug(self, slug: str) -> Site | None:
         return next((s for s in self.sites if s.slug == slug), None)
 

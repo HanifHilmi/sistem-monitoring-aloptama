@@ -24,6 +24,7 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/api/v1/systems/{code}/sites/{slug}/components/{component}/series"): "public",
     ("GET", "/api/v1/systems/{code}/matrix"): "public",
     ("GET", "/api/v1/systems/{code}/outages"): "public",
+    ("GET", "/api/v1/systems/{code}/daily"): "public",  # AWS daily values (FR-DSH-014)
     ("GET", "/api/v1/systems/{code}/minutes"): "public",
     ("GET", "/api/v1/systems/{code}/flags"): "public",  # note and author only for signed-in users
     ("GET", "/api/v1/systems/{code}/detections"): "public",  # suspect and rejected only for signed-in users

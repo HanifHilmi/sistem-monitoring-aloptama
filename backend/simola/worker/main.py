@@ -26,6 +26,7 @@ from simola.core.timeutil import day_start
 from simola.dq import detect as dq_detect
 from simola.dq import rules as dq_rules
 from simola.ingestion.cat3 import Cat3Ingestor
+from simola.ingestion.digi import DigiIngestor
 from simola.ingestion.probe import Prober
 from simola.kpi.engine import recompute_days
 from simola.registry import System, get_setting, load_systems
@@ -50,12 +51,29 @@ async def _every(seconds: float, fn: Callable[[], Awaitable[None]], name: str) -
         await asyncio.sleep(max(1.0, seconds - (loop.time() - started)))
 
 
+async def _each_minute(offset_s: float, fn: Callable[[], Awaitable[None]], name: str) -> None:
+    """Run ``fn`` once a minute, ``offset_s`` seconds after the minute starts (AWS Digi: the server writes a minute's
+    row a few seconds after it, so a fetch at :10 finds it)."""
+    while True:
+        now = datetime.now(UTC)
+        wait = 60 - (now.second + now.microsecond / 1e6) + offset_s
+        await asyncio.sleep(wait % 60 or 60)
+        try:
+            await fn()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("task iteration failed", extra={"task": name})
+
+
 class Worker:
     def __init__(self, settings: Settings, engine: AsyncEngine) -> None:
         self.settings = settings
         self.engine = engine
         self.systems: list[System] = []
         self.ingestors: dict[str, Cat3Ingestor] = {}
+        # AWS Digi (FR-ING-018): its server's history files, fetched every minute; the server is not probed (P6).
+        self.digi: dict[str, DigiIngestor] = {}
         self.probers: dict[str, Prober] = {}
         self.leader = False
         self._finalised: set[tuple[date, int]] = set()
@@ -86,11 +104,15 @@ class Worker:
                         self.settings.probe_ports,
                         self.settings.probe_timeout_s,
                     )
+            elif s.type_code == "AWS":
+                self.digi[s.code] = DigiIngestor(self.engine, s, self.settings)
 
-    async def ingestor_for(self, code: str) -> Cat3Ingestor:
-        if code not in self.ingestors:
-            raise ValueError(f"no ingestor for system {code!r}")
-        return self.ingestors[code]
+    async def ingestor_for(self, code: str) -> Cat3Ingestor | DigiIngestor:
+        if code in self.ingestors:
+            return self.ingestors[code]
+        if code in self.digi:
+            return self.digi[code]
+        raise ValueError(f"no ingestor for system {code!r}")
 
     # -------------------------------------------------------------- tasks
     async def ingest(self) -> None:
@@ -129,6 +151,13 @@ class Worker:
                 got = await ing.fetcher.logs_cycle()
                 logger.debug("log fetch cycle", extra={"system": code, "files": got})
 
+    async def fetch_digi(self) -> None:
+        """AWS Digi: today's new rows from its server, then read (FR-ING-018). Its own task, so a slow server
+        never delays another system."""
+        for code, ing in self.digi.items():
+            got = await ing.cycle()
+            logger.debug("AWS Digi cycle", extra={"system": code, "result": got})
+
     async def probe(self) -> None:
         for p in self.probers.values():
             await p.probe_once()
@@ -147,6 +176,8 @@ class Worker:
         for s in systems:
             if s.code in self.ingestors:
                 self.ingestors[s.code].system = s
+            if s.code in self.digi:
+                self.digi[s.code].system = s
         logger.info("registry reloaded", extra={"version": version})
 
     async def rollups(self) -> None:
@@ -267,6 +298,7 @@ class Worker:
                         asyncio.create_task(
                             _every(self.settings.fetch_logs_interval_s, self.fetch_logs, "fetch-logs")
                         ),
+                        asyncio.create_task(_each_minute(10, self.fetch_digi, "fetch-digi")),
                         asyncio.create_task(_every(30, self.rollups, "rollups")),
                         asyncio.create_task(_every(5, self.run_jobs, "jobs")),
                         asyncio.create_task(_every(60, self.detect_recent, "detect")),

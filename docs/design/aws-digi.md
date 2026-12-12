@@ -2,8 +2,8 @@
 
 **Status:** decided, 2026-12-11. The Product Owner took D1–D10 one by one and P1–P5 as written (§3, §5). PRD v2.3
 records them as `[D:DIGI-D1]`…`[D:DIGI-D10]` and `[D:DIGI-P1]`…`[D:DIGI-P5]`; v2.4 adds P6–P8. The screens were approved from screenshots on
-2026-12-11, with one anemometer and the AWOS's component codes (PRD v2.5); D11 followed (PRD v2.6). Nothing is built. Next: the build, staging
-and production, each with its own approval.
+2026-12-11, with one anemometer and the AWOS's component codes (PRD v2.5); D11 followed (PRD v2.6). Built on 2026-12-12
+(§9), not deployed. Next: staging and production, each with its own approval.
 **Source:** PRD v2.2: §7.3 (FR-KPI), §7.4 (FR-ING), §7.6 (FR-DSH), §17.2 (Post-MVP B). Facts in §2 come from
 read-only requests to the AWS Digi server's web app on 2026-12-11 (its page and scripts, which need no sign-in), and
 from three days of its history files and one partial download that the Product Owner made after signing in (4, 10
@@ -201,3 +201,36 @@ AWS board, its outages with causes, the Problems items, and the monthly PDF.
   with empty values, or no rows? A day when that happened would show it.
 - **Q7:** On 1, 6, 11, 13, 14 and 20 November the thermohygrometer read −39.9 °C and 0 % humidity for 12 to 69
   minutes. A known fault (a connector, the cable, the probe)?
+
+## 9. As built (2026-12-12)
+
+What the build found or settled, beyond §3 and §5:
+
+- **A day's close is the next day's 00:00 row.** A row is labelled with the minute it ends, so the server's daily
+  values close in the 00:00 row of the next day's file, not at 23:59. Day D is the rows from D 00:01 to D+1 00:00.
+  On all 37 days without a stop (1 November – 10 December 2026) the six values then equal the server's own in that
+  close row, the day's last minute included. The 23:59 row misses it: 0.2 mm of rain on 30 November, about
+  1 J/cm² of radiation and 0.02 h of sunshine most days, and the evaporation, which the server works out at 00:00
+  (6 November: 0.00 at 23:59, 16.46 in the close row). The screens' sample was rebuilt this way; its figures change
+  slightly (30 Nov rain 0.8 mm instead of 0.6, 10 Dec evaporation 0.8 mm instead of 1.2). Data availability still
+  counts the minutes labelled 00:00–23:59, as everywhere in SIMOLA.
+- **1 November's fault** lasted 01:07–02:07 UTC (61 minutes): the 1-minute means swing between −36.9 and 30 °C and
+  humidity drops to 0 %, while the −39.9 °C shows in the 10-minute minimums. With those minutes confirmed as bad
+  (D11) the day's minimum is 24.1 °C instead of −39.9.
+- **The sensors' fields.** Each sensor reports its mandatory fields, as on the approved screens. The other 51
+  parameters are stored in `aws_minute` but given to no sensor until §9.2.2's grouping (still [P]) is approved; the
+  pressure-difference rule (P3) needs that grouping, so it comes with it.
+- **The logger** is valid in a minute whenever the row has any sensor value (`all_missing` false), as the sample
+  counted it. A row with none is "logger or sensors down" (`logger_down`) for the logger and every sensor.
+- **Names and units** come from the server's web app (its parameter list): pressure in hPa (the app says mb), the
+  pan's water level in mm (no longer "to be confirmed"), the pan's wind run in km/day. The ten mandatory fields keep
+  the screens' names.
+- **The token refresh** is `POST /api/refresh_token` with `{"refreshToken": …}`, from the app's own auth settings in
+  its public scripts (read on 2026-12-12, no sign-in). SIMOLA refreshes two minutes before the access token expires,
+  and signs in again if that fails or a file is refused with 401.
+- **Timing.** The worker asks at 10 s past each minute, as the server writes a minute's row a few seconds after it.
+  "Nothing new" is a 416 answer whose length equals the copy's; any other 416, or a 200, downloads the whole file.
+- **A server error page** or anything not starting with `ts,` is a failed fetch and nothing is kept. A day the server
+  answers 404 for has no file; the history job lists those days, and moves coverage to the first file when the
+  first days from 1 August 2024 have none (D9).
+- **Settings:** `SIMOLA_DIGI_URL`, `SIMOLA_DIGI_USERNAME`, `SIMOLA_DIGI_PASSWORD` (`docs/runbooks/aws-digi.md`).

@@ -160,6 +160,8 @@ def _row_sig(row: dict[str, Any]) -> int:
 
 
 class Cat3Ingestor:
+    sources = ("minutes", "alarms", "reports", "aftn")  # what a reprocess can read again (FR-ING-010)
+
     def __init__(self, engine: AsyncEngine, system: System, settings: Settings) -> None:
         self.engine = engine
         self.system = system

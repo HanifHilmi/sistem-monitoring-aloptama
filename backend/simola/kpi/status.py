@@ -300,11 +300,19 @@ def problems_from_status(system: System, status: dict[str, Any], now: datetime) 
 
     # A fetched system without contact (WIDB, D:WIDB-T9): one item replaces the CDP, data and source items, after
     # an hour (Major) or a day (Critical); its screens say so from 15 minutes on.
+    # AWS Digi says "no connection with the server", or "sign-in refused" when the server answers but refuses
+    # SIMOLA's sign-in (E24, D:DIGI-P7), with the same severities.
     lost = [c for c in status["cdps"] if (c.get("contact") or {}).get("state") == "lost"]
     if lost:
         for c in lost:
             severity = contact.problem_severity(c["contact"]["since"], now)
-            if severity is not None:
+            if severity is None:
+                continue
+            if system.type_code == "AWS":
+                refused = c["contact"].get("reason") == contact.SIGN_IN_REFUSED
+                code = "sign_in_refused" if refused else "server_no_connection"
+                add(code, severity, sys_link, system=system.name_en, since=c["contact"]["since"])
+            else:
                 add(
                     "no_connection",
                     severity,

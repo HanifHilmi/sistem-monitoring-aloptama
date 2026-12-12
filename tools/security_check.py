@@ -201,7 +201,10 @@ def iso(d: datetime) -> str:
 
 def public_routes(web: str) -> list[tuple[str, str, dict[str, Any]]]:
     """(template, concrete path, query) for every public route, with real identifiers from the API."""
-    code = get_json(web, "/api/v1/systems")[0]["code"]
+    listed = get_json(web, "/api/v1/systems")
+    code = listed[0]["code"]
+    # AWS daily values exist only for an AWS (AWS Digi, FR-DSH-014): asked of the first one there is.
+    aws = next((s["code"] for s in listed if s.get("type") == "AWS"), code)
     system = get_json(web, f"/api/v1/systems/{code}")
     site = system["sites"][0]
     component = next(c["type"] for c in site["components"] if not c["is_dcp"])
@@ -253,7 +256,8 @@ def public_routes(web: str) -> list[tuple[str, str, dict[str, Any]]]:
         ("/api/v1/systems/{code}/reports", {"day": day, "type": "taf"}),
         ("/api/v1/systems/{code}/reports/search", {"from": day, "to": day, "type": "metreport", "q": "RWY"}),
     ]
-    return [(t, t.format(**ids), q) for t, q in templates]
+    daily = ("/api/v1/systems/{code}/daily", "/api/v1/systems/{code}/daily".format(code=aws), month_q)
+    return [*((t, t.format(**ids), q) for t, q in templates), daily]
 
 
 def walk(value: Any, where: str = "") -> Iterator[tuple[str, str | None, Any]]:

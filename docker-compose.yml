@@ -84,6 +84,12 @@ services:
       SIMOLA_FETCH_URLS: ${SIMOLA_FETCH_URLS:-{}}
       SIMOLA_FETCH_PROXY: http://tailscale:1055
       SIMOLA_FETCH_ROOT: /data/fetch
+      # AWS Digi (FR-ING-018): its server's web app on the station LAN, reached through the host's LAN route (no
+      # Tailscale), and the existing account. Entered in Coolify by the Product Owner, the password as a secret
+      # (H-6). Empty: AWS Digi is not fetched in this environment. Its copies go into fetch-copies too.
+      SIMOLA_DIGI_URL: ${SIMOLA_DIGI_URL:-}
+      SIMOLA_DIGI_USERNAME: ${SIMOLA_DIGI_USERNAME:-}
+      SIMOLA_DIGI_PASSWORD: ${SIMOLA_DIGI_PASSWORD:-}
     volumes:
       # The host folder that holds the two CDP share mounts (SIMOLA_CDP1_DIR, SIMOLA_CDP2_DIR). The shares
       # must be read-only on the host (SIMOLA never writes to AWOS shares, NFR-SEC-006/009). Binding the folder

@@ -15,7 +15,7 @@ from simola.api.deps import ApiError, parse_period, system_or_404, systems
 from simola.api.security import principal
 from simola.core.db import connection
 from simola.core.timeutil import day_start
-from simola.kpi import definitions, engine, matrix, minutes, outages, quality, series, status
+from simola.kpi import daily, definitions, engine, matrix, minutes, outages, quality, series, status
 from simola.registry import System, get_setting
 
 router = APIRouter(prefix="/api/v1", tags=["public"])
@@ -25,6 +25,8 @@ MAX_KPI_SPAN = timedelta(days=366 * 10)
 # quarter ~1 s. 93 days covers any quarter; longer periods are explained month by month.
 MAX_OUTAGE_SPAN = timedelta(days=93)
 MAX_OUTAGES = 500
+# AWS daily values (FR-DSH-014): a year of minutes is ~527,000 rows of 10 columns, read in about a second.
+MAX_DAILY_SPAN = timedelta(days=366)
 
 
 def _now() -> datetime:
@@ -69,6 +71,8 @@ def registry_view(system: System) -> dict[str, Any]:
         # WIDB: files fetched from the AWOS web page, and no AFTN (docs/design/tambelan.md)
         "source": system.source,
         "aftn": system.aftn,
+        # AWS Digi: no AWOS alarm or report logs (docs/design/aws-digi.md)
+        "logs": system.logs,
     }
 
 
@@ -122,6 +126,21 @@ async def list_systems(conn: AsyncConnection = Depends(connection)) -> list[dict
 @router.get("/systems/{code}")
 async def get_system(code: str, conn: AsyncConnection = Depends(connection)) -> dict[str, Any]:
     return registry_view(await system_or_404(conn, code))
+
+
+@router.get("/systems/{code}/daily")
+async def get_daily(
+    code: str,
+    from_: str = Query(alias="from"),
+    to: str = Query(),
+    conn: AsyncConnection = Depends(connection),
+) -> dict[str, Any]:
+    """An AWS's daily values, worked out from its minutes (FR-DSH-014), newest day first."""
+    system = await system_or_404(conn, code)
+    if system.type_code not in daily.SYSTEM_TYPES:
+        raise ApiError(404, "no_daily_values", f"{code} has no daily values")
+    start, end = parse_period(from_, to, max_span=MAX_DAILY_SPAN)
+    return await daily.daily_values(conn, system, start, end, _now())
 
 
 @router.get("/systems/{code}/kpis")

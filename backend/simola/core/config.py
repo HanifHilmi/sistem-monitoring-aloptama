@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -41,6 +41,15 @@ class Settings(BaseSettings):
     fetch_timeout_s: float = 30.0
     fetch_history_pause_s: float = 2.0
 
+    # AWS Digi (FR-ING-018): the server's web app on the station LAN, http://<address>:<port>, and the account SIMOLA
+    # signs in with. Deployment configuration entered in Coolify by the Product Owner, the password as a secret
+    # (H-6): never logged, shown or kept in the repository. Empty: AWS Digi is not fetched in this environment.
+    digi_url: str | None = None
+    digi_username: str | None = None
+    digi_password: SecretStr | None = None
+    digi_timeout_s: float = 30.0
+    digi_history_pause_s: float = 2.0
+
     # Network probes (FR-ING-007)
     probe_interval_s: int = 15
     probe_timeout_s: float = 3.0
@@ -59,6 +68,12 @@ class Settings(BaseSettings):
         if not v.startswith("postgresql+asyncpg://"):
             raise ValueError("SIMOLA_DATABASE_URL must use the postgresql+asyncpg:// scheme")
         return v
+
+    @property
+    def digi_configured(self) -> bool:
+        """Whether this environment fetches AWS Digi: the address, the username and the password are all set."""
+        password = self.digi_password.get_secret_value() if self.digi_password else ""
+        return bool(self.digi_url and self.digi_username and password)
 
     @property
     def asyncpg_dsn(self) -> str:

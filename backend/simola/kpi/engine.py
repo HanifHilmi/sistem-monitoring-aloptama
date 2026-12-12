@@ -28,8 +28,13 @@ from simola import contact
 from simola.core.timeutil import DAY, day_start, floor_minute, intersect, merge_spans, minutes_between
 from simola.registry import Component, System, get_setting
 
-# WIDB's 11 fields are a subset of WIDN's: AWOS CAT.I shares the AWOS minute tables [D:WIDB-P4].
-MINUTE_TABLE = {"AWOS_CAT3": "awos_cat3_minute", "AWOS_CAT1": "awos_cat3_minute"}
+# WIDB's 11 fields are a subset of WIDN's: AWOS CAT.I shares the AWOS minute tables [D:WIDB-P4]. AWS Digi has a wide
+# table of its own with all 61 of its parameters (PRD §9.4, D:DIGI-P1).
+MINUTE_TABLE = {"AWOS_CAT3": "awos_cat3_minute", "AWOS_CAT1": "awos_cat3_minute", "AWS": "aws_minute"}
+# System types whose DCP (AWS Digi's logger) is valid in a minute when the row has any sensor value at all
+# (``all_missing`` is false), whichever parameter it is: its sensors give only their mandatory fields to the registry,
+# but the logger is up whenever the server's row has a value (PRD §7.3.1, D:DIGI-D2).
+ROW_DCP_TYPES = frozenset({"AWS"})
 
 Scope = tuple[str, int]  # (scope_type, scope_id)
 
@@ -102,6 +107,8 @@ def component_valid_sql(system: System, comp: Component) -> str:
     Non-DCP: every mandatory field present. DCP: some field of the site's sensor components present.
     """
     site = next(s for s in system.sites if s.id == comp.site_id)
+    if comp.is_dcp and system.type_code in ROW_DCP_TYPES:
+        return "(NOT all_missing)"
     if comp.is_dcp:
         cols = system.site_field_columns(site)
         return "(" + " OR ".join(f"{c} IS NOT NULL" for c in cols) + ")" if cols else "false"

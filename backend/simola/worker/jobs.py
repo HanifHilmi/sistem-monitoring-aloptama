@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from simola.core.timeutil import DAY, day_start, iter_days
 from simola.dq import detect
 from simola.ingestion.cat3 import Cat3Ingestor
+from simola.ingestion.digi import DigiIngestor, history_message
 from simola.kpi.engine import recompute_days
 from simola.registry import System, load_system
 
@@ -112,17 +113,20 @@ def _days(params: dict[str, Any]) -> list[date]:
 
 
 SOURCES = ("minutes", "alarms", "reports", "aftn")  # which CDP files a reprocess reads again (FR-ING-010)
+Ingestor = Cat3Ingestor | DigiIngestor
 
 
-def reprocess_sources(params: dict[str, Any]) -> list[str]:
-    """The sources a reprocess job reads; all of them when the job does not say."""
+def reprocess_sources(params: dict[str, Any], available: tuple[str, ...] = SOURCES) -> list[str]:
+    """The sources a reprocess job reads; all the system has when the job does not say (AWS Digi: minutes only)."""
     chosen = params.get("sources") or SOURCES
-    return [s for s in SOURCES if s in chosen]
+    return [s for s in SOURCES if s in chosen and s in available]
 
 
-async def run_reprocess(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[str, Any]) -> str:
+async def run_reprocess(ctx: JobContext, ingestor: Ingestor, params: dict[str, Any]) -> str:
     days = _days(params)
-    sources = reprocess_sources(params)
+    sources = reprocess_sources(params, ingestor.sources)
+    if not sources:
+        raise ValueError(f"{ingestor.system.code} has none of the files asked for ({params.get('sources')})")
     newest_first = list(reversed(days))  # recent data first, so dashboards become useful early
     total_minutes = 0
     alarm_rows = 0
@@ -137,18 +141,18 @@ async def run_reprocess(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[st
             line += [
                 f"{k}={'no-file' if not v.get('file') else v['minutes']}" for k, v in summary["cdps"].items()
             ]
-        if "alarms" in sources:
+        if "alarms" in sources and isinstance(ingestor, Cat3Ingestor):
             found_alarms = await ingestor.alarms.reprocess_day(d)
             alarm_rows += sum(v.get("new", 0) for v in found_alarms["cdps"].values())
             line += [
                 f"alarms:{k}={'no-file' if not v.get('file') else v['rows']}"
                 for k, v in found_alarms["cdps"].items()
             ]
-        if "reports" in sources:
+        if "reports" in sources and isinstance(ingestor, Cat3Ingestor):
             found_reports = await ingestor.reports.reprocess_day(d)
             report_rows += sum(v.get("new", 0) for v in found_reports["cdps"].values())
             line += [f"reports:{k}={v['rows']}" for k, v in found_reports["cdps"].items()]
-        if "aftn" in sources:
+        if "aftn" in sources and isinstance(ingestor, Cat3Ingestor):
             found_aftn = await ingestor.aftn.reprocess_day(d)
             aftn_rows += sum(v.get("new", 0) for v in found_aftn["cdps"].values())
             line += [
@@ -182,9 +186,12 @@ async def run_reprocess(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[st
     return "; ".join([message, *notes])
 
 
-async def run_fetch(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[str, Any]) -> str:
+async def run_fetch(ctx: JobContext, ingestor: Ingestor, params: dict[str, Any]) -> str:
     """A fetched system's history (WIDB, FR-ING-016, D:WIDB-T10): every file the AWOS web page lists for the days,
-    one at a time with a pause, then the days are read like a reprocess (minutes, alarms, reports)."""
+    one at a time with a pause, then the days are read like a reprocess (minutes, alarms, reports). AWS Digi
+    (FR-ING-018, D:DIGI-D9): each day's history file from its server, then the minutes."""
+    if isinstance(ingestor, DigiIngestor):
+        return await run_fetch_digi(ctx, ingestor, params)
     if ingestor.fetcher is None or not ingestor.fetcher.targets:
         raise ValueError(f"{ingestor.system.code} is not fetched, or has no web page configured")
     days = _days(params)
@@ -197,6 +204,21 @@ async def run_fetch(ctx: JobContext, ingestor: Cat3Ingestor, params: dict[str, A
     sub = JobContext(ctx.engine, ctx.job_id, offset=0.5, scale=0.5)
     read = await run_reprocess(sub, ingestor, {**params, "sources": ["minutes", "alarms", "reports"]})
     return f"fetched files: {fetched}; {read}"
+
+
+async def run_fetch_digi(ctx: JobContext, ingestor: DigiIngestor, params: dict[str, Any]) -> str:
+    days = _days(params)
+
+    async def half(p: float, line: str) -> None:
+        await ctx.progress(p / 2, line)
+
+    found = await ingestor.history(days[0], days[-1], half)
+    if found["coverage_moved_to"] is not None:  # the days before the first file are outside coverage now
+        first = found["coverage_moved_to"].date()
+        params = {**params, "from": max(date.fromisoformat(params["from"]), first).isoformat()}
+    sub = JobContext(ctx.engine, ctx.job_id, offset=0.5, scale=0.5)
+    read = await run_reprocess(sub, ingestor, {**params, "sources": ["minutes"]})
+    return f"{history_message(found)}; {read}"
 
 
 def month_chunks(first: date, last: date) -> list[tuple[date, date]]:
@@ -255,7 +277,7 @@ async def run_recompute(ctx: JobContext, engine: AsyncEngine, system: System, pa
 
 
 async def execute(
-    engine: AsyncEngine, job: dict[str, Any], ingestor_for: Callable[[str], Awaitable[Cat3Ingestor]]
+    engine: AsyncEngine, job: dict[str, Any], ingestor_for: Callable[[str], Awaitable[Ingestor]]
 ) -> None:
     ctx = JobContext(engine, job["id"])
     params = job["params"] if isinstance(job["params"], dict) else json.loads(job["params"])

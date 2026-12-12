@@ -225,6 +225,8 @@ def test_by_cause_reserves_r2_causes() -> None:
         "power_down": 0,
         "dcp_down": 0,
         "link_down": 0,
+        # AWS Digi's row with no sensor value (FR-ING-017, D:DIGI-D6)
+        "logger_down": 0,
     }
 
 

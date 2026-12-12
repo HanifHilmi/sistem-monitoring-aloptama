@@ -27,6 +27,9 @@ from simola.registry import Cdp, System
 SHOW_AFTER = timedelta(minutes=15)
 MAJOR_AFTER = timedelta(hours=1)
 CRITICAL_AFTER = timedelta(hours=24)
+# AWS Digi (E24, D:DIGI-P7): the server answers but refuses SIMOLA's sign-in. Recorded as the failed fetch's error, so
+# the period without contact says why.
+SIGN_IN_REFUSED = "sign_in_refused"
 
 Span = tuple[datetime, datetime]
 
@@ -118,20 +121,24 @@ async def state(conn: AsyncConnection, system: System, now: datetime) -> dict[st
     rows = (
         await conn.execute(
             text(
-                "SELECT source, last_success_at FROM ingest_status WHERE system_id = :s AND source = ANY(:src)"
+                "SELECT source, last_success_at, last_error FROM ingest_status "
+                "WHERE system_id = :s AND source = ANY(:src)"
             ),
             {"s": system.id, "src": [fetch_source(system, c) for c in system.cdps]},
         )
     ).all()
     last = {r[0]: r[1] for r in rows}
+    error = {r[0]: r[2] or "" for r in rows}
     out: dict[str, dict[str, Any]] = {}
     for c in system.cdps:
         since = opened.get(c.id)
         lost = since is not None and now - since >= SHOW_AFTER
+        refused = lost and error.get(fetch_source(system, c), "").startswith(SIGN_IN_REFUSED)
         out[c.code] = {
             "state": "lost" if lost else "ok",
             "since": since if lost else None,
             "last_fetch": last.get(fetch_source(system, c)),
+            "reason": SIGN_IN_REFUSED if refused else None,
         }
     return out
 

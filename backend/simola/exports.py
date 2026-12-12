@@ -300,16 +300,18 @@ async def _minute_chunk(
         .all()
     )
     records = {r["time"]: dict(r) for r in rows}
+    # The AWOS keeps each CDP's record; AWS Digi's one server is behind every row it has (its data flow).
+    by_cdp = (
+        f"""SELECT time, array_agg(cdp_id) FROM awos_cat3_source_minute
+            WHERE cdp_id = ANY(:cdps) AND site_id = {int(site.id)} AND time >= :a AND time < :b GROUP BY time"""
+        if MINUTE_TABLE[system.type_code] == "awos_cat3_minute"
+        else """SELECT time, array_agg(cdp_id) FROM cdp_minute_fact
+            WHERE cdp_id = ANY(:cdps) AND data_flow AND time >= :a AND time < :b GROUP BY time"""
+    )
     sources = {
         r[0]: list(r[1])
         for r in (
-            await conn.execute(
-                text(f"""
-            SELECT time, array_agg(cdp_id) FROM awos_cat3_source_minute
-            WHERE cdp_id = ANY(:cdps) AND site_id = {int(site.id)} AND time >= :a AND time < :b GROUP BY time
-        """),
-                {"cdps": [c.id for c in system.cdps], "a": a, "b": b},
-            )
+            await conn.execute(text(by_cdp), {"cdps": [c.id for c in system.cdps], "a": a, "b": b})
         ).all()
     }
     invalid = await invalid_intervals(conn, [c.id for c in site.components if not c.is_dcp], a, b)

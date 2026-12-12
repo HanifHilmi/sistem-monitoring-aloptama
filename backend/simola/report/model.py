@@ -18,7 +18,16 @@ from simola.kpi.engine import pct
 from simola.report.charts import DayPoint, alarm_chart, daily_chart
 from simola.report.texts import Lang, Words
 
-CAUSES = ("cdp_no_data", "power_down", "dcp_down", "no_record", "field_missing", "flagged", "detection")
+CAUSES = (
+    "cdp_no_data",
+    "power_down",
+    "dcp_down",
+    "no_record",
+    "field_missing",
+    "logger_down",
+    "flagged",
+    "detection",
+)
 CAL_ORDER = ("overdue", "due_soon", "unknown", "ok")
 TOP_OUTAGES = 15
 TOP_ALARMS = 10

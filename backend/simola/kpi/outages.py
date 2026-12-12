@@ -18,6 +18,11 @@ A fetched CDP (WIDB, FR-ING-017) splits ``cdp_no_data`` by the periods without c
     link_down      no contact, but the lines arrived later: Starlink. Listed with no minute lost (periods of 15 min
                    or more, as the screens show them).
 
+AWS Digi (FR-ING-017, D:DIGI-D6) has the same three in its own words (the server for the CDP, the logger for the
+DCP), and one more:
+    logger_down    component: the server's row is there, but it has no sensor value at all: the logger or its
+                   sensors gave nothing. Data availability keeps the minute; the logger and every sensor lose it.
+
 A minute already lost for another reason keeps that reason, so a flag or detection only adds the minutes it really
 cost and no minute is counted twice. Flags come before detections, older before newer (PRD E9).
 
@@ -56,6 +61,7 @@ CAUSES = (
     "power_down",
     "dcp_down",
     "link_down",
+    "logger_down",
 )
 
 Span = tuple[datetime, datetime]  # half-open [start, end), minute-aligned
@@ -289,7 +295,39 @@ def split_by_contact(outages: Iterable[Outage], periods: Sequence[Span]) -> list
     return out
 
 
+def split_logger_down(outages: Iterable[Outage], empty: Sequence[Span]) -> list[Outage]:
+    """AWS Digi: the minutes of a ``field_missing`` interval whose row has no sensor value at all are the logger or
+    its sensors down (``logger_down``) [D:DIGI-D6]. Other causes, and the other minutes, are unchanged."""
+    out: list[Outage] = []
+    for o in outages:
+        if o.cause != "field_missing" or not empty:
+            out.append(o)
+            continue
+        window = (o.start, o.end)
+        inside = intersect_spans([window], empty)
+        out += [replace(o, start=s, end=e, cause="logger_down", fields=()) for s, e in inside]
+        out += [replace(o, start=s, end=e) for s, e in complement(inside, window)]
+    return sorted(out, key=lambda o: o.start)
+
+
 # ---------------------------------------------------------------------------- database
+async def empty_row_spans(conn: AsyncConnection, system: System, a: datetime, b: datetime) -> list[Span]:
+    """AWS Digi: the runs of minutes whose row has no sensor value (``all_missing``) in [a, b)."""
+    table = engine.MINUTE_TABLE[system.type_code]
+    rows = (
+        await conn.execute(
+            text(f"""
+        SELECT min(time), max(time) + interval '1 minute' FROM (
+            SELECT time, time - (row_number() OVER (ORDER BY time)) * interval '1 minute' AS k
+            FROM {table} WHERE site_id = ANY(:sites) AND all_missing AND time >= :a AND time < :b
+        ) x GROUP BY k ORDER BY 1
+    """),
+            {"sites": [s.id for s in system.sites], "a": a, "b": b},
+        )
+    ).all()
+    return [(s, e) for s, e in rows]
+
+
 async def cdp_up_spans(
     conn: AsyncConnection, cdp_ids: list[int], a: datetime, b: datetime
 ) -> dict[int, list[Span]]:
@@ -518,6 +556,8 @@ async def outage_report(
         periods = await contact.gaps(conn, system, a, b, now)
         outages = split_by_contact(outages, periods)
         links = await link_outages(conn, system, a, b, periods)
+    if system.type_code in engine.ROW_DCP_TYPES and sc.kind not in ("sla", "cdp") and b > a:
+        outages = split_logger_down(outages, await empty_row_spans(conn, system, a, b))
     totals = by_cause(outages)
     groups = group(outages)
     listed = sorted([*groups, *group(links)], key=lambda g: (-g.minutes, -len(g.members), g.start))

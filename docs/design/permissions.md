@@ -41,6 +41,7 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/sites/{slug}/components/{component}/series` | Public |
 |  | `GET /api/v1/systems/{code}/matrix` | Public |
 |  | `GET /api/v1/systems/{code}/outages` | Public |
+|  | `GET /api/v1/systems/{code}/daily` | Public |
 |  | `GET /api/v1/systems/{code}/minutes` | Public |
 |  | `GET /api/v1/definitions` | Public |
 | View confirmed flags and detections; data-quality summary (suspects only signed in) | `GET /api/v1/systems/{code}/flags` | Public |
