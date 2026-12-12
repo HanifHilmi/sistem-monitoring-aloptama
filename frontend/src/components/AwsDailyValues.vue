@@ -9,6 +9,7 @@ import { int } from '@/utils/format'
 
 // An AWS's daily values (FR-DSH-014 [D:DIGI-D8]), worked out from the minutes SIMOLA holds: each stretch between two
 // server stops counts to its end, so a restart doesn't set the day back to zero as it does the server's own columns.
+// Minutes confirmed as bad are left out of the temperatures, and a running total with one shows "n/a" [D:DIGI-D11].
 const props = defineProps<{ code: string; from: Date; to: Date }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
@@ -35,6 +36,8 @@ const numFmt = (digits: number) =>
     maximumFractionDigits: digits,
   })
 const fmt = (v: number | null, digits: number) => (v === null ? '—' : numFmt(digits).format(v))
+const unavailable = (d: DailyValuesDay, key: string) =>
+  d.not_available?.[key as keyof DailyValuesDay['values']]
 const dayFmt = computed(
   () =>
     new Intl.DateTimeFormat(lc.value === 'id' ? 'id-ID' : 'en-GB', {
@@ -55,6 +58,24 @@ const restart = (d: DailyValuesDay) =>
         tmax: fmt(d.server.tmax, 1),
       })
     : ''
+/** What was left out of the day, or made a value not available (D11, P9). */
+const badNotes = (d: DailyValuesDay): string[] => {
+  const out: string[] = []
+  if (d.left_out) out.push(t('daily.leftOut', { n: int(d.left_out, lc.value) }, d.left_out))
+  const na = COLUMNS.filter((c) => unavailable(d, c.key))
+  if (na.length)
+    out.push(
+      t('daily.notAvailableNote', {
+        values: na
+          .map(
+            (c) =>
+              `${t(`daily.${c.key}`)} (${t('daily.minutesShort', { n: int(unavailable(d, c.key)!.minutes, lc.value) })})`,
+          )
+          .join(', '),
+      }),
+    )
+  return out
+}
 </script>
 
 <template>
@@ -90,7 +111,13 @@ const restart = (d: DailyValuesDay) =>
                 <span v-if="open(d)" class="text-ink-3">· {{ t('daily.soFar') }}</span>
               </th>
               <td v-for="c in COLUMNS" :key="c.key" class="num py-1.5 pr-3 text-right">
-                {{ fmt(d.values[c.key], c.digits) }}
+                <span
+                  v-if="unavailable(d, c.key)"
+                  class="text-warn"
+                  :title="t('daily.notAvailableTitle', { n: unavailable(d, c.key)!.minutes })"
+                  >{{ t('daily.notAvailable') }}</span
+                >
+                <template v-else>{{ fmt(d.values[c.key], c.digits) }}</template>
               </td>
               <td
                 class="num py-1.5 text-right whitespace-nowrap"
@@ -102,6 +129,11 @@ const restart = (d: DailyValuesDay) =>
             <tr v-if="d.stops.length" class="border-b border-line/60" data-testid="daily-restart">
               <td :colspan="COLUMNS.length + 2" class="pb-2 text-[0.6875rem] text-warn">
                 {{ restart(d) }}
+              </td>
+            </tr>
+            <tr v-if="badNotes(d).length" class="border-b border-line/60" data-testid="daily-left-out">
+              <td :colspan="COLUMNS.length + 2" class="pb-2 text-[0.6875rem] text-ink-2">
+                {{ badNotes(d).join(' ') }}
               </td>
             </tr>
           </template>

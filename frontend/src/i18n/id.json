@@ -1731,7 +1731,12 @@
     "minutes": "Menit",
     "soFar": "sejauh ini",
     "restart": "Tidak ada data {from}–{to} UTC; sesudahnya nilai harian milik server mulai lagi dari nol: angka milik server untuk hari itu menjadi rain {rain} mm, max temp {tmax} °C.",
-    "none": "Tidak ada nilai harian pada periode ini"
+    "none": "Tidak ada nilai harian pada periode ini",
+    "notAvailable": "n/a",
+    "notAvailableTitle": "Tidak tersedia: {n} menit yang dikonfirmasi buruk dalam total berjalan milik server",
+    "leftOut": "{n} menit yang dikonfirmasi buruk tidak dihitung pada suhu. | {n} menit yang dikonfirmasi buruk tidak dihitung pada suhu.",
+    "notAvailableNote": "Tidak tersedia, karena total berjalan milik server memuat menit yang dikonfirmasi buruk: {values}.",
+    "minutesShort": "{n} mnt"
   },
   "aws": {
     "server": "Server",

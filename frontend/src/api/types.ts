@@ -316,6 +316,12 @@ export interface DailyValuesDay {
   /** minutes with a row, and the minutes the day has had so far */
   minutes: number
   expected: number
+  /** the day's close row (the next day's 00:00) is in: the values are the whole day's */
+  closed?: boolean
+  /** minutes confirmed as bad left out of the temperatures [D:DIGI-D11] */
+  left_out?: number
+  /** running totals with a minute confirmed as bad in the day: not available, with the minutes [D:DIGI-P9] */
+  not_available?: Partial<Record<keyof DailyNumbers, { minutes: number }>>
 }
 
 export interface DailyValuesResponse {

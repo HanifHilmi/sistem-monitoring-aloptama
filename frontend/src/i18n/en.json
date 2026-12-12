@@ -1731,7 +1731,12 @@
     "minutes": "Minutes",
     "soFar": "so far",
     "restart": "No data {from}–{to} UTC; after that the server's daily values started again from zero: its own figures for the day read rain {rain} mm, max temp {tmax} °C.",
-    "none": "No daily values in this period"
+    "none": "No daily values in this period",
+    "notAvailable": "n/a",
+    "notAvailableTitle": "Not available: {n} minute(s) confirmed as bad in the server's running total",
+    "leftOut": "{n} minute confirmed as bad left out of the temperatures. | {n} minutes confirmed as bad left out of the temperatures.",
+    "notAvailableNote": "Not available, because the server's running total has minutes confirmed as bad: {values}.",
+    "minutesShort": "{n} min"
   },
   "aws": {
     "server": "Server",
