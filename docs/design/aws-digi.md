@@ -231,6 +231,6 @@ What the build found or settled, beyond §3 and §5:
 - **Timing.** The worker asks at 10 s past each minute, as the server writes a minute's row a few seconds after it.
   "Nothing new" is a 416 answer whose length equals the copy's; any other 416, or a 200, downloads the whole file.
 - **A server error page** or anything not starting with `ts,` is a failed fetch and nothing is kept. A day the server
-  answers 404 for has no file; the history job lists those days, and moves coverage to the first file when the
+  answers 204 (or 404) for has no file; the history job lists those days, and moves coverage to the first file when the
   first days from 1 August 2024 have none (D9).
 - **Settings:** `SIMOLA_DIGI_URL`, `SIMOLA_DIGI_USERNAME`, `SIMOLA_DIGI_PASSWORD` (`docs/runbooks/aws-digi.md`).

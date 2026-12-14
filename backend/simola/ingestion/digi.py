@@ -117,6 +117,7 @@ SENSOR_COLUMNS: tuple[str, ...] = (
 COLUMNS: tuple[str, ...] = LOGGER_COLUMNS + SENSOR_COLUMNS
 _SENSOR_IDX = tuple(COLUMNS.index(c) for c in SENSOR_COLUMNS)
 _NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.csv$")
+NO_FILE = (204, 404)  # the server's answers for a day without a file (204 seen on 3 August 2024's)
 
 _COLS = ", ".join(COLUMNS)
 UPSERT = text(f"""
@@ -357,7 +358,7 @@ class DigiIngestor:
             if not is_history(answer.body):
                 raise NotHistory(f"{day}: the answer is not a history file")
             return await asyncio.to_thread(keep_whole, self.folder, file_name(day), answer.body, now)
-        if answer.status == 404:
+        if answer.status in NO_FILE:
             return "no-file"
         raise DigiError(f"history file: HTTP {answer.status}")
 

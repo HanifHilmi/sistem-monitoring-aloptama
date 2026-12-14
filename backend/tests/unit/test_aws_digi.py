@@ -101,6 +101,7 @@ class FakeServer:
         self.tokens: set[str] = set()
         self.refresh_tokens: set[str] = set()
         self.history_answer: tuple[int, bytes] | None = None  # force an answer (an error page, say)
+        self.no_file_status = 204  # what the real server answers for a day without a file
         self.password = PASSWORD
         self.n = 0
 
@@ -142,7 +143,7 @@ class FakeServer:
             return answer(*self.history_answer)
         day = date.fromisoformat(m.group(1))
         if day not in self.files:
-            return answer(404, b"not found")
+            return answer(self.no_file_status, b"")
         data = self.files[day]
         rng = headers.get("range")
         if rng:
@@ -388,10 +389,43 @@ async def test_an_answer_that_is_not_a_history_file_keeps_nothing(tmp_path: Path
     assert not ing.path(date(2026, 12, 10)).exists()
 
 
-async def test_a_day_without_a_file(tmp_path: Path) -> None:
-    ing = ingestor(tmp_path, FakeServer())
+@pytest.mark.parametrize("status_code", [204, 404])
+async def test_a_day_without_a_file(tmp_path: Path, status_code: int) -> None:
+    server = FakeServer()
+    server.no_file_status = status_code
+    ing = ingestor(tmp_path, server)
     assert await ing.fetch_day(date(2024, 8, 1), datetime(2026, 12, 12, tzinfo=UTC), whole=True) == "no-file"
     assert not ing.path(date(2024, 8, 1)).exists()
+
+
+async def test_the_history_job_passes_over_days_without_a_file(tmp_path: Path) -> None:
+    """D:DIGI-D9: any number of days without a file in a row is listed, not taken for a server that fails."""
+    first, last = date(2024, 8, 1), date(2024, 8, 8)
+    server = FakeServer({first: b"ts,temperature_avg_60\n1722470400,27.1\n", last: raw("2026-12-10.csv")})
+    ing = ingestor(tmp_path, server)
+    ing.settings = ing.settings.model_copy(update={"digi_history_pause_s": 0.0})
+
+    async def progress(_p: float, _line: str) -> None:
+        return None
+
+    found = await ing.history(first, last, progress, datetime(2026, 12, 14, 8, 17, tzinfo=UTC))
+    assert found["counts"] == {"new": 2, "no-file": 6} and found["failed"] == []
+    assert found["coverage_moved_to"] is None  # the first day has its file
+    assert "no file on the server: 2024-08-02..2024-08-07" in digi.history_message(found)
+
+
+async def test_the_history_job_still_stops_when_the_server_fails(tmp_path: Path) -> None:
+    server = FakeServer()
+    server.history_answer = (500, b"error")
+    ing = ingestor(tmp_path, server)
+    ing.settings = ing.settings.model_copy(update={"digi_history_pause_s": 0.0})
+
+    async def progress(_p: float, _line: str) -> None:
+        return None
+
+    with pytest.raises(DigiError, match="three days in a row failed"):
+        await ing.history(date(2024, 8, 1), date(2024, 8, 8), progress, datetime(2026, 12, 14, tzinfo=UTC))
+    assert sum(1 for c in server.calls if c[0] == "GET") == 3
 
 
 def test_day_ranges_for_the_job_message() -> None:
