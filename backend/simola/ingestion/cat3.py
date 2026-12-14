@@ -177,6 +177,7 @@ class Cat3Ingestor:
         self._file_sig: dict[tuple[str, date], tuple[int, int]] = {}
         self._row_sig: dict[tuple[int, int, datetime], int] = {}
         self._write_lock = asyncio.Lock()
+        self._cycle_lock = asyncio.Lock()  # a fetched system is read on the timer and after each fetch
         self._oldest_checked: dict[str, datetime] = {}
         # Every call on a share runs on that CDP's own threads, so a dead share cannot stall the rest.
         self._share = {code: ShareIO(code, settings.file_io_timeout_s) for code in self.paths}
@@ -279,9 +280,10 @@ class Cat3Ingestor:
     async def cycle(self, now: datetime | None = None) -> dict[str, int]:
         """One live ingestion cycle for all CDPs. Returns rows written per CDP code."""
         now = now or datetime.now(UTC)
-        results = await asyncio.gather(
-            *(self._cycle_cdp(c, now) for c in self.system.cdps), return_exceptions=True
-        )
+        async with self._cycle_lock:
+            results = await asyncio.gather(
+                *(self._cycle_cdp(c, now) for c in self.system.cdps), return_exceptions=True
+            )
         out: dict[str, int] = {}
         for cdp, res in zip(self.system.cdps, results, strict=True):
             if isinstance(res, BaseException):

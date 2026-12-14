@@ -8,13 +8,17 @@ Fixtures are WIDB's real files: 9 Dec 2026 as the AWOS web page serves it (LF, t
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from simola import alarms, contact
+from simola.core.config import Settings
 from simola.ingestion import fetch, widn
+from simola.ingestion.cat3 import Cat3Ingestor
 from simola.ingestion.probe import proxied_probe
 from simola.kpi import status
 from simola.kpi.outages import Group, Outage, by_cause, split_by_contact
@@ -128,6 +132,70 @@ def test_save_keeps_the_copy_and_both_when_shorter(tmp_path: Path) -> None:
     kept = list(tmp_path.glob(f"{name}.*.kept"))
     assert len(kept) == 1 and kept[0].read_text() == "a\nb\nc\n"
     assert not list(tmp_path.glob(".*.part"))
+
+
+class _Engine:
+    """Just enough of an engine for Fetcher.cycle: the database calls themselves are replaced in the test."""
+
+    @asynccontextmanager
+    async def begin(self) -> AsyncIterator[None]:
+        yield None
+
+
+@pytest.mark.parametrize("ok", [True, False])
+async def test_a_fetched_file_is_read_before_the_fetch_is_recorded(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ok: bool
+) -> None:
+    """The figures run up to the last recorded fetch (contact.figures_now). Recorded before the copy is read, the
+    newest minutes showed as missing until the next read, up to a minute later (staging, 14 December 2026)."""
+    settings = Settings(
+        database_url="postgresql+asyncpg://u:p@localhost:1/x",
+        fetch_root=str(tmp_path),
+        fetch_urls={"WIDB-CAT1:CDP1": "http://192.0.2.20"},
+    )
+    ing = Cat3Ingestor(_Engine(), widb(), settings)  # type: ignore[arg-type]
+    assert ing.fetcher is not None
+    now = datetime(2026, 12, 10, 12, tzinfo=UTC)
+    copy = ing.fetcher.folder(ing.system.cdps[0], "oneminute") / "000OneMinute.20261210.dat"
+    events: list[tuple[str, object]] = []
+
+    async def get(*_a: object) -> str:
+        if not ok:
+            raise fetch.FetchError("timeout")
+        return "One Minute Report for WIDB\n"
+
+    async def read(at: datetime | None = None) -> dict[str, int]:
+        events.append(("read", copy.exists() and at == now))
+        return {}
+
+    async def record(_c: object, _s: object, _cdp: object, success: bool, *_a: object) -> None:
+        events.append(("recorded", success))
+
+    monkeypatch.setattr(ing.fetcher, "get", get)
+    monkeypatch.setattr(ing, "cycle", read)
+    monkeypatch.setattr(contact, "record_fetch", record)
+    await ing.fetcher.cycle(now)
+    assert events == ([("read", True), ("recorded", True)] if ok else [("recorded", False)])
+
+
+async def test_the_timer_and_the_fetch_never_read_at_the_same_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    settings = Settings(database_url="postgresql+asyncpg://u:p@localhost:1/x", fetch_root=str(tmp_path))
+    ing = Cat3Ingestor(_Engine(), widb(), settings)  # type: ignore[arg-type]
+    running = most = 0
+
+    async def read_cdp(_cdp: Cdp, _now: datetime) -> int:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        await asyncio.sleep(0.01)
+        running -= 1
+        return 1
+
+    monkeypatch.setattr(ing, "_cycle_cdp", read_cdp)
+    assert await asyncio.gather(ing.cycle(), ing.cycle()) == [{"CDP1": 1}, {"CDP1": 1}]
+    assert most == 1
 
 
 async def _proxy(answer: bytes) -> tuple[asyncio.AbstractServer, int, list[bytes]]:

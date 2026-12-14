@@ -217,7 +217,8 @@ class Fetcher:
         return [today]
 
     async def cycle(self, now: datetime | None = None) -> dict[str, str]:
-        """Today's one-minute file from every CDP (every 2 min). Records contact; refills after a gap."""
+        """Today's one-minute file from every CDP (every 2 min), read at once. Records contact; refills after
+        a gap."""
         now = now or datetime.now(UTC)
         out: dict[str, str] = {}
         for t in self.targets:
@@ -231,6 +232,9 @@ class Fetcher:
                 logger.info("fetch failed", extra={"cdp": t.cdp.code, "error": str(exc)[:200]})
                 out[t.cdp.code] = "failed"
                 continue
+            # Read the copy before the fetch is recorded: the figures run up to the last recorded fetch
+            # (contact.figures_now), so a minute fetched but not stored yet would count as missing.
+            await self.ing.cycle(now)
             async with self.ing.engine.begin() as conn:
                 gap_start = await contact.record_fetch(conn, self.system, t.cdp, True, now)
             out[t.cdp.code] = outcome
