@@ -115,10 +115,14 @@ station's answer to Q4.
 | D5 | How often | **Every minute, only the new rows:** SIMOLA asks for today's file from where its copy ends (HTTP Range), about 290 bytes a minute, so the newest data is at most about 2 minutes old (the PRD's freshness target is 3). The whole file is downloaded again at the first download of a day, after a gap, when the server answers that the range doesn't fit (the file got shorter or was rewritten), and once for yesterday early each day to check the copy. About 2 MB a day per environment, instead of about 300 MB for whole files every minute |
 | D6 | No contact, and gaps | **As WIDB** (FR-ING-017): each period without an answer from the server is logged; when contact returns, the missed files are fetched and each gap minute gets a cause: rows there = "LAN or server's web app unreachable, nothing lost"; no rows and no contact = "power cut or server stopped"; contact but no rows = "logger or its link to the server down"; rows with every value empty = "logger or sensors down" (data availability kept, logger and sensors lowered, as on WIDN) |
 | D7 | Warnings | **As WIDB, with the same editable limits:** "AWS Digi: no data since *hh:mm*" Critical after 6 minutes; "ingestion stale" after 8; "no connection since *hh:mm*" shown after 15 minutes, Major after 1 hour, Critical after 24 hours. One pair of limits for every fetched system: AWS Digi gets no separate ones |
-| D8 | Daily values | **SIMOLA works out daily figures from the minutes it holds**, never takes the `_86400` columns as they are, because a restart resets them (§2). The method is checked against the files' own totals on days without a restart |
+| D8 | Daily values | **SIMOLA works out daily figures from the minutes it holds**, never takes the `_86400` columns as they are, because a restart resets them (§2). The method is checked against the files' own totals on days without a restart. *How the totals are worked out was corrected on 2026-12-14 (D12)* |
 | D9 | History | **From 1 August 2024** (the Product Owner's choice; Claude had proposed 1 January 2025). About 860 days, about 360 MB, one file at a time with a pause, so the server is never busy. Files back to 1 January 2025 are verified (§2); whether the server has August–December 2024 is checked before the build. Days the server has no file for are listed, not invented |
 | D10 | Who sees it | **As WIDN and WIDB**, the public page included |
 | D11 | Bad minutes in daily values | **Minutes confirmed as bad are left out of the daily values** (Product Owner, later on 2026-12-11, after the −39.9 °C readings of November, §2). "Confirmed" means a detection an Admin confirmed (PRD FR-DQ-004) or a manual flag (FR-DQ-006); suspect minutes not yet reviewed count as they are. For the maximum and minimum temperature, a left-out minute takes with it every 10-minute extreme whose window holds it. The day's row says how many minutes were left out. For rain, evaporation, sunshine and radiation, which come from the server's running daily totals, a bad minute can't be taken out of the total: if that total's field has a confirmed bad minute in the day, the day's value shows as not available, with the reason (P9, approved by the Product Owner the same day) |
+| D12 | How the daily totals are worked out (2026-12-14) | **Radiation and sunshine from the 1-minute solar radiation, rain from the rises of the server's total, evaporation from the pan's level plus the rain**, as proposed (T1, T2) in [aws-digi-daily-totals.md](aws-digi-daily-totals.md), after the whole history showed that the server also restarts without a gap, that its totals sometimes come back, and that its close row holds only the rain as evaporation. Evaporation is "not available" while the pan is nearly empty (under 10 mm) or full (105 mm or more) |
+| D13 | Start of the figures (2026-12-14) | **8 August 2024 at 02:23 UTC**, the first sensor reading (T4). It changes D9: the files of 1, 2 and 7 August are blank, and there are none for 3–6 August |
+| D14 | Bad minutes in sunshine and radiation (2026-12-14) | **Only the bad minutes are left out**, with the count on the day's row, as for the temperatures (T3). It changes P9 for these two; rain and evaporation stay "not available" |
+| D15 | Daily values on screen (2026-12-15) | **Strips under the availability grid, no table**, approved from screenshots of the real history. One strip per value (rain, temperature as the day's range, evaporation, sunshine, radiation) on the grid's own columns, so a day sits under the same day; in a quarter or year the grid's weeks or months, with the rain's total, the temperatures' extremes and the others' mean per day. A row of marks for gaps and for restarts that made the server's figures differ; a hatched cell for a value not available, and one note across a strip with none in the period. A card reads out the day pointed at or selected: its values, the server's own figures under those they differ from, its gaps, and the minutes left out. "The day's row" in D11 and D14 is now this card. Plain tables are for exports (PRD UX-013) |
 
 ## 4. How SIMOLA gets the files
 
@@ -159,7 +163,7 @@ P6–P8 were added with PRD v2.3 and approved as written by the Product Owner on
 As written into PRD v2.3:
 
 - **FR-ING-018 · Fetch AWS Digi's history files** (new): the server's web app with sign-in, partial downloads and
-  the call list in §4; history from 1 August 2024.
+  the call list in §4; history from 1 August 2024 (8 August since D13).
 - **FR-ING-017 · Contact periods and gap causes** (changed): the AWS causes in D6.
 - **FR-ING-002 · Parsing** (changed): the AWS CSV (P2).
 - **§7.3.1, FR-KPI-003, FR-KPI-009** (changed): the AWS names of the two figures (D2), waiting for data, the causes.
@@ -190,9 +194,13 @@ AWS board, its outages with causes, the Problems items, and the monthly PDF.
 - **Q3:** The evaporation pan's water level read about 105.5 most of 4 December and about 6 since, and jumped from
   about 6 to 105.7 on 8 and 15 November. A refill, a sensor change, or a unit change? The server's daily
   evaporation equals the day's rain on wet days and stays at 0.0–0.4 mm on dry, sunny days: is that figure known
-  to be wrong?
+  to be wrong? *Answered in part from the history (2026-12-14): the figure is wrong because the server moves to the
+  new day's level in its 00:00 row. Until 9 April 2026 the pan's level behaved normally; that day at 01:43 UTC it fell
+  from about 100 mm to 7 mm in two minutes, and since then it reads only nearly empty or full. What happened to the
+  pan or its sensor then?*
 - **Q4:** Answered in part (2026-12-11, D1): temperature and humidity are one instrument; wind speed and direction
-  are one too, the 10 m ultrasonic anemometer (corrected by the Product Owner the same day). Still open: is sunshine measured, or worked out from radiation?
+  are one too, the 10 m ultrasonic anemometer (corrected by the Product Owner the same day). *Sunshine is worked out from radiation: the minutes
+  with 120 W/m² or more (found in the files, 2026-12-14).*
 - **Q5:** Did something happen on 4 December at 20:15 UTC (03:15 WIB on the 5th)? The server's file looks cut by a
   power cut, and its software restarted at 20:34. 52 mm of rain had fallen that day.
   The same question for 6 November 05:41, 3 December 07:11 and 11 December 06:04 UTC: the rows stop for 5 to 19
@@ -203,6 +211,8 @@ AWS board, its outages with causes, the Problems items, and the monthly PDF.
   minutes. A known fault (a connector, the cable, the probe)?
 
 ## 9. As built (2026-12-12)
+
+*The daily totals and the start of the figures changed on 2026-12-14: D12–D14.*
 
 What the build found or settled, beyond §3 and §5:
 
@@ -232,5 +242,9 @@ What the build found or settled, beyond §3 and §5:
   "Nothing new" is a 416 answer whose length equals the copy's; any other 416, or a 200, downloads the whole file.
 - **A server error page** or anything not starting with `ts,` is a failed fetch and nothing is kept. A day the server
   answers 204 (or 404) for has no file; the history job lists those days, and moves coverage to the first file when the
-  first days from 1 August 2024 have none (D9).
+  first days from the coverage start have none (D9).
+- **Finished days' daily values are kept** in `aws_daily` (migration 0017, 2026-12-14). Worked out on every request, the
+  year 2026 took 7.7 s on staging, nearly all of it in Python. The recompute that keeps the availability counts keeps
+  them too, so new data, a flag or a confirmed detection updates both. Raising `RULE` in `simola/kpi/daily.py` makes
+  SIMOLA work the days out again after a rule change.
 - **Settings:** `SIMOLA_DIGI_URL`, `SIMOLA_DIGI_USERNAME`, `SIMOLA_DIGI_PASSWORD` (`docs/runbooks/aws-digi.md`).
