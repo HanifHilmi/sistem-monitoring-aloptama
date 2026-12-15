@@ -111,6 +111,15 @@ const SAME_IN_BOTH = new Set([
   'daily.sunshine',
   'daily.radiation',
   'aws.server',
+  'daily.temperature',
+  'daily.server',
+  'daily.serverFigure', // "server: 25,0 °C"
+  'daily.caption.total',
+  'daily.short.rain',
+  'daily.short.temperature',
+  'daily.short.evaporation',
+  'daily.short.sunshine',
+  'daily.short.radiation',
 ])
 
 /** METAR weather words and cloud amounts: kept in English as a group, like the codes they decode. */

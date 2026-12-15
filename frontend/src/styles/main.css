@@ -197,3 +197,14 @@
     display: block;
   }
 }
+
+/* The availability grid and an AWS's daily values share their columns, so a day sits under the same day in both.
+   Cells share the free width. On phones the whole period still fits (no sideways scroll) and the last column goes. */
+.day-grid {
+  grid-template-columns: minmax(3.6rem, 5rem) repeat(var(--n), minmax(0, 1fr)) 3.4rem;
+}
+@media (width >= 40rem) {
+  .day-grid {
+    grid-template-columns: minmax(4.25rem, 8.5rem) repeat(var(--n), minmax(0.85rem, 1fr)) 3.6rem 4.8rem;
+  }
+}

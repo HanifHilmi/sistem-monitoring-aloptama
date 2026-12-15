@@ -1720,23 +1720,57 @@
   },
   "daily": {
     "title": "Nilai harian",
-    "hint": "Dihitung dari menit yang disimpan SIMOLA. Restart server mengembalikan nilai harian milik server ke nol; nilai ini tetap berlanjut.",
-    "day": "Hari (UTC)",
+    "hint": "Dihitung dari menit yang disimpan SIMOLA, sehingga restart server tidak mengembalikannya ke nol. Arahkan ke satu hari untuk membacanya; pilih untuk menahannya.",
     "rain": "Rain",
     "tmax": "Max temp",
     "tmin": "Min temp",
     "evaporation": "Evaporation",
     "sunshine": "Sunshine",
     "radiation": "Radiation",
-    "minutes": "Menit",
     "soFar": "sejauh ini",
-    "restart": "Tidak ada data {from}–{to} UTC; sesudahnya nilai harian milik server mulai lagi dari nol: angka milik server untuk hari itu menjadi rain {rain} mm, max temp {tmax} °C.",
+    "noData": "Tidak ada data {ranges} UTC.",
     "none": "Tidak ada nilai harian pada periode ini",
     "notAvailable": "n/a",
-    "notAvailableTitle": "Tidak tersedia: {n} menit yang dikonfirmasi buruk dalam total berjalan milik server",
-    "leftOut": "{n} menit yang dikonfirmasi buruk tidak dihitung pada suhu. | {n} menit yang dikonfirmasi buruk tidak dihitung pada suhu.",
-    "notAvailableNote": "Tidak tersedia, karena total berjalan milik server memuat menit yang dikonfirmasi buruk: {values}.",
-    "minutesShort": "{n} mnt"
+    "notAvailableTitle": "Tidak tersedia: {n} menit dikonfirmasi buruk | Tidak tersedia: {n} menit dikonfirmasi buruk",
+    "leftOut": {
+      "temperature": "{n} menit yang dikonfirmasi buruk tidak dihitung pada suhu. | {n} menit yang dikonfirmasi buruk tidak dihitung pada suhu.",
+      "solar": "{n} menit yang dikonfirmasi buruk tidak dihitung pada Sunshine dan Radiation. | {n} menit yang dikonfirmasi buruk tidak dihitung pada Sunshine dan Radiation."
+    },
+    "panNote": "Evaporation tidak tersedia (n/a) pada {n} hari: {reasons}. | Evaporation tidak tersedia (n/a) pada {n} hari: {reasons}.",
+    "reason": {
+      "pan_low": "panci hampir kosong",
+      "pan_full": "panci penuh",
+      "no_reading": "tidak ada bacaan level panci atau hujan"
+    },
+    "temperature": "Temperature",
+    "server": "Server",
+    "period": "Periode",
+    "caption": {
+      "total": "total",
+      "extremes": "tertinggi / terendah",
+      "highest": "tertinggi",
+      "lowest": "terendah",
+      "perDay": "rata-rata per hari"
+    },
+    "serverFigure": "server: {value}",
+    "restartedShort": "Nilai harian milik server mulai lagi pada {time} UTC; angka server ditampilkan di bawah nilai yang berbeda. | Nilai harian milik server mulai lagi {n} kali, terakhir pada {time} UTC; angka server ditampilkan di bawah nilai yang berbeda.",
+    "gapDays": "Ada jeda data pada {days}.",
+    "restartDays": "Restart server yang mengubah angkanya sendiri pada {days}.",
+    "naDays": "n/a pada {n} hari | n/a pada {n} hari",
+    "minutesOf": "{got} / {of} menit",
+    "pinned": "dipilih",
+    "legend": {
+      "na": "tidak tersedia",
+      "restart": "server restart, angkanya berbeda",
+      "gap": "jeda data"
+    },
+    "short": {
+      "rain": "Rain",
+      "temperature": "Temp",
+      "evaporation": "Evap",
+      "sunshine": "Sunshine",
+      "radiation": "Radiation"
+    }
   },
   "aws": {
     "server": "Server",

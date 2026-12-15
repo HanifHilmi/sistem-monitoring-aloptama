@@ -140,7 +140,7 @@ function showTip(e: Event, r: MatrixRow, i: number) {
 <template>
   <div ref="wrap" class="relative overflow-x-auto" @mouseleave="tip = null">
     <div
-      class="matrix-grid grid items-center gap-x-px gap-y-px"
+      class="day-grid grid items-center gap-x-px gap-y-px"
       :style="{ '--n': cols }"
       role="grid"
       :aria-rowcount="matrix.rows.length + 1"
@@ -241,18 +241,3 @@ function showTip(e: Event, r: MatrixRow, i: number) {
     </div>
   </div>
 </template>
-
-<style scoped>
-/* Cells share the free width. On phones the whole period still fits (no sideways scroll), the
-   minutes-lost column is dropped, and tapping a row label opens a tap-friendly list of its cells. */
-.matrix-grid {
-  grid-template-columns: minmax(3.6rem, 5rem) repeat(var(--n), minmax(0, 1fr)) minmax(2.9rem, auto);
-}
-@media (width >= 40rem) {
-  .matrix-grid {
-    grid-template-columns:
-      minmax(4.25rem, 8.5rem) repeat(var(--n), minmax(0.85rem, 1fr)) minmax(3.6rem, auto)
-      minmax(3.4rem, auto);
-  }
-}
-</style>

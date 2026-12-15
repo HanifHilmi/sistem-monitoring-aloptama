@@ -380,32 +380,44 @@ const levelsLegend = computed(() => {
     <KpiStrip :items="items" :previous-label="periodName(previous)" :loading="kpis.loading.value" />
 
     <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]">
-      <section
-        class="min-w-0 rounded-lg border border-line bg-surface p-3 sm:p-4"
-        :class="matrix.loading.value ? 'opacity-60' : ''"
-      >
-        <div
-          v-if="!matrix.data.value || !info"
-          class="h-96 animate-pulse rounded-md bg-sunken"
-          aria-busy="true"
-        />
-        <AvailabilityMatrix
-          v-else
-          :matrix="matrix.data.value"
-          :info="info"
-          :selected="panel && 'col' in panel ? { row: panel.row.key, col: panel.col } : null"
-          @cell="(r, i) => openCell(r, i)"
-          @row="(r) => openTop({ kind: 'row', row: r })"
-        />
-        <div
-          class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2 text-[0.6875rem] text-ink-2"
+      <div class="flex min-w-0 flex-col gap-4">
+        <section
+          class="min-w-0 flex-1 rounded-lg border border-line bg-surface p-3 sm:p-4"
+          :class="matrix.loading.value ? 'opacity-60' : ''"
         >
-          <span v-for="l in levelsLegend" :key="l.label" class="flex items-center gap-1.5">
-            <span class="h-2.5 w-2.5 rounded-[2px]" :class="l.cls" />{{ l.label }}
-          </span>
-          <span class="ml-auto text-ink-3">{{ t('board.legendNote') }}</span>
-        </div>
-      </section>
+          <div
+            v-if="!matrix.data.value || !info"
+            class="h-96 animate-pulse rounded-md bg-sunken"
+            aria-busy="true"
+          />
+          <AvailabilityMatrix
+            v-else
+            :matrix="matrix.data.value"
+            :info="info"
+            :selected="panel && 'col' in panel ? { row: panel.row.key, col: panel.col } : null"
+            @cell="(r, i) => openCell(r, i)"
+            @row="(r) => openTop({ kind: 'row', row: r })"
+          />
+          <div
+            class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2 text-[0.6875rem] text-ink-2"
+          >
+            <span v-for="l in levelsLegend" :key="l.label" class="flex items-center gap-1.5">
+              <span class="h-2.5 w-2.5 rounded-[2px]" :class="l.cls" />{{ l.label }}
+            </span>
+            <span class="ml-auto text-ink-3">{{ t('board.legendNote') }}</span>
+          </div>
+        </section>
+
+        <!-- an AWS's daily values, worked out from its minutes (FR-DSH-014), under the grid and on its columns -->
+        <AwsDailyValues
+          v-if="aws && !wall"
+          :code="code"
+          :from="period.from"
+          :to="period.to"
+          :bucket="matrix.data.value?.bucket"
+          :buckets="matrix.data.value?.buckets"
+        />
+      </div>
 
       <aside class="flex flex-col gap-4">
         <div class="rounded-lg border border-line bg-surface p-3">
@@ -432,9 +444,6 @@ const levelsLegend = computed(() => {
         </div>
       </aside>
     </div>
-
-    <!-- an AWS's daily values, worked out from its minutes (FR-DSH-014) -->
-    <AwsDailyValues v-if="aws && !wall" :code="code" :from="period.from" :to="period.to" />
 
     <SidePanel
       :open="!!panel"

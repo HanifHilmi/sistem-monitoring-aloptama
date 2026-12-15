@@ -307,22 +307,31 @@ export interface DailyNumbers {
 
 export interface DailyValuesDay {
   day: string
-  /** worked out from the minutes SIMOLA holds, each stretch between two server stops counted to its end */
+  /** worked out from the minutes SIMOLA holds [D:DIGI-D12] */
   values: DailyNumbers
   /** the server's own daily columns at the day's last row, which a restart sets back to zero */
   server: DailyNumbers
   /** the server's stops that day (no rows for more than 5 minutes), UTC hh:mm */
   stops: { from: string; to: string; minutes: number }[]
+  /** when the server's own daily values started again after a restart, with or without a stop, UTC hh:mm */
+  restarts: string[]
   /** minutes with a row, and the minutes the day has had so far */
   minutes: number
   expected: number
+  /** the day has ended; false: the values so far */
+  over: boolean
   /** the day's close row (the next day's 00:00) is in: the values are the whole day's */
   closed?: boolean
-  /** minutes confirmed as bad left out of the temperatures [D:DIGI-D11] */
-  left_out?: number
-  /** running totals with a minute confirmed as bad in the day: not available, with the minutes [D:DIGI-P9] */
-  not_available?: Partial<Record<keyof DailyNumbers, { minutes: number }>>
+  /** minutes confirmed as bad left out of the temperatures, and of sunshine and radiation [D:DIGI-D11] */
+  left_out?: { temperature?: number; solar?: number }
+  /** values the day doesn't have, and why [D:DIGI-P9] [D:DIGI-D12] */
+  not_available?: Partial<Record<keyof DailyNumbers, DailyReason>>
 }
+
+/** Minutes confirmed as bad in a reading that can't lose one, or (evaporation) the pan nearly empty, full, or without
+ * a level at 00:00. */
+export type DailyReason =
+  { reason: 'bad_minutes'; minutes: number } | { reason: 'pan_low' | 'pan_full' | 'no_reading' }
 
 export interface DailyValuesResponse {
   system: string

@@ -1720,23 +1720,57 @@
   },
   "daily": {
     "title": "Daily values",
-    "hint": "Worked out from the minutes SIMOLA holds. A server restart sets the server's own daily values back to zero; these carry on.",
-    "day": "Day (UTC)",
+    "hint": "Worked out from the minutes SIMOLA holds, so a server restart doesn't set them back to zero. Point at a day to read it; select it to keep it.",
     "rain": "Rain",
     "tmax": "Max temp",
     "tmin": "Min temp",
     "evaporation": "Evaporation",
     "sunshine": "Sunshine",
     "radiation": "Radiation",
-    "minutes": "Minutes",
     "soFar": "so far",
-    "restart": "No data {from}–{to} UTC; after that the server's daily values started again from zero: its own figures for the day read rain {rain} mm, max temp {tmax} °C.",
+    "noData": "No data {ranges} UTC.",
     "none": "No daily values in this period",
     "notAvailable": "n/a",
-    "notAvailableTitle": "Not available: {n} minute(s) confirmed as bad in the server's running total",
-    "leftOut": "{n} minute confirmed as bad left out of the temperatures. | {n} minutes confirmed as bad left out of the temperatures.",
-    "notAvailableNote": "Not available, because the server's running total has minutes confirmed as bad: {values}.",
-    "minutesShort": "{n} min"
+    "notAvailableTitle": "Not available: {n} minute confirmed as bad | Not available: {n} minutes confirmed as bad",
+    "leftOut": {
+      "temperature": "{n} minute confirmed as bad left out of the temperatures. | {n} minutes confirmed as bad left out of the temperatures.",
+      "solar": "{n} minute confirmed as bad left out of Sunshine and Radiation. | {n} minutes confirmed as bad left out of Sunshine and Radiation."
+    },
+    "panNote": "Evaporation is not available (n/a) on {n} day: {reasons}. | Evaporation is not available (n/a) on {n} days: {reasons}.",
+    "reason": {
+      "pan_low": "pan nearly empty",
+      "pan_full": "pan full",
+      "no_reading": "no pan level or rain reading"
+    },
+    "temperature": "Temperature",
+    "server": "Server",
+    "period": "Period",
+    "caption": {
+      "total": "total",
+      "extremes": "highest / lowest",
+      "highest": "highest",
+      "lowest": "lowest",
+      "perDay": "average per day"
+    },
+    "serverFigure": "server: {value}",
+    "restartedShort": "The server's own daily values started again at {time} UTC; its own figures are shown under the values they differ from. | The server's own daily values started again {n} times, last at {time} UTC; its own figures are shown under the values they differ from.",
+    "gapDays": "Data gaps on {days}.",
+    "restartDays": "Server restarts that changed its own figures on {days}.",
+    "naDays": "n/a on {n} day | n/a on {n} days",
+    "minutesOf": "{got} / {of} minutes",
+    "pinned": "selected",
+    "legend": {
+      "na": "not available",
+      "restart": "server restarted, its own figures differ",
+      "gap": "data gap"
+    },
+    "short": {
+      "rain": "Rain",
+      "temperature": "Temp",
+      "evaporation": "Evap",
+      "sunshine": "Sunshine",
+      "radiation": "Radiation"
+    }
   },
   "aws": {
     "server": "Server",

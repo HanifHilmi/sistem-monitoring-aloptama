@@ -45,12 +45,38 @@ test.describe('AWS Digi', () => {
     await page.goto(`${DIGI}?p=month:2026-12-01`)
     const daily = page.getByTestId('daily-values')
     await expect(daily).toBeVisible()
-    // three stops in December (3, 4 and 11 Dec), each followed by the server's daily values starting from zero;
-    // 4 December: 52.2 mm before the restart at 20:34; the server's own column says 0.0
-    const restart = daily.getByTestId('daily-restart')
-    await expect(restart).toHaveCount(3)
-    await expect(restart.filter({ hasText: '20:16' })).toHaveCount(1)
-    await expect(daily.getByTestId('daily-row').filter({ hasText: /52[.,]2/ })).toHaveCount(1)
+    // strips, not a table: one column per day, each under the same day of the availability grid, and the whole month
+    // fits without scrolling sideways, on a phone too
+    await expect(daily.locator('table')).toHaveCount(0)
+    const cols = daily.getByTestId('daily-col')
+    await expect(cols).toHaveCount(31)
+    const offsets = await page.evaluate(() => {
+      const mid = (e: Element) => {
+        const r = e.getBoundingClientRect()
+        return r.left + r.width / 2
+      }
+      const grid = [...document.querySelectorAll('[role="grid"] [role="columnheader"]')].slice(1, 32).map(mid)
+      const strips = [...document.querySelectorAll('[data-testid="daily-col"]')].map(mid)
+      const box = document.querySelector('[data-testid="daily-values"] .day-grid')!.parentElement!
+      return {
+        off: Math.max(...strips.map((x, i) => Math.abs(x - grid[i]!))),
+        wide: box.scrollWidth - box.clientWidth,
+      }
+    })
+    expect(offsets.off, 'a day sits under the same day of the grid').toBeLessThan(1)
+    expect(offsets.wide, 'no sideways scroll').toBeLessThanOrEqual(1)
+    // three stops in December (3, 4 and 11 Dec), each followed by the server's daily values starting again
+    await expect(daily.getByTestId('daily-gap')).toHaveCount(3)
+    // 4 December: 52.6 mm before the restart at 20:34; the server's own column says 0.0. On a phone the day's number
+    // can be hidden (every fifth is shown), and its strips take the tap: the click goes to the column's own button.
+    await cols.nth(3).dispatchEvent('click')
+    const rain = daily.getByTestId('daily-card').getByTestId('daily-stat-rain')
+    await expect(rain).toContainText(/52[.,]6/)
+    await expect(rain).toContainText(/server: 0[.,]0 mm/)
+    await expect(daily.getByTestId('daily-card')).toContainText('20:16')
+    // the pan is nearly empty or full every day: no evaporation, said once across its strip [D:DIGI-D12]
+    await expect(daily.getByTestId('daily-all-na-evaporation')).toContainText(/\b11\b/)
+    await expect(daily.getByTestId('daily-pan')).toHaveCount(0)
   })
 
   test('the gap of 4 December is a power cut or the server stopped', async ({ page, t }) => {

@@ -612,13 +612,16 @@ type DailySample = {
   values: DailyNumbers
   server: DailyNumbers
   stops: { from: string; to: string; minutes: number }[]
+  restarts: string[]
+  not_available: DailyValuesResponse['days'][number]['not_available']
   rows: number
 }
 const dailies = sample.daily as Record<string, DailySample>
 
 /** Screens with minutes confirmed as bad (D11, P9), sessionStorage simola.sample.digi.bad = 1: 1 November's
- * thermohygrometer fault (01:07–02:07 UTC, 61 minutes) and 06:00–06:30 of 10 December's rain gauge, as if an Admin had
- * flagged them. 24.1 °C is the day's minimum without the fault (backend tests/unit/test_aws_daily.py). */
+ * thermohygrometer fault (01:07–02:07 UTC, 61 minutes), 05:00–05:30 of 9 December's solar radiation sensor and
+ * 06:00–06:30 of 10 December's rain gauge, as if an Admin had flagged them. The values without those minutes come from
+ * the backend's own code. */
 function badSample(): boolean {
   try {
     return sessionStorage.getItem('simola.sample.digi.bad') === '1'
@@ -627,11 +630,18 @@ function badSample(): boolean {
   }
 }
 const BAD: Record<string, Partial<DailyValuesResponse['days'][number]>> = {
-  '2026-11-01': { left_out: 61 },
-  '2026-12-10': { not_available: { rain: { minutes: 30 } } },
+  '2026-11-01': { left_out: { temperature: 61 } },
+  '2026-12-09': { left_out: { solar: 30 } },
+  '2026-12-10': {
+    not_available: {
+      rain: { reason: 'bad_minutes', minutes: 30 },
+      evaporation: { reason: 'bad_minutes', minutes: 30 },
+    },
+  },
 }
 const BAD_VALUES: Record<string, Partial<DailyNumbers>> = {
   '2026-11-01': { tmin: 24.1 },
+  '2026-12-09': { sunshine: 8.27, radiation: 1433.13 },
   '2026-12-10': { rain: null },
 }
 
@@ -648,12 +658,14 @@ export function daily(from: number, to: number, now: number): DailyValuesRespons
         values: { ...x.values, ...BAD_VALUES[bad] },
         server: x.server,
         stops: x.stops,
+        restarts: x.restarts,
         minutes: Math.min(x.rows, due),
         expected: due,
+        over: due === 1440,
         closed: due === 1440,
         // no minute of the sample is confirmed as bad (D11) unless the screens ask for it
-        left_out: 0,
-        not_available: {},
+        left_out: {},
+        not_available: x.not_available,
         ...BAD[bad],
       }
     })
