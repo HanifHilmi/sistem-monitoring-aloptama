@@ -294,6 +294,31 @@ def test_a_cut_file_its_nul_bytes_and_the_row_after_them() -> None:
     assert not any(at("2026-12-04", "20:16") + timedelta(minutes=i) in p.rows for i in range(19))
 
 
+def test_the_day_the_server_added_columns_under_the_old_header() -> None:
+    """15 April 2026: from 00:33 UTC the rows have six more cells at their end than the day's header names."""
+    data = raw("2026-04-15.head.csv")
+    lines = data.decode().splitlines()
+    assert {len(x.split(",")) for x in lines[:34]} == {56} and {len(x.split(",")) for x in lines[34:]} == {62}
+    p = parse(data, date(2026, 4, 15), complete=True)
+    assert p.unreadable == 0 and p.unknown_columns == () and len(p.rows) == 59
+    late = dict(zip(COLUMNS, p.rows[at("2026-04-15", "00:34")], strict=True))
+    cells = dict(zip(lines[0].split(","), lines[35].split(","), strict=False))
+    assert all(late[c] == digi.number(cells[c]) for c in cells if c != "ts")
+    # any other number of cells stays unreadable
+    odd = parse(("\n".join([*lines[:2], lines[2] + ",1"]) + "\n").encode(), date(2026, 4, 15), complete=True)
+    assert odd.unreadable == 1 and len(odd.rows) == 1
+
+
+def test_the_added_columns_are_read_by_name() -> None:
+    header = raw("2026-12-10.csv").split(b"\n", 1)[0].decode().strip().split(",")
+    assert tuple(header[56:]) == digi.ADDED_COLUMNS
+    t0 = int(datetime(2026, 4, 15, tzinfo=UTC).timestamp())
+    cells = [str(t0), *["1"] * 55, "11", "12", "13", "14", "15", "16"]
+    p = parse(f"{','.join(header[:56])}\n{','.join(cells)}\n".encode(), date(2026, 4, 15), complete=True)
+    got = dict(zip(COLUMNS, p.rows[at("2026-04-15", "00:00")], strict=True))
+    assert [got[c] for c in digi.ADDED_COLUMNS] == [11, 12, 13, 14, 15, 16] and got["temperature_avg_60"] == 1
+
+
 def test_reading_rules() -> None:
     """P2: by name, unknown columns logged, absent ones missing, non-numbers missing, other days and duplicates."""
     day = date(2026, 12, 10)

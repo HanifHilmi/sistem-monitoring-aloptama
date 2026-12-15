@@ -307,6 +307,10 @@ async def recompute_days(conn: AsyncConnection, system: System, days: list[date]
         if params:
             await conn.execute(UPSERT_DAILY, params)
         stored += 1
+    if system.type_code == "AWS":  # its daily values too (FR-DSH-014)
+        from simola.kpi import daily  # it builds on this module
+
+        await daily.store_days(conn, system, days, eval_end)
     return stored
 
 

@@ -96,6 +96,6 @@ async def test_signed_in_users_see_the_suspects_and_long_periods_are_refused(mar
 async def test_the_definitions_version_is_public() -> None:
     async with Browser() as visitor:
         d = (await visitor.get("/api/v1/definitions")).json()
-    # in force from the earliest coverage start: AWS Digi's, 1 Aug 2024, since migration 0016
+    # in force from the earliest coverage start: AWS Digi's, 8 Aug 2024, since migration 0017
     # (WIDB's is 1 May 2025, WIDN's 24 Dec 2025)
-    assert d == {"version": definitions.VERSION, "effective_from": "2024-08-01", "source": definitions.SOURCE}
+    assert d == {"version": definitions.VERSION, "effective_from": "2024-08-08", "source": definitions.SOURCE}

@@ -6,7 +6,8 @@
 - a period without contact: the rows that came later are the LAN or the web app (nothing lost), the minutes without
   rows a power cut or the server stopped; a row with no sensor value is the logger or its sensors down
   (FR-ING-017, D:DIGI-D6);
-- the daily values API (FR-DSH-014): 52.2 mm on 4 December, and 1 November's fault left out (D11);
+- the daily values API (FR-DSH-014): 52.6 mm on 4 December, and 1 November's fault left out (D11);
+- finished days' values are kept in aws_daily and follow the recompute (migration 0017);
 - a refused sign-in is one Problems item of its own (E24, D:DIGI-P7).
 
 The days are the server's real files of 1 November, 4 and 10 December 2026, each with the next day's first rows.
@@ -27,8 +28,8 @@ from simola.api.app import create_app
 from simola.api.deps import clear_registry_cache
 from simola.core.config import get_settings
 from simola.ingestion.digi import SENSOR_COLUMNS, DigiIngestor
+from simola.kpi import daily, outages
 from simola.kpi import engine as kpi
-from simola.kpi import outages
 from simola.registry import System, load_system
 from tests.conftest import FIXTURES
 
@@ -80,7 +81,7 @@ async def test_migration_adds_aws_digi_as_designed(engine: AsyncEngine) -> None:
         "AWS Digi",
     )
     assert system.fetched and not system.aftn and not system.logs
-    assert system.coverage_start == datetime(2024, 8, 1, tzinfo=UTC)
+    assert system.coverage_start == datetime(2024, 8, 8, 2, 23, tzinfo=UTC)  # migration 0017
     assert [c.code for c in system.cdps] == ["SERVER"]
     (site,) = system.sites
     assert (site.code, site.slug, site.name_en) == ("DIGI", "digi", "AWS Digi")
@@ -171,6 +172,46 @@ async def test_contact_gaps_and_the_logger_down(engine: AsyncEngine, tmp_path: P
     assert sum(ola["by_cause"].values()) == ola["availability"]["missing"]
 
 
+async def test_finished_days_values_are_kept_and_follow_the_recompute(
+    engine: AsyncEngine, tmp_path: Path
+) -> None:
+    system = await _digi(engine)
+    await _load(engine, system, tmp_path)
+    now = datetime.now(UTC)
+    end = D4 + timedelta(days=1)
+
+    async with engine.connect() as conn:
+        work = await conn.begin()  # rolled back: the other tests find the database as it was
+        try:
+            await contact.record_fetch(conn, system, system.cdps[0], True, now)
+            await conn.execute(text("DELETE FROM aws_daily"))
+            live = await daily.daily_values(conn, system, D4, end, now)
+            assert live["days"][0]["values"]["rain"] == 52.6
+            # 5 December's recompute keeps 4 December again too: that day closes in 5 December's 00:00 row
+            assert await kpi.recompute_days(conn, system, [date(2026, 12, 5)], now) == 1
+            kept = (await conn.execute(text("SELECT day, rule FROM aws_daily ORDER BY day"))).all()
+            assert [tuple(r) for r in kept] == [
+                (date(2026, 12, 4), daily.RULE),
+                (date(2026, 12, 5), daily.RULE),
+            ]
+            assert await daily.daily_values(conn, system, D4, end, now) == live
+            # it's really the kept answer that is given
+            await conn.execute(
+                text("UPDATE aws_daily SET answer = jsonb_set(answer, '{values,rain}', '1.5')")
+            )
+            got = await daily.daily_values(conn, system, D4, end, now)
+            assert got["days"][0]["values"]["rain"] == 1.5
+            # one kept by older rules, or without its close row, is worked out again
+            await conn.execute(text("UPDATE aws_daily SET rule = rule - 1"))
+            assert await daily.daily_values(conn, system, D4, end, now) == live
+            await conn.execute(
+                text("UPDATE aws_daily SET rule = rule + 1, answer = jsonb_set(answer, '{closed}', 'false')")
+            )
+            assert await daily.daily_values(conn, system, D4, end, now) == live
+        finally:
+            await work.rollback()
+
+
 async def test_daily_values_api(engine: AsyncEngine, tmp_path: Path) -> None:
     system = await _digi(engine)
     await _load(engine, system, tmp_path)
@@ -201,15 +242,18 @@ async def test_daily_values_api(engine: AsyncEngine, tmp_path: Path) -> None:
                 )
             ).json()
             (day,) = d["days"]
-            assert (day["day"], day["values"]["rain"], day["server"]["rain"]) == ("2026-12-04", 52.2, 0.0)
+            assert (day["day"], day["values"]["rain"], day["server"]["rain"]) == ("2026-12-04", 52.6, 0.0)
             assert (day["minutes"], day["expected"], day["closed"]) == (1421, 1440, True)
             assert day["stops"] == [{"from": "20:16", "to": "20:35", "minutes": 19}]
+            assert day["restarts"] == ["20:35"] and day["over"] is True
+            # the level at 4 December's own 00:00 comes with the rows: full, so no evaporation
+            assert day["not_available"] == {"evaporation": {"reason": "pan_full"}}
             n = (
                 await client.get(
                     "/api/v1/systems/DIGI-AWS/daily?from=2026-11-01T00:00:00Z&to=2026-11-02T00:00:00Z"
                 )
             ).json()["days"][0]
-            assert (n["values"]["tmin"], n["left_out"]) == (24.1, 61)
+            assert (n["values"]["tmin"], n["left_out"]) == (24.1, {"temperature": 61})
             refused = await client.get(
                 "/api/v1/systems/WIDN-CAT3/daily?from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z"
             )

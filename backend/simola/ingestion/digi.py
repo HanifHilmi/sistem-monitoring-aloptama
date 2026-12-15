@@ -16,7 +16,7 @@ its DCP [D:DIGI-D1]:
 - **Contact** is recorded on every fetch (``simola.contact``): a failure or a refused sign-in opens a period
   without contact [D:DIGI-D6] [D:DIGI-P7]; when contact returns, the missed days are fetched whole and read again.
 - **History** (D9): a job fetches one day at a time with a pause, so the server is never busy. Days without a file
-  are listed, never invented (E23); coverage moves to the first file when the server has none from 1 August 2024.
+  are listed, never invented (E23); coverage moves to the first file when the server has none from the coverage start on.
 
 A minute with a row counts as data flow (the SLA's "data availability"). A row with no sensor value at all is the
 logger or its sensors down: ``all_missing`` (the logger's own power columns aside, as they were always empty).
@@ -117,6 +117,16 @@ SENSOR_COLUMNS: tuple[str, ...] = (
 COLUMNS: tuple[str, ...] = LOGGER_COLUMNS + SENSOR_COLUMNS
 _SENSOR_IDX = tuple(COLUMNS.index(c) for c in SENSOR_COLUMNS)
 _NAME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}\.csv$")
+# On 15 April 2026 at 00:33 UTC the server began to write these six cells at the end of its rows, under that day's old
+# header. A row with exactly them added is read with their names; any other extra cell makes the row unreadable.
+ADDED_COLUMNS = (
+    "battery_voltage_avg_60",
+    "battery_current_avg_60",
+    "logger_temperature_avg_60",
+    "pv_input_voltage_avg_60",
+    "backup_input_voltage_avg_60",
+    "logger_voltage_avg_60",
+)
 NO_FILE = (204, 404)  # the server's answers for a day without a file (204 seen on 3 August 2024's)
 
 _COLS = ", ".join(COLUMNS)
@@ -191,13 +201,17 @@ def parse(data: bytes, day: date, *, complete: bool) -> ParsedFile:
     index = {name: i for i, name in enumerate(header)}
     out.unknown_columns = tuple(h for h in header[1:] if h not in COLUMNS)
     out.absent_columns = tuple(c for c in COLUMNS if c not in index)
-    where = [index.get(c) for c in COLUMNS]
+    where = {len(header): [index.get(c) for c in COLUMNS]}  # cells in a row -> where each parameter is
+    if not any(c in index for c in ADDED_COLUMNS):
+        longer = index | {c: len(header) + i for i, c in enumerate(ADDED_COLUMNS)}
+        where[len(longer)] = [longer.get(c) for c in COLUMNS]
     start = day_start(day)
     end = start + DAY
     for cells in csv.reader(lines[1:]):
         if not cells or (len(cells) == 1 and not cells[0].strip()):
             continue
-        if len(cells) != len(header):
+        places = where.get(len(cells))
+        if places is None:
             out.unreadable += 1
             continue
         ts = number(cells[0])
@@ -210,7 +224,7 @@ def parse(data: bytes, day: date, *, complete: bool) -> ParsedFile:
             continue
         if minute in out.rows:
             out.duplicates += 1
-        out.rows[minute] = tuple(number(cells[i]) if i is not None else None for i in where)
+        out.rows[minute] = tuple(number(cells[i]) if i is not None else None for i in places)
     return out
 
 
@@ -591,7 +605,8 @@ class DigiIngestor:
     async def _coverage_from_first_file(
         self, first: date, days: list[date], no_file: list[date]
     ) -> datetime | None:
-        """Coverage starts on 1 August 2024, or at the server's earliest file if that is later [D:DIGI-D9]: when
+        """Coverage starts with the first sensor reading, 8 August 2024 [D:DIGI-D13], or at the server's earliest
+        file if that is later [D:DIGI-D9]: when
         the walk began at the coverage start and its first days had no file, coverage moves to the first row of the
         first file found."""
         if first != self.system.coverage_start.date() or not no_file or no_file[0] != first:
