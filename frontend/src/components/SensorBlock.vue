@@ -27,11 +27,12 @@ import GustPanel from './sensors/GustPanel.vue'
 import LightningView from './sensors/LightningView.vue'
 import SkyChart from './sensors/SkyChart.vue'
 import WeatherView from './sensors/WeatherView.vue'
-import Sparkline from './Sparkline.vue'
 import StatusPill from './StatusPill.vue'
 import WindRose from './WindRose.vue'
+import FieldSpark from './sensors/FieldSpark.vue'
 
-// One component as a compact table: one row per field (latest, trend, min, max, mean); a row expands to a chart.
+// One component: a tile per field (latest value, trend over the window with its lowest, highest and mean; a text
+// field's states as shares), no table (UX-013). Selecting a tile opens the field's chart under the tiles.
 const props = defineProps<{
   systemCode: string
   siteSlug: string
@@ -173,10 +174,21 @@ const textLabel = (v: string | null | undefined) =>
   v === null || v === undefined ? '—' : v === '' ? t('sensor.noEvent') : v
 const topState = (f: SeriesField) => f.text?.counts.find((c) => c.value !== '') ?? null
 const avail = computed(() => loader.data.value?.availability)
-// Gust speed and direction are shown as gust events under the table, not as rows.
+// Gust speed and direction are shown as gust events under the tiles, not as tiles.
 const rows = computed(() => (loader.data.value?.fields ?? []).filter((f) => f.chart !== 'gust'))
 // Cloud base 0 means no cloud detected.
 const noCloud = (f: SeriesField) => f.stats.zero_minutes !== undefined && f.stats.last?.value === 0
+// the field whose chart is open, and a text field's states as shares of the window
+const openField = computed(() => rows.value.find((f) => f.code === open.value) ?? null)
+function stateShares(f: SeriesField) {
+  const counts = [...(f.text?.counts ?? [])].sort((a, b) => b.minutes - a.minutes)
+  const total = counts.reduce((n, c) => n + c.minutes, 0) || 1
+  const top = counts
+    .slice(0, 3)
+    .map((c) => ({ value: c.value, label: textLabel(c.value), share: c.minutes / total }))
+  const rest = counts.slice(3).reduce((n, c) => n + c.minutes, 0)
+  return rest ? [...top, { value: '…', label: '…', share: rest / total }] : top
+}
 </script>
 
 <template>
@@ -265,165 +277,168 @@ const noCloud = (f: SeriesField) => f.stats.zero_minutes !== undefined && f.stat
       <button type="button" class="icon-btn" @click="loader.load()">{{ t('common.retry') }}</button>
     </p>
     <div v-else-if="!loader.data.value" class="h-24 animate-pulse bg-sunken" aria-busy="true" />
-    <table v-else class="w-full table-fixed text-xs">
-      <colgroup>
-        <col class="w-[34%] sm:w-[26%]" />
-        <col class="w-[26%] sm:w-[16%]" />
-        <col />
-        <col class="w-[11%] max-sm:hidden" />
-        <col class="w-[11%] max-sm:hidden" />
-        <col class="w-[11%] max-sm:hidden" />
-        <col class="w-7" />
-      </colgroup>
-      <thead class="text-[0.625rem] text-ink-3">
-        <tr>
-          <th class="px-3 py-1 text-left font-normal">{{ t('sensor.field') }}</th>
-          <th class="text-right font-normal">{{ t('sensor.latest') }}</th>
-          <th class="pl-3 text-left font-normal">{{ t('sensor.trend') }}</th>
-          <th class="text-right font-normal max-sm:hidden">{{ t('sensor.min') }}</th>
-          <th class="text-right font-normal max-sm:hidden">{{ t('sensor.max') }}</th>
-          <th class="text-right font-normal max-sm:hidden">{{ t('sensor.mean') }}</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        <template v-for="f in rows" :key="f.code">
-          <tr
-            class="cursor-pointer border-t border-line hover:bg-sunken"
+    <!-- one tile per field, no table (UX-013); a field's chart opens under the tiles -->
+    <div v-else>
+      <ul class="flex flex-wrap gap-px border-b border-line bg-line" data-testid="field-tiles">
+        <li v-for="f in rows" :key="f.code" class="min-w-0 flex-[1_1_15rem] bg-surface">
+          <button
+            type="button"
+            class="flex h-full w-full flex-col gap-1.5 px-3 py-2.5 text-left"
+            :class="
+              open === f.code
+                ? 'bg-accent-soft/70 shadow-[inset_0_-2px_0_var(--s-accent)]'
+                : 'hover:bg-sunken'
+            "
             :aria-expanded="open === f.code"
-            tabindex="0"
             @click="open = open === f.code ? null : f.code"
-            @keydown.enter.prevent="open = open === f.code ? null : f.code"
-            @keydown.space.prevent="open = open === f.code ? null : f.code"
           >
-            <td class="px-3 py-1.5 leading-tight sm:truncate">
-              {{ name(f.code) }}
-              <span class="num text-[0.625rem] text-ink-3"
-                >{{ f.code }}<span v-if="f.mandatory" :title="t('sensor.mandatory')">*</span></span
-              >
-              <span
-                v-if="fieldDetections(f.code).some((d) => d.status !== 'rejected')"
-                class="ml-1 inline-block h-2 w-2 rounded-full align-middle"
-                :class="
-                  fieldDetections(f.code).some((d) => d.status === 'confirmed')
-                    ? 'bg-detect'
-                    : 'border border-dashed border-detect'
-                "
-                :title="t('detections.inWindow')"
-              />
-            </td>
-            <td class="num text-right">
-              <span v-if="noCloud(f)" class="font-medium">{{ t('sensor.noCloud') }}</span>
-              <template v-else-if="f.type === 'numeric'">
-                <span class="text-sm font-semibold">{{ fmt(f.stats.last?.value, f.unit) }}</span>
-                <span class="text-ink-3"> {{ unitLabel(f.unit) }}</span>
-              </template>
-              <span v-else class="font-medium">{{
-                textLabel(f.stats.last?.value as string | undefined)
-              }}</span>
-              <span
-                class="block text-[0.625rem]"
-                :class="stale(f) ? 'font-medium text-warn' : 'text-ink-3'"
-                >{{ hhmm(f.stats.last?.time) }}</span
-              >
-            </td>
-            <td class="pl-3 text-ink-3">
-              <Sparkline v-if="f.series" :values="f.series.v" :width="120" :height="22" class="text-accent" />
-              <span v-else-if="topState(f)" class="block truncate">{{
-                t('sensor.mostFrequent', { state: topState(f)!.value, n: int(topState(f)!.minutes, lc) })
-              }}</span>
-              <span v-else>{{ t('sensor.noEventWindow') }}</span>
-            </td>
-            <td class="num text-right max-sm:hidden">
-              {{ f.type === 'numeric' ? fmt(f.stats.min, f.unit) : '' }}
-            </td>
-            <td class="num text-right max-sm:hidden">
-              {{ f.type === 'numeric' ? fmt(f.stats.max, f.unit) : '' }}
-            </td>
-            <td class="num text-right max-sm:hidden">
-              {{ f.type === 'numeric' ? fmt(f.stats.mean, f.unit) : '' }}
-            </td>
-            <td class="pr-2 text-right text-ink-3" aria-hidden="true">{{ open === f.code ? '▾' : '▸' }}</td>
-          </tr>
-          <tr v-if="open === f.code">
-            <td colspan="7" class="border-t border-line bg-sunken/50 px-3 py-2">
-              <div
-                v-if="auth.isAdmin"
-                class="mb-1.5 flex min-h-7 flex-wrap items-center justify-end gap-2 text-xs"
-                data-testid="flag-toolbar"
-              >
-                <template v-if="selecting">
-                  <span v-if="!selection" class="mr-auto text-ink-2">{{ t('flags.onChart.hint') }}</span>
-                  <span v-else class="num mr-auto font-medium text-flag" role="status">{{
-                    selectionText
-                  }}</span>
-                  <button
-                    v-if="selection"
-                    type="button"
-                    class="btn-primary px-2.5 py-1 text-xs"
-                    @click="confirmFlag"
-                  >
-                    {{ t('flags.onChart.continue') }}
-                  </button>
-                  <button type="button" class="btn px-2.5 py-1 text-xs" @click="selecting = false">
-                    {{ t('flags.onChart.cancel') }}
-                  </button>
+            <span class="flex items-start justify-between gap-2">
+              <span class="min-w-0">
+                <span class="block truncate text-xs text-ink-2">{{ name(f.code) }}</span>
+                <span class="num text-[0.625rem] text-ink-3"
+                  >{{ f.code }}<span v-if="f.mandatory" :title="t('sensor.mandatory')">*</span></span
+                >
+                <span
+                  v-if="fieldDetections(f.code).some((d) => d.status !== 'rejected')"
+                  class="ml-1 inline-block h-2 w-2 rounded-full align-middle"
+                  :class="
+                    fieldDetections(f.code).some((d) => d.status === 'confirmed')
+                      ? 'bg-detect'
+                      : 'border border-dashed border-detect'
+                  "
+                  :title="t('detections.inWindow')"
+                />
+              </span>
+              <span class="num shrink-0 text-right leading-tight">
+                <span v-if="noCloud(f)" class="text-sm font-medium">{{ t('sensor.noCloud') }}</span>
+                <template v-else-if="f.type === 'numeric'">
+                  <span class="text-xl font-semibold">{{ fmt(f.stats.last?.value, f.unit) }}</span>
+                  <span class="text-xs text-ink-3"> {{ unitLabel(f.unit) }}</span>
                 </template>
-                <button v-else type="button" class="btn px-2.5 py-1 text-xs" @click="startFlag(f)">
-                  <span class="flag-hatch h-2.5 w-2.5 rounded-[1px] border border-flag" aria-hidden="true" />
-                  {{ draggable(f) ? t('flags.onChart.select') : t('flags.onChart.selectWindow') }}
-                </button>
-              </div>
-              <div
-                class="grid gap-3"
-                :class="
-                  loader.data.value.wind && (f.code === 'WS' || f.code === 'WD')
-                    ? 'md:grid-cols-[minmax(0,1fr)_16rem]'
-                    : ''
-                "
+                <span v-else class="text-base font-medium">{{
+                  textLabel(f.stats.last?.value as string | undefined)
+                }}</span>
+                <span class="block text-[0.625rem]" :class="stale(f) ? 'font-medium text-warn' : 'text-ink-3'"
+                  >{{ hhmm(f.stats.last?.time) }} UTC</span
+                >
+              </span>
+            </span>
+            <template v-if="f.series && f.type === 'numeric'">
+              <FieldSpark :values="f.series.v" :mean="f.stats.mean" class="text-accent" />
+              <span
+                class="num flex flex-wrap justify-between gap-x-3 text-[0.6875rem] whitespace-nowrap text-ink-3"
               >
-                <SkyChart v-if="f.sky" :field="f" :window="window" :flags="flags" />
-                <WeatherView v-else-if="f.weather" :field="f" :window="window" :flags="flags" />
-                <LightningView v-else-if="f.lightning" :field="f" :window="window" :flags="flags" />
-                <FieldChart
-                  v-else
-                  v-model:selection="selection"
-                  :field="f"
-                  :name="name(f.code)"
-                  :window="window"
-                  :flags="flags"
-                  :detections="fieldDetections(f.code)"
-                  :selecting="selecting"
-                />
-                <div v-if="loader.data.value.wind && (f.code === 'WS' || f.code === 'WD')">
-                  <WindRose :wind="loader.data.value.wind" />
-                </div>
-              </div>
-              <section
-                v-if="flags.length"
-                class="mt-2 border-t border-line pt-2"
-                :aria-label="t('flags.inWindow')"
-              >
-                <h4 class="eyebrow mb-1.5">{{ t('flags.inWindow') }}</h4>
-                <FlagList :flags="flags" :can-edit="auth.isAdmin" @edit="(id) => emit('editFlag', id)" />
-              </section>
-              <section
-                v-if="fieldDetections(f.code).length"
-                class="mt-2 border-t border-line pt-2"
-                :aria-label="t('detections.inWindow')"
-              >
-                <h4 class="eyebrow mb-1.5">{{ t('detections.inWindow') }}</h4>
-                <DetectionList
-                  :detections="fieldDetections(f.code)"
-                  :fields="fields"
-                  :can-review="auth.isAdmin"
-                />
-              </section>
-            </td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
-    <GustPanel v-if="loader.data.value?.wind" :wind="loader.data.value.wind" />
+                <span
+                  ><span aria-hidden="true">○ </span>{{ t('sensor.min') }}
+                  <span class="text-ink-2">{{ fmt(f.stats.min, f.unit) }}</span></span
+                >
+                <span
+                  ><span aria-hidden="true">┄ </span>{{ t('sensor.mean') }}
+                  <span class="text-ink-2">{{ fmt(f.stats.mean, f.unit) }}</span></span
+                >
+                <span
+                  ><span aria-hidden="true">● </span>{{ t('sensor.max') }}
+                  <span class="text-ink-2">{{ fmt(f.stats.max, f.unit) }}</span></span
+                >
+              </span>
+            </template>
+            <template v-else-if="f.text?.counts.length">
+              <span class="flex h-5 w-full overflow-hidden rounded-[2px] bg-empty" aria-hidden="true">
+                <span
+                  v-for="(c, j) in stateShares(f)"
+                  :key="c.value"
+                  class="flex min-w-0 items-center overflow-hidden border-r border-surface px-1 text-[0.625rem] whitespace-nowrap"
+                  :class="
+                    c.value === ''
+                      ? 'bg-line-strong/70 text-ink-2'
+                      : j % 2
+                        ? 'bg-accent/45 text-ink'
+                        : 'bg-accent/80 text-white'
+                  "
+                  :style="{ width: `${c.share * 100}%` }"
+                  >{{ c.share > 0.1 ? c.label : '' }}</span
+                >
+              </span>
+              <span class="truncate text-[0.6875rem] text-ink-3">{{
+                topState(f)
+                  ? t('sensor.mostFrequent', { state: topState(f)!.value, n: int(topState(f)!.minutes, lc) })
+                  : t('sensor.noEventWindow')
+              }}</span>
+            </template>
+            <span v-else class="text-[0.6875rem] text-ink-3">{{ t('sensor.noEventWindow') }}</span>
+          </button>
+        </li>
+      </ul>
+      <div v-for="f in openField ? [openField] : []" :key="f.code" class="bg-sunken/50 px-3 py-2">
+        <div
+          v-if="auth.isAdmin"
+          class="mb-1.5 flex min-h-7 flex-wrap items-center justify-end gap-2 text-xs"
+          data-testid="flag-toolbar"
+        >
+          <template v-if="selecting">
+            <span v-if="!selection" class="mr-auto text-ink-2">{{ t('flags.onChart.hint') }}</span>
+            <span v-else class="num mr-auto font-medium text-flag" role="status">{{ selectionText }}</span>
+            <button
+              v-if="selection"
+              type="button"
+              class="btn-primary px-2.5 py-1 text-xs"
+              @click="confirmFlag"
+            >
+              {{ t('flags.onChart.continue') }}
+            </button>
+            <button type="button" class="btn px-2.5 py-1 text-xs" @click="selecting = false">
+              {{ t('flags.onChart.cancel') }}
+            </button>
+          </template>
+          <button v-else type="button" class="btn px-2.5 py-1 text-xs" @click="startFlag(f)">
+            <span class="flag-hatch h-2.5 w-2.5 rounded-[1px] border border-flag" aria-hidden="true" />
+            {{ draggable(f) ? t('flags.onChart.select') : t('flags.onChart.selectWindow') }}
+          </button>
+        </div>
+        <div
+          class="grid gap-3"
+          :class="
+            loader.data.value.wind && (f.code === 'WS' || f.code === 'WD')
+              ? 'md:grid-cols-[minmax(0,1fr)_16rem]'
+              : ''
+          "
+        >
+          <SkyChart v-if="f.sky" :field="f" :window="window" :flags="flags" />
+          <WeatherView v-else-if="f.weather" :field="f" :window="window" :flags="flags" />
+          <LightningView v-else-if="f.lightning" :field="f" :window="window" :flags="flags" />
+          <FieldChart
+            v-else
+            v-model:selection="selection"
+            :field="f"
+            :name="name(f.code)"
+            :window="window"
+            :flags="flags"
+            :detections="fieldDetections(f.code)"
+            :selecting="selecting"
+          />
+          <div v-if="loader.data.value.wind && (f.code === 'WS' || f.code === 'WD')">
+            <WindRose :wind="loader.data.value.wind" />
+          </div>
+        </div>
+        <section v-if="flags.length" class="mt-2 border-t border-line pt-2" :aria-label="t('flags.inWindow')">
+          <h4 class="eyebrow mb-1.5">{{ t('flags.inWindow') }}</h4>
+          <FlagList :flags="flags" :can-edit="auth.isAdmin" @edit="(id) => emit('editFlag', id)" />
+        </section>
+        <section
+          v-if="fieldDetections(f.code).length"
+          class="mt-2 border-t border-line pt-2"
+          :aria-label="t('detections.inWindow')"
+        >
+          <h4 class="eyebrow mb-1.5">{{ t('detections.inWindow') }}</h4>
+          <DetectionList :detections="fieldDetections(f.code)" :fields="fields" :can-review="auth.isAdmin" />
+        </section>
+      </div>
+    </div>
+    <GustPanel
+      v-if="loader.data.value?.wind"
+      :wind="loader.data.value.wind"
+      :from="window.from"
+      :to="window.to"
+    />
   </section>
 </template>

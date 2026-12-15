@@ -81,6 +81,27 @@ watch(
 )
 const coverage = computed(() => display.systems[systemCode]?.coverage_start.slice(0, 10) ?? '2025-12-24')
 void display.system(systemCode)
+// one % scale for a type's preview, from just under its lowest figure to 100, with the
+// display thresholds marked where they fall inside it
+function scaleOf(p: MandatoryPreview) {
+  const vals = p.sites.flatMap((s) => [s.current.pct, s.proposed.pct]).filter((v): v is number => v !== null)
+  const th = display.thresholds
+  const lo = Math.max(0, Math.floor(Math.min(th.good, ...vals) - 0.5))
+  const x = (v: number) => ((v - lo) / (100 - lo)) * 100
+  const step = 100 - lo > 6 ? 5 : 1
+  const ticks: { v: number; x: number; label: string; threshold: boolean }[] = []
+  for (let v = Math.ceil(lo / step) * step; v <= 100; v += step)
+    ticks.push({ v, x: x(v), label: String(v), threshold: v === th.good || v === th.warning })
+  for (const v of [th.good, th.warning])
+    if (v > lo && !ticks.some((tk) => tk.v === v))
+      ticks.push({ v, x: x(v), label: String(v), threshold: true })
+  return { lo, x, ticks }
+}
+const xOf = (p: MandatoryPreview, v: number | null) => (v === null ? 0 : scaleOf(p).x(v))
+function segment(p: MandatoryPreview, a: number | null, b: number | null) {
+  const [l, r] = [xOf(p, a), xOf(p, b)].sort((u, w) => u - w)
+  return { left: `${l}%`, width: `${r! - l!}%` }
+}
 const level = (a: { pct: number | null; missing: number }) => LEVEL_TEXT[figureLevel(a, display.thresholds)]
 </script>
 
@@ -145,24 +166,67 @@ const level = (a: { pct: number | null; missing: number }) => LEVEL_TEXT[figureL
             {{ t('mandatory.previewLoading') }}
           </p>
           <p v-else-if="preview[m.type] === 'error'" class="text-warn">{{ t('common.error') }}</p>
-          <table v-else class="w-full max-w-md">
-            <thead class="text-left text-ink-3">
-              <tr>
-                <th class="py-1 font-medium">{{ t('mandatory.site') }}</th>
-                <th class="py-1 text-right font-medium">{{ t('mandatory.now') }}</th>
-                <th class="py-1 text-right font-medium">{{ t('mandatory.after') }}</th>
-              </tr>
-            </thead>
-            <tbody class="num">
-              <tr v-for="s in (preview[m.type] as MandatoryPreview).sites" :key="s.slug">
-                <td class="py-1 font-sans text-ink-2">{{ s.name[lc] }}</td>
-                <td class="py-1 text-right" :class="level(s.current)">{{ pct(s.current.pct, lc) }} %</td>
-                <td class="py-1 text-right font-semibold" :class="level(s.proposed)">
-                  {{ pct(s.proposed.pct, lc) }} %
-                </td>
-              </tr>
-            </tbody>
-          </table>
+          <!-- each site's availability now (hollow) and after the change (filled) on one % scale, with the display
+               thresholds (UX-013) -->
+          <div v-else class="flex max-w-xl flex-col gap-1" data-testid="mandatory-preview">
+            <div class="grid grid-cols-[minmax(5rem,7.5rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
+              <span />
+              <span class="relative h-4 text-[0.625rem] text-ink-3" aria-hidden="true">
+                <span
+                  v-for="tk in scaleOf(preview[m.type] as MandatoryPreview).ticks"
+                  :key="tk.v"
+                  class="num absolute -translate-x-1/2"
+                  :class="tk.v === 100 ? '-translate-x-full' : ''"
+                  :style="{ left: `${tk.x}%` }"
+                  >{{ tk.label }}</span
+                >
+              </span>
+              <span class="text-right text-[0.625rem] text-ink-3">%</span>
+              <template v-for="s in (preview[m.type] as MandatoryPreview).sites" :key="s.slug">
+                <span class="truncate text-ink-2">{{ s.name[lc] }}</span>
+                <span class="relative h-6 rounded-[2px] bg-sunken" aria-hidden="true">
+                  <span
+                    v-for="tk in scaleOf(preview[m.type] as MandatoryPreview).ticks.filter(
+                      (x) => x.threshold,
+                    )"
+                    :key="tk.v"
+                    class="absolute inset-y-0 border-l border-dashed border-line-strong"
+                    :style="{ left: `${tk.x}%` }"
+                  />
+                  <span
+                    class="absolute top-1/2 h-0.5 -translate-y-1/2 bg-ink-3"
+                    :style="segment(preview[m.type] as MandatoryPreview, s.current.pct, s.proposed.pct)"
+                  />
+                  <span
+                    class="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-ink-2 bg-surface"
+                    :style="{ left: `${xOf(preview[m.type] as MandatoryPreview, s.current.pct)}%` }"
+                  />
+                  <span
+                    class="absolute top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent ring-2 ring-surface"
+                    :style="{ left: `${xOf(preview[m.type] as MandatoryPreview, s.proposed.pct)}%` }"
+                  />
+                </span>
+                <span class="num text-right whitespace-nowrap">
+                  <span :class="level(s.current)">{{ pct(s.current.pct, lc) }}</span>
+                  <span class="text-ink-3"> → </span>
+                  <span class="font-semibold" :class="level(s.proposed)">{{ pct(s.proposed.pct, lc) }}</span>
+                </span>
+              </template>
+            </div>
+            <p class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-3">
+              <span class="flex items-center gap-1.5"
+                ><span class="h-2.5 w-2.5 rounded-full border-2 border-ink-2" />{{ t('mandatory.now') }}</span
+              >
+              <span class="flex items-center gap-1.5"
+                ><span class="h-2.5 w-2.5 rounded-full bg-accent" />{{ t('mandatory.afterChange') }}</span
+              >
+              <span class="flex items-center gap-1.5"
+                ><span class="h-2.5 w-0 border-l border-dashed border-line-strong" />{{
+                  t('mandatory.thresholds')
+                }}</span
+              >
+            </p>
+          </div>
           <p class="text-ink-3">{{ t('mandatory.applies') }}</p>
           <p v-if="error[m.type]" class="text-bad">
             {{ error[m.type] === 'job_running' ? t('jobs.error.running') : t('common.error') }}

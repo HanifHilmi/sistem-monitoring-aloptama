@@ -75,6 +75,26 @@ function digiRoute(rest: string, q: URLSearchParams, from: number, to: number, n
   return json({ code: 'not_found', title: 'Not found', status: 404 }, 404)
 }
 
+/** A file reader on the health page (sample): its newest record some minutes ago. */
+function fileFeed(
+  cdp: string,
+  dir: string,
+  lagMin: number,
+  now: number,
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    cdp,
+    available: true,
+    lag_min: lagMin,
+    last_record_time: new Date(now - lagMin * 60_000).toISOString(),
+    parse_warnings: 0,
+    path: `/mnt/${cdp.toLowerCase()}/${dir}`,
+    last_error: null,
+    ...extra,
+  }
+}
+
 function route(url: URL, method: string, body: unknown): Response {
   const now = Date.now()
   const p = url.pathname.replace(/^\/api\/v1/, '')
@@ -262,6 +282,33 @@ function route(url: URL, method: string, body: unknown): Response {
             last_error: null,
           })),
           cdps: data.status(now).cdps.map((c) => ({ ...c, address: '192.0.2.10' })),
+          // the file readers (R3.1, R3.2, R3.12): alarm rows and reports come only when something happens; AFTN
+          // only from CDP1 [D:AFTN-D9]; CDP2's report share has dropped, so one feed shows an error
+          alarm_files: ['CDP1', 'CDP2'].map((cdp) => fileFeed(cdp, 'alarms', 47, now)),
+          report_files: [
+            fileFeed('CDP1', 'reports', 14, now, { parse_warnings: 2 }),
+            fileFeed('CDP2', 'reports', 95, now, {
+              available: false,
+              last_error: "[Errno 116] Stale file handle: '/mnt/cdp2/reports'",
+            }),
+          ],
+          aftn_files: [fileFeed('CDP1', 'aftn', 14, now)],
+        },
+        {
+          // WIDB: its AWOS web page, fetched over Tailscale (FR-ING-016)
+          code: widb.SYSTEM.code,
+          ingestion: widb.status(now).ingestion.map((i) => ({
+            ...i,
+            parse_warnings: 0,
+            oldest_file_date: '2026-11-20',
+            path: null,
+            last_error: null,
+          })),
+          fetch: widb.status(now).ingestion.map((i) => ({
+            ...fileFeed('CDP1', 'fetch', i.lag_min ?? 1, now),
+            path: 'http://awos-tambelan/',
+          })),
+          cdps: widb.status(now).cdps.map((c) => ({ ...c, address: '198.51.100.20' })),
         },
       ],
     })

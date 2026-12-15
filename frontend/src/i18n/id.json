@@ -45,7 +45,11 @@
     "durH": "{h} jam",
     "durHM": "{h} jam {m} mnt",
     "durM": "{m} mnt",
-    "minUnit": "mnt"
+    "minUnit": "mnt",
+    "previous": "Sebelumnya",
+    "next": "Berikutnya",
+    "nOfM": "{i} dari {n}",
+    "durD": "{d} hari"
   },
   "period": {
     "label": "Periode",
@@ -115,19 +119,13 @@
       "d": "Deteksi terkonfirmasi",
       "s": "Valid, suspek"
     },
-    "intervals": "Rentang yang hilang, terpanjang dulu",
     "noIntervals": "Tidak ada menit yang hilang pada hari ini.",
-    "from": "Dari",
-    "to": "Sampai",
-    "minutes": "Menit",
-    "cause": "Penyebab",
     "causeName": {
       "field_missing": "Field wajib hilang",
       "no_data": "Tidak ada data",
       "flagged": "Ditandai",
       "detection": "Deteksi terkonfirmasi"
     },
-    "more": "{n} rentang lainnya",
     "openCharts": "Buka grafik sensor hari ini",
     "flagsTitle": "Penanda pada hari ini",
     "selectMinutes": "Tandai menit",
@@ -136,7 +134,15 @@
     "detectionsTitle": "Deteksi pada hari ini",
     "alarmRaised": "alarm muncul",
     "alarmsTitle": "Alarm AWOS pada hari ini",
-    "moreAlarms": "{n} lainnya di riwayat alarm"
+    "moreAlarms": "{n} lainnya di riwayat alarm",
+    "lanes": {
+      "title": "Waktu hilang per penyebab, 00–24 UTC",
+      "hint": "Arahkan atau pilih rentang untuk melihat rinciannya.",
+      "total": "Total",
+      "count": "{n} rentang",
+      "longest": "terpanjang",
+      "pinned": "dipilih"
+    }
   },
   "outages": {
     "title": "Gangguan, terlama dulu",
@@ -260,9 +266,6 @@
       "strong": "20–30 kt",
       "gale": "≥ 30 kt"
     },
-    "field": "Field",
-    "latest": "Terbaru",
-    "trend": "Tren",
     "min": "Min",
     "max": "Maks",
     "mean": "Rata-rata",
@@ -289,7 +292,6 @@
     "lastAlarm": "Baris alarm terakhir",
     "reportFiles": "Berkas laporan",
     "lastReport": "Laporan terakhir",
-    "source": "Sumber",
     "available": "Tersedia",
     "lag": "Tertinggal",
     "lastRecord": "Rekaman terakhir",
@@ -303,12 +305,24 @@
     "noBackups": "Belum ada cadangan",
     "jobs": "Pekerjaan",
     "noJobs": "Tidak ada pekerjaan",
-    "yes": "Ya",
-    "no": "Tidak",
     "aftnFiles": "Log AFTN",
     "lastAftn": "Pesan terakhir",
     "fetch": "Halaman web AWOS (diambil lewat Tailscale)",
-    "lastFetch": "Pengambilan berhasil terakhir"
+    "lastFetch": "Pengambilan berhasil terakhir",
+    "feeds": {
+      "hint": "Waktu sejak rekaman terbaru tiap aliran, skala log. Data per menit dianggap berhenti setelah {n} menit (tanda putus-putus); berkas alarm, laporan dan AFTN hanya ditulis bila ada kejadian.",
+      "kind": {
+        "data": "Data per menit",
+        "fetch": "Halaman web AWOS"
+      },
+      "unavailable": "Tidak tersedia",
+      "behind": "Tertinggal",
+      "underMinute": "< 1 mnt",
+      "warnings": "{n} peringatan parsing",
+      "errorMark": "galat",
+      "error": "Galat terakhir",
+      "none": "Tidak ada aliran yang dilaporkan."
+    }
   },
   "overview": {
     "title": "Dasbor",
@@ -374,8 +388,8 @@
     "lasted": "Durasi",
     "max": "Maks",
     "from": "Dari",
-    "all": "Tampilkan semua {n}",
-    "fewer": "Tampilkan lebih sedikit"
+    "hint": "Setiap batang adalah satu kejadian gust: tingginya gust terkuat, lebarnya durasinya; panah menunjukkan arah tiupannya.",
+    "strongestShort": "terkuat"
   },
   "sky": {
     "chartLabel": "Lapisan awan menurut ketinggian dan tutupan dari waktu ke waktu",
@@ -543,7 +557,6 @@
   "users": {
     "subtitle": "Teknisi sebagai Admin; kepala stasiun sebagai Pemantau. Akun tidak pernah dihapus: nonaktifkan saja.",
     "new": "Pengguna baru",
-    "name": "Nama",
     "role": "Peran",
     "status": "Status",
     "lastLogin": "Terakhir masuk",
@@ -582,7 +595,10 @@
       "last_admin": "SIMOLA memerlukan setidaknya satu Admin aktif.",
       "own_account": "Anda tidak dapat menonaktifkan atau menurunkan peran akun Anda sendiri."
     },
-    "temporary": "Kata sandi sementara"
+    "temporary": "Kata sandi sementara",
+    "summary": "{active} aktif · {admins} Admin · {viewers} Viewer · {inactive} nonaktif",
+    "ago": "{d} lalu",
+    "days": "{n} hari"
   },
   "audit": {
     "subtitle": "Setiap masuk dan setiap perubahan: siapa, kapan, dan apa yang berubah. Entri tidak dapat diubah atau dihapus.",
@@ -595,7 +611,6 @@
     "all": "Semua",
     "empty": "Tidak ada entri untuk filter ini.",
     "system": "sistem",
-    "field": "Field",
     "before": "Sebelum",
     "after": "Sesudah",
     "source": "Dari alamat",
@@ -834,13 +849,13 @@
     "optional": "opsional",
     "previewTitle": "Bulan ini dengan perubahan",
     "previewLoading": "Menghitung…",
-    "site": "Situs",
     "now": "Sekarang",
-    "after": "Sesudah",
     "applies": "Berlaku untuk semua periode sejak data dimulai. Penghitungan ulang memakan beberapa menit dan dicatat di log audit.",
     "save": "Simpan dan hitung ulang",
     "saved": "Tersimpan. Angka sedang dihitung ulang:",
-    "jobLink": "pekerjaan #{id}"
+    "jobLink": "pekerjaan #{id}",
+    "afterChange": "sesudah perubahan",
+    "thresholds": "garis putus: ambang tampilan"
   },
   "components": {
     "title": "Komponen",
@@ -921,10 +936,6 @@
       "note": "Catatan",
       "noteHint": "Apa yang salah dan apa yang dilakukan. Hanya ditampilkan untuk pengguna yang masuk.",
       "effect": "Pengaruh pada angka",
-      "colComponent": "Komponen",
-      "colRange": "Dalam rentang",
-      "colLost": "Menjadi hilang",
-      "colAlready": "Sudah hilang",
       "effectSummary": "Tidak ada menit valid yang berubah. Angka untuk {days} tetap dihitung ulang. | {lost} menit valid akan dihitung hilang. Angka untuk {days} akan dihitung ulang, biasanya dalam satu menit. | {lost} menit valid akan dihitung hilang. Angka untuk {days} akan dihitung ulang, biasanya dalam satu menit.",
       "effectAlready": "Menit yang sudah hilang (tanpa data, field hilang, atau penanda lain) tidak dihitung dua kali.",
       "save": "Tandai data",
@@ -937,7 +948,10 @@
       "saved": "Penanda #{id} disimpan.",
       "removed": "Penanda #{id} dihapus.",
       "recalc": "Angka untuk {days} sedang dihitung ulang:",
-      "done": "Selesai"
+      "done": "Selesai",
+      "effectLost": "valid sekarang, akan dihitung hilang",
+      "effectNone": "tidak dihitung",
+      "effectInRange": "{n} mnt dalam rentang"
     },
     "error": {
       "no_components": "Pilih minimal satu komponen.",
@@ -1327,14 +1341,6 @@
     "newestFirst": "Terbaru dulu",
     "oldestFirst": "Terlama dulu",
     "noneInPeriod": "Tidak ada perubahan alarm yang cocok dengan filter ini.",
-    "col": {
-      "time": "Waktu (UTC)",
-      "change": "Perubahan",
-      "alarm": "Alarm",
-      "place": "Lokasi",
-      "state": "Status AWOS",
-      "cdps": "CDP"
-    },
     "more": "Tampilkan lagi ({n} tersisa)",
     "atSite": "Alarm AWOS aktif",
     "chip": "{n} alarm AWOS | {n} alarm AWOS",
@@ -1350,7 +1356,9 @@
       "saved": "Tersimpan",
       "note": "Setiap perubahan tercatat di log audit."
     },
-    "subtitleOne": "Yang dilaporkan AWOS tentang dirinya sendiri, dibaca dari berkas alarm CDP-nya. Alarm dikonfirmasi di AWOS, bukan di sini."
+    "subtitleOne": "Yang dilaporkan AWOS tentang dirinya sendiri, dibaca dari berkas alarm CDP-nya. Alarm dikonfirmasi di AWOS, bukan di sini.",
+    "dayChanges": "{n} perubahan",
+    "dayRaised": "{n} muncul"
   },
   "reports": {
     "title": "METAR, MET REPORT dan TAF",
@@ -1521,10 +1529,10 @@
     "mandatory": {
       "title": "Field wajib saat ini",
       "intro": "Sebuah sensor dihitung tersedia pada suatu menit hanya bila setiap field wajibnya berisi nilai. Inilah field wajib hari ini. Admin dapat mengubahnya; angka kemudian dihitung ulang dan perubahannya tercatat di log audit.",
-      "sensor": "Sensor",
       "required": "Wajib",
       "other": "Field lain yang dilaporkan",
-      "dcp": "Rekaman gabungan dan field mana pun dari sensor lain di lokasi itu"
+      "dcp": "Rekaman gabungan dan field mana pun dari sensor lain di lokasi itu",
+      "legend": "✓ wajib: menentukan apakah satu menit valid · ○ dilaporkan, tidak menentukan"
     },
     "changes": {
       "title": "Hal lain yang mengubah angka",
@@ -1611,8 +1619,6 @@
     "inFile": "Isi berkas",
     "statuses": "Kolom status berisi salah satu dari: {list}. Menit sebelum awal cakupan, di luar masa operasi, atau yang belum lewat bernilai not_counted.",
     "col": {
-      "header": "Kolom",
-      "meaning": "Arti",
       "example": "Contoh",
       "date_utc": "Hari UTC (00.00–24.00 UTC).",
       "scope": "Yang dihitung baris ini: system (SLA), cdp (uptime), site (lokasi) atau component (sensor).",
@@ -1678,6 +1684,12 @@
       "period_too_long": "Periode ini terlalu panjang untuk satu berkas.",
       "other": "Berkas tidak dapat dibuat. Coba lagi; bila terus gagal, beri tahu Admin.",
       "report_busy": "Laporan lain sedang disusun. Coba lagi dalam satu menit."
+    },
+    "ribbon": {
+      "hint": "Kolom berkas sesuai urutannya. Pilih kolom untuk melihat arti dan contohnya.",
+      "position": "Kolom {i} dari {n}",
+      "lead": "Waktu dan lokasi",
+      "trailer": "Di akhir"
     }
   },
   "parts": {

@@ -28,6 +28,37 @@ const sorted = computed(() =>
     (a, b) => Number(b.active) - Number(a.active) || a.display_name.localeCompare(b.display_name),
   ),
 )
+// what a card shows
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('')
+const summary = computed(() => {
+  const list = loader.data.value ?? []
+  const on = list.filter((u) => u.active)
+  return {
+    active: on.length,
+    admins: on.filter((u) => u.role === 'admin').length,
+    viewers: on.filter((u) => u.role === 'viewer').length,
+    inactive: list.length - on.length,
+  }
+})
+function statusOf(u: UserRow): { mark: string; text: string; tone: string } {
+  if (!u.active) return { mark: '○', text: t('users.inactive'), tone: 'text-ink-3' }
+  if (locked(u))
+    return { mark: '⏸', text: t('users.locked', { time: formatUtc(u.locked_until) }), tone: 'text-warn' }
+  if (u.password_temporary) return { mark: '!', text: t('users.temporary'), tone: 'text-ink-2' }
+  return { mark: '✓', text: t('users.active'), tone: 'text-ok' }
+}
+function ago(iso: string): string {
+  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000))
+  if (min < 60) return t('common.durM', { m: min })
+  if (min < 48 * 60) return t('common.durH', { h: Math.round(min / 60) })
+  return t('users.days', { n: Math.round(min / 1440) })
+}
 const locked = (u: UserRow) => u.locked_until !== null && Date.parse(u.locked_until) > Date.now()
 
 function openNew() {
@@ -127,63 +158,63 @@ const errorText = (code: string) =>
 
     <p v-if="loader.error.value" class="text-sm text-warn" role="alert">{{ t('common.error') }}</p>
     <div v-else-if="!loader.data.value" class="h-40 animate-pulse rounded-lg bg-sunken" aria-busy="true" />
-    <div v-else class="overflow-hidden rounded-lg border border-line bg-surface">
-      <table class="w-full text-sm">
-        <thead class="hidden border-b border-line text-left text-xs text-ink-3 sm:table-header-group">
-          <tr>
-            <th class="px-4 py-2 font-medium">{{ t('users.name') }}</th>
-            <th class="px-4 py-2 font-medium">{{ t('users.role') }}</th>
-            <th class="px-4 py-2 font-medium">{{ t('users.status') }}</th>
-            <th class="px-4 py-2 font-medium">{{ t('users.lastLogin') }}</th>
-            <th class="px-4 py-2">
-              <span class="sr-only">{{ t('users.edit') }}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="u in sorted"
-            :key="u.id"
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3 last:border-0 sm:table-row sm:px-0 sm:py-0"
-            :class="u.active ? '' : 'text-ink-3'"
-          >
-            <td class="w-full sm:w-auto sm:px-4 sm:py-2.5">
-              <span class="font-medium" :class="u.active ? 'text-ink' : ''">{{ u.display_name }}</span>
-              <span v-if="u.id === auth.me?.id" class="ml-1.5 text-xs text-ink-3"
-                >({{ t('users.you') }})</span
-              >
-              <span class="block text-xs text-ink-3"
-                >{{ u.username }}{{ u.email ? ` · ${u.email}` : '' }}</span
-              >
-            </td>
-            <td class="sm:px-4 sm:py-2.5">
-              <span
-                class="rounded px-1.5 py-0.5 text-xs"
-                :class="u.role === 'admin' ? 'bg-accent-soft text-accent' : 'bg-sunken text-ink-2'"
-                >{{ t(`role.${u.role}`) }}</span
-              >
-            </td>
-            <td class="text-xs sm:px-4 sm:py-2.5">
-              <span v-if="!u.active">{{ t('users.inactive') }}</span>
-              <span v-else-if="locked(u)" class="text-warn">{{
-                t('users.locked', { time: formatUtc(u.locked_until) })
-              }}</span>
-              <span v-else-if="u.password_temporary" class="text-ink-2">{{ t('users.temporary') }}</span>
-              <span v-else class="text-ink-2">{{ t('users.active') }}</span>
-            </td>
-            <td class="text-xs text-ink-3 sm:px-4 sm:py-2.5">
-              <span class="sm:hidden">{{ t('users.lastLogin') }}: </span
-              ><span class="num">{{ u.last_login_at ? formatUtc(u.last_login_at) : t('users.never') }}</span>
-            </td>
-            <td class="ml-auto sm:px-4 sm:py-2.5 sm:text-right">
-              <button type="button" class="btn py-1 text-xs" @click="openEdit(u)">
-                {{ t('users.edit') }}
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <!-- one card per account (UX-013) -->
+    <template v-else>
+      <p class="num text-xs text-ink-2" data-testid="users-summary">{{ t('users.summary', summary) }}</p>
+      <ul class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="user-cards">
+        <li
+          v-for="u in sorted"
+          :key="u.id"
+          class="flex flex-col gap-3 rounded-lg border bg-surface p-4"
+          :class="u.active ? 'border-line' : 'border-dashed border-line-strong bg-transparent'"
+        >
+          <div class="flex items-start gap-3">
+            <span
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
+              :class="u.active ? 'bg-accent-soft text-accent' : 'bg-sunken text-ink-3'"
+              aria-hidden="true"
+              >{{ initials(u.display_name) }}</span
+            >
+            <div class="min-w-0 flex-1">
+              <p class="truncate font-medium" :class="u.active ? 'text-ink' : 'text-ink-2'">
+                {{ u.display_name }}
+                <span v-if="u.id === auth.me?.id" class="text-xs font-normal text-ink-3"
+                  >({{ t('users.you') }})</span
+                >
+              </p>
+              <p class="truncate text-xs text-ink-3">{{ u.username }}{{ u.email ? ` · ${u.email}` : '' }}</p>
+            </div>
+            <span
+              class="shrink-0 rounded px-1.5 py-0.5 text-xs"
+              :class="u.role === 'admin' ? 'bg-accent-soft text-accent' : 'bg-sunken text-ink-2'"
+              >{{ t(`role.${u.role}`) }}</span
+            >
+          </div>
+          <dl class="grid grid-cols-2 gap-3 border-t border-line pt-3 text-xs">
+            <div class="min-w-0">
+              <dt class="text-[0.6875rem] text-ink-3">{{ t('users.status') }}</dt>
+              <dd class="mt-0.5 flex items-start gap-1.5" :class="statusOf(u).tone">
+                <span aria-hidden="true" class="w-3 shrink-0 text-center">{{ statusOf(u).mark }}</span>
+                <span class="min-w-0">{{ statusOf(u).text }}</span>
+              </dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-[0.6875rem] text-ink-3">{{ t('users.lastLogin') }}</dt>
+              <dd class="mt-0.5">
+                <template v-if="u.last_login_at">
+                  <span class="text-ink-2">{{ t('users.ago', { d: ago(u.last_login_at) }) }}</span>
+                  <span class="num block text-[0.6875rem] text-ink-3">{{ formatUtc(u.last_login_at) }}</span>
+                </template>
+                <span v-else class="text-ink-3">{{ t('users.never') }}</span>
+              </dd>
+            </div>
+          </dl>
+          <button type="button" class="btn mt-auto self-end py-1 text-xs" @click="openEdit(u)">
+            {{ t('users.edit') }}
+          </button>
+        </li>
+      </ul>
+    </template>
 
     <SidePanel
       :open="panel !== null"

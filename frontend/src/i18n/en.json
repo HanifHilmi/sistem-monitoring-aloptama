@@ -45,7 +45,11 @@
     "durH": "{h} h",
     "durHM": "{h} h {m} min",
     "durM": "{m} min",
-    "minUnit": "min"
+    "minUnit": "min",
+    "previous": "Previous",
+    "next": "Next",
+    "nOfM": "{i} of {n}",
+    "durD": "{d} d"
   },
   "period": {
     "label": "Period",
@@ -115,19 +119,13 @@
       "d": "Confirmed detection",
       "s": "Valid, suspect"
     },
-    "intervals": "Lost intervals, longest first",
     "noIntervals": "No minute lost on this day.",
-    "from": "From",
-    "to": "To",
-    "minutes": "Min",
-    "cause": "Cause",
     "causeName": {
       "field_missing": "Mandatory field missing",
       "no_data": "No data",
       "flagged": "Flagged",
       "detection": "Confirmed detection"
     },
-    "more": "{n} more intervals",
     "openCharts": "Open this day's sensor charts",
     "flagsTitle": "Flags on this day",
     "selectMinutes": "Flag minutes",
@@ -136,7 +134,15 @@
     "detectionsTitle": "Detections on this day",
     "alarmRaised": "alarm raised",
     "alarmsTitle": "AWOS alarms this day",
-    "moreAlarms": "{n} more in the alarm history"
+    "moreAlarms": "{n} more in the alarm history",
+    "lanes": {
+      "title": "Lost time by cause, 00–24 UTC",
+      "hint": "Point at or select a range for its details.",
+      "total": "Total",
+      "count": "{n} range | {n} ranges",
+      "longest": "longest",
+      "pinned": "selected"
+    }
   },
   "outages": {
     "title": "Outages, longest first",
@@ -260,9 +266,6 @@
       "strong": "20–30 kt",
       "gale": "≥ 30 kt"
     },
-    "field": "Field",
-    "latest": "Latest",
-    "trend": "Trend",
     "min": "Min",
     "max": "Max",
     "mean": "Mean",
@@ -289,7 +292,6 @@
     "lastAlarm": "Last alarm row",
     "reportFiles": "Report files",
     "lastReport": "Last report",
-    "source": "Source",
     "available": "Available",
     "lag": "Lag",
     "lastRecord": "Last record",
@@ -303,12 +305,24 @@
     "noBackups": "No backups yet",
     "jobs": "Jobs",
     "noJobs": "No jobs",
-    "yes": "Yes",
-    "no": "No",
     "aftnFiles": "AFTN logs",
     "lastAftn": "Last message filed",
     "fetch": "AWOS web page (fetched over Tailscale)",
-    "lastFetch": "Last successful fetch"
+    "lastFetch": "Last successful fetch",
+    "feeds": {
+      "hint": "Time since each feed's newest record, on a log scale. Minute data counts as stopped after {n} minutes (the dashed mark); alarm, report and AFTN files are written only when something happens.",
+      "kind": {
+        "data": "Minute data",
+        "fetch": "AWOS web page"
+      },
+      "unavailable": "Not available",
+      "behind": "Behind",
+      "underMinute": "< 1 min",
+      "warnings": "{n} parse warning | {n} parse warnings",
+      "errorMark": "error",
+      "error": "Last error",
+      "none": "No feed reported."
+    }
   },
   "overview": {
     "title": "Dashboard",
@@ -374,8 +388,8 @@
     "lasted": "Lasted",
     "max": "Max",
     "from": "From",
-    "all": "Show all {n}",
-    "fewer": "Show fewer"
+    "hint": "Each bar is one gust event: as tall as its strongest gust, as wide as it lasted; the arrow shows the way it blew.",
+    "strongestShort": "strongest"
   },
   "sky": {
     "chartLabel": "Cloud layers by height and coverage over time",
@@ -543,7 +557,6 @@
   "users": {
     "subtitle": "Technicians are Admins; the station head is a Viewer. Accounts are never deleted: deactivate them instead.",
     "new": "New user",
-    "name": "Name",
     "role": "Role",
     "status": "Status",
     "lastLogin": "Last sign-in",
@@ -582,7 +595,10 @@
       "last_admin": "SIMOLA needs at least one active Admin.",
       "own_account": "You can't deactivate or demote your own account."
     },
-    "temporary": "Temporary password"
+    "temporary": "Temporary password",
+    "summary": "{active} active · {admins} Admin · {viewers} Viewer · {inactive} inactive",
+    "ago": "{d} ago",
+    "days": "{n} days"
   },
   "audit": {
     "subtitle": "Every sign-in and every change: who, when and what changed. Entries can't be edited or deleted.",
@@ -595,7 +611,6 @@
     "all": "All",
     "empty": "No entries for this filter.",
     "system": "system",
-    "field": "Field",
     "before": "Before",
     "after": "After",
     "source": "From address",
@@ -834,13 +849,13 @@
     "optional": "optional",
     "previewTitle": "This month with the change",
     "previewLoading": "Calculating…",
-    "site": "Site",
     "now": "Now",
-    "after": "After",
     "applies": "Applies to every period since data began. The recompute takes a few minutes and is recorded in the audit log.",
     "save": "Save and recompute",
     "saved": "Saved. Figures are being recomputed:",
-    "jobLink": "job #{id}"
+    "jobLink": "job #{id}",
+    "afterChange": "after the change",
+    "thresholds": "dashed lines: display thresholds"
   },
   "components": {
     "title": "Components",
@@ -921,10 +936,6 @@
       "note": "Note",
       "noteHint": "What was wrong and what was done. Shown to signed-in users only.",
       "effect": "Effect on the figures",
-      "colComponent": "Component",
-      "colRange": "In range",
-      "colLost": "Becomes lost",
-      "colAlready": "Already lost",
       "effectSummary": "No valid minute changes. Figures for {days} are recalculated anyway. | {lost} valid minute will count as lost. Figures for {days} will be recalculated, usually within a minute. | {lost} valid minutes will count as lost. Figures for {days} will be recalculated, usually within a minute.",
       "effectAlready": "Minutes already lost (no data, a missing field or another flag) are not counted twice.",
       "save": "Flag data",
@@ -937,7 +948,10 @@
       "saved": "Flag #{id} saved.",
       "removed": "Flag #{id} removed.",
       "recalc": "Figures for {days} are being recalculated:",
-      "done": "Done"
+      "done": "Done",
+      "effectLost": "valid now, will count as lost",
+      "effectNone": "not counted",
+      "effectInRange": "{n} min in the range"
     },
     "error": {
       "no_components": "Pick at least one component.",
@@ -1327,14 +1341,6 @@
     "newestFirst": "Newest first",
     "oldestFirst": "Oldest first",
     "noneInPeriod": "No alarm changes match these filters.",
-    "col": {
-      "time": "Time (UTC)",
-      "change": "Change",
-      "alarm": "Alarm",
-      "place": "Place",
-      "state": "AWOS state",
-      "cdps": "CDPs"
-    },
     "more": "Show more ({n} left)",
     "atSite": "Active AWOS alarms",
     "chip": "{n} AWOS alarm | {n} AWOS alarms",
@@ -1350,7 +1356,9 @@
       "saved": "Saved",
       "note": "Every change is in the audit log."
     },
-    "subtitleOne": "What the AWOS reported about itself, read from its CDP's alarm files. Alarms are acknowledged on the AWOS, not here."
+    "subtitleOne": "What the AWOS reported about itself, read from its CDP's alarm files. Alarms are acknowledged on the AWOS, not here.",
+    "dayChanges": "{n} change | {n} changes",
+    "dayRaised": "{n} raised"
   },
   "reports": {
     "title": "METAR, MET REPORT and TAF",
@@ -1521,10 +1529,10 @@
     "mandatory": {
       "title": "Mandatory fields now",
       "intro": "A sensor counts as available in a minute only when every one of its mandatory fields has a value. These are the mandatory fields today. An Admin can change them; the figures are then worked out again and the change is recorded in the audit log.",
-      "sensor": "Sensor",
       "required": "Mandatory",
       "other": "Other fields it reports",
-      "dcp": "The merged record and any field of another sensor at the site"
+      "dcp": "The merged record and any field of another sensor at the site",
+      "legend": "✓ mandatory: decides whether a minute is valid · ○ reported, not deciding"
     },
     "changes": {
       "title": "What else changes a figure",
@@ -1611,8 +1619,6 @@
     "inFile": "What’s in the file",
     "statuses": "A status column says one of: {list}. Minutes before the coverage start, out of service or not over yet are not_counted.",
     "col": {
-      "header": "Column",
-      "meaning": "Meaning",
       "example": "Example",
       "date_utc": "The UTC day (00:00–24:00 UTC).",
       "scope": "What the row counts: system (SLA), cdp (uptime), site or component.",
@@ -1678,6 +1684,12 @@
       "period_too_long": "This period is too long for one file.",
       "other": "The file could not be made. Try again; if it keeps failing, tell an Admin.",
       "report_busy": "Another report is being drawn. Try again in a minute."
+    },
+    "ribbon": {
+      "hint": "The file’s columns in order. Select one for its meaning and an example.",
+      "position": "Column {i} of {n}",
+      "lead": "Time and site",
+      "trailer": "At the end"
     }
   },
   "parts": {

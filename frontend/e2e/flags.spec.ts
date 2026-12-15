@@ -5,10 +5,14 @@ import { BOARD, expect, expectNoPageScroll, signIn, site, test } from './fixture
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: never flags a deployed site')
 
-async function openRow(page: Page, code: string) {
-  const row = page.getByRole('row', { name: new RegExp(`\\b${code}\\b`) }).first()
-  await row.click()
-  await expect(row).toHaveAttribute('aria-expanded', 'true')
+/** Opens a field's chart: its tile in a sensor block (UX-013, no table rows). */
+async function openTile(page: Page, code: string) {
+  const tile = page
+    .getByTestId('field-tiles')
+    .getByRole('button', { name: new RegExp(`\\b${code}\\b`) })
+    .first()
+  await tile.click()
+  await expect(tile).toHaveAttribute('aria-expanded', 'true')
 }
 
 test.describe('Manual flags', () => {
@@ -32,7 +36,7 @@ test.describe('Manual flags', () => {
     await d.getByRole('radio', { name: t('flags.reason.maintenance') }).click()
     await d.getByLabel(t('flags.form.note')).fill('Barometer port cleaned.')
     const effect = d.getByTestId('flag-effect')
-    await expect(effect.getByRole('row')).toHaveCount(2) // header and the one component
+    await expect(effect.getByTestId('flag-effect-bars').locator('li')).toHaveCount(1) // the one component
     await d.getByRole('button', { name: t('flags.form.save'), exact: true }).click()
     const result = d.getByTestId('flag-result')
     await expect(result).toBeVisible()
@@ -47,11 +51,15 @@ test.describe('Manual flags', () => {
     await grid.getByRole('gridcell', { name: /22 · Ceilometer · 21 / }).click()
     const panel = page.getByRole('dialog')
     await expect(panel.getByText(t('day.flagsTitle'))).toBeVisible()
-    await expect(panel.getByText(t('day.code.g'), { exact: true })).toBeVisible() // legend
+    await expect(panel.getByRole('figure').getByText(t('day.code.g'), { exact: true })).toBeVisible() // legend
     const list = panel.getByTestId('flag-list')
     await expect(list).toContainText(t('flags.reason.sensor_fault'))
     await expect(list).not.toContainText('andi') // who flagged it is for signed-in users
-    await expect(panel.getByRole('cell', { name: new RegExp(t('day.causeName.flagged')) })).toBeVisible()
+    // the lost time as lanes per cause (UX-013): a lane for the flag, and its range in the read-out
+    const lanes = panel.getByTestId('day-lanes')
+    await expect(lanes.getByTestId('day-lane-flagged')).toBeVisible()
+    await lanes.getByTestId('day-lane-flagged').getByRole('button').first().click()
+    await expect(panel.getByTestId('day-lanes-card')).toContainText(t('flags.reason.sensor_fault'))
     await expectNoPageScroll(page)
   })
 
@@ -59,7 +67,7 @@ test.describe('Manual flags', () => {
     await page.goto(site('04'))
     const chip = page.getByTestId('flag-chip').first()
     await expect(chip).toBeVisible()
-    await openRow(page, 'TEMP')
+    await openTile(page, 'TEMP')
     const list = page.getByTestId('flag-list').first()
     await expect(list).toContainText(t('flags.reason.sensor_fault'))
     await expect(list).not.toContainText('andi')
@@ -67,7 +75,7 @@ test.describe('Manual flags', () => {
 
     await page.goto(`/login?next=${encodeURIComponent(site('04'))}`)
     await signIn(page, t)
-    await openRow(page, 'TEMP')
+    await openTile(page, 'TEMP')
     await expect(page.getByTestId('flag-list').first()).toContainText('andi')
     const toolbar = page.getByTestId('flag-toolbar').first()
     await toolbar.getByRole('button', { name: t('flags.onChart.select') }).click()

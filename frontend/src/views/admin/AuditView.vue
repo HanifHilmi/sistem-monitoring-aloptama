@@ -175,22 +175,27 @@ const tone = (a: string) => (a.includes('failed') || a.includes('locked') ? 'tex
           v-if="open === e.id"
           class="flex flex-col gap-2 border-t border-line bg-sunken/50 px-4 py-3 text-xs"
         >
-          <table v-if="changes(e).length" class="w-full max-w-2xl">
-            <thead class="text-left text-ink-3">
-              <tr>
-                <th class="py-1 pr-3 font-medium">{{ t('audit.field') }}</th>
-                <th class="py-1 pr-3 font-medium">{{ t('audit.before') }}</th>
-                <th class="py-1 font-medium">{{ t('audit.after') }}</th>
-              </tr>
-            </thead>
-            <tbody class="num">
-              <tr v-for="c in changes(e)" :key="c.key">
-                <td class="py-1 pr-3 text-ink-2">{{ c.key }}</td>
-                <td class="py-1 pr-3">{{ c.before }}</td>
-                <td class="py-1">{{ c.after }}</td>
-              </tr>
-            </tbody>
-          </table>
+          <!-- each changed field as "before → after" (UX-013) -->
+          <dl v-if="changes(e).length" class="flex max-w-3xl flex-col gap-1.5" data-testid="audit-diff">
+            <div
+              v-for="c in changes(e)"
+              :key="c.key"
+              class="grid gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(7rem,11rem)_minmax(0,1fr)] sm:items-baseline"
+            >
+              <dt class="text-ink-2">{{ c.key }}</dt>
+              <dd class="num flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span class="sr-only">{{ t('audit.before') }}</span>
+                <span
+                  class="rounded bg-sunken px-1.5 py-px text-ink-3"
+                  :class="c.before === '—' ? '' : 'line-through decoration-ink-3/70'"
+                  >{{ c.before }}</span
+                >
+                <span aria-hidden="true" class="text-ink-3">→</span>
+                <span class="sr-only">{{ t('audit.after') }}</span>
+                <span class="rounded bg-accent-soft px-1.5 py-px text-ink">{{ c.after }}</span>
+              </dd>
+            </div>
+          </dl>
           <p class="text-ink-3">
             {{ t('audit.source') }}: <span class="num">{{ e.source_ip ?? '—' }}</span> · #{{ e.id }}
           </p>

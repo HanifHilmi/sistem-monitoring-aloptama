@@ -15,6 +15,7 @@ import DetectionList from './detections/DetectionList.vue'
 import FlagForm from './flags/FlagForm.vue'
 import FlagList from './flags/FlagList.vue'
 import FigureTrace from './records/FigureTrace.vue'
+import LostTimeLanes from './LostTimeLanes.vue'
 
 // Minute-by-minute explanation of one day for one scope (FR-DSH-009): every lost minute and its cause. For a
 // component, flagged minutes and the day's flags are shown (FR-DQ-007), and Admins can flag minutes right here.
@@ -120,8 +121,6 @@ const p = computed(() => {
   const d = loader.data.value
   return d && d.expected > 0 ? Math.round((d.valid / d.expected) * 10000) / 100 : null
 })
-const hhmm = (iso: string) => iso.slice(11, 16)
-const dayEnd = (iso: string) => (iso.slice(11, 16) === '00:00' ? '24:00' : hhmm(iso))
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** The flag behind each flagged minute, for the hover text. */
@@ -376,67 +375,13 @@ reload()
         <DetectionList :detections="detections" :fields="fields ?? {}" :can-review="auth.isAdmin" />
       </section>
 
-      <section>
-        <h3 class="eyebrow mb-1.5">{{ t('day.intervals') }}</h3>
-        <p v-if="!loader.data.value.intervals.length" class="text-xs text-ok">{{ t('day.noIntervals') }}</p>
-        <table v-else class="w-full text-xs">
-          <thead class="text-left text-ink-3">
-            <tr>
-              <th class="py-1 font-normal">{{ t('day.from') }}</th>
-              <th class="font-normal">{{ t('day.to') }}</th>
-              <th class="text-right font-normal">{{ t('day.minutes') }}</th>
-              <th class="pl-3 font-normal">{{ t('day.cause') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="(iv, i) in loader.data.value.intervals.slice(0, 30)"
-              :key="i"
-              class="border-t border-line"
-            >
-              <td class="num py-1">{{ hhmm(iv.start) }}</td>
-              <td class="num">{{ dayEnd(iv.end) }}</td>
-              <td class="num text-right">{{ iv.minutes }}</td>
-              <td class="pl-3">
-                <span
-                  class="mr-1 inline-block h-2 w-2 rounded-[1px]"
-                  :class="
-                    iv.cause === 'field_missing'
-                      ? 'bg-warn'
-                      : iv.cause === 'flagged'
-                        ? 'bg-flag'
-                        : iv.cause === 'detection'
-                          ? 'bg-detect'
-                          : 'bg-bad'
-                  "
-                />
-                {{ t(`day.causeName.${iv.cause}`) }}
-                <template v-for="d in iv.detections ?? []" :key="d.id">
-                  · {{ t(`rules.type.${d.type}`) }} {{ d.field }}
-                  <RouterLink
-                    v-if="auth.isAdmin"
-                    :to="`/admin/review?status=confirmed&id=${d.id}`"
-                    class="num text-accent hover:underline"
-                    >#{{ d.id }}</RouterLink
-                  >
-                </template>
-                <template v-for="f in iv.flags ?? []" :key="f.id">
-                  · {{ t(`flags.reason.${f.reason}`) }}
-                  <RouterLink
-                    v-if="auth.isAdmin"
-                    :to="`/admin/flags?id=${f.id}`"
-                    class="num text-accent hover:underline"
-                    >#{{ f.id }}</RouterLink
-                  >
-                </template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p v-if="loader.data.value.intervals.length > 30" class="mt-1 text-[0.6875rem] text-ink-3">
-          {{ t('day.more', { n: loader.data.value.intervals.length - 30 }) }}
-        </p>
-      </section>
+      <!-- the lost intervals as lanes on a 24-hour axis, one per cause (UX-013) -->
+      <LostTimeLanes
+        :intervals="loader.data.value.intervals"
+        :day="day"
+        :is-admin="auth.isAdmin"
+        :codes="codes"
+      />
       <FigureTrace
         v-if="flaggable"
         :system-code="systemCode"

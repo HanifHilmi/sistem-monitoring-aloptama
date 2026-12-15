@@ -5,6 +5,7 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { ApiProblem, api } from '@/api/client'
 import { ALARM_TYPES, type AlarmType, type SystemInfo } from '@/api/types'
 import PeriodBar from '@/components/PeriodBar.vue'
+import ColumnRibbon from '@/components/ColumnRibbon.vue'
 import { usePeriodQuery } from '@/composables/useUrlState'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
@@ -115,6 +116,40 @@ const options = computed(() => ({
   detections: withDetections.value,
   all: allDetections.value,
 }))
+// the file's columns in order, grouped, each with its meaning and an example
+const ribbon = computed(() => {
+  const col = (c: Column) => ({ name: c.name, meaning: t(`exports.col.${c.key}`), example: c.example })
+  if (kind.value !== 'minutes') return [{ label: null, cols: columns.value.map(col) }]
+  const l = layout.value
+  if (!l) return []
+  return [
+    { label: t('exports.ribbon.lead'), cols: l.lead.map(col) },
+    ...l.sensors.map((s) => {
+      const name = siteInfo.value?.components.find((c) => c.type === s.type)?.name[lc.value] ?? s.type
+      return {
+        label: name,
+        testid: 'export-sensor',
+        cols: [
+          {
+            name: s.status,
+            meaning: `${name}: ${t(s.fields.length ? 'exports.col.sensor' : 'exports.col.dcp')}`,
+            example: 'valid',
+          },
+          ...s.fields.map((f) => {
+            const code = f.split('.')[1]?.split(' ')[0] ?? f
+            const unit = info.value?.fields[code]?.unit
+            return {
+              name: f,
+              meaning: `${name}: ${info.value?.fields[code]?.name[lc.value] ?? code}${unit ? ` (${unit})` : ''}`,
+              example: '',
+            }
+          }),
+        ],
+      }
+    }),
+    { label: t('exports.ribbon.trailer'), cols: l.trailer.map(col) },
+  ]
+})
 const nothingPicked = computed(() => kind.value === 'quality' && !withFlags.value && !withDetections.value)
 const fileName = computed(() =>
   exportFileName(
@@ -471,91 +506,8 @@ watch([reportMonth, reportLang], () => (reportFailed.value = null))
           <section :aria-label="t('exports.inFile')">
             <h3 class="mb-1.5 text-sm font-semibold">{{ t('exports.inFile') }}</h3>
             <p class="mb-2 text-xs text-ink-2">{{ t(`exports.kind.${kind}.rows`) }}</p>
-            <div class="overflow-x-auto rounded-md border border-line">
-              <table class="w-full text-xs sm:min-w-[560px]" data-testid="export-columns">
-                <thead
-                  class="hidden border-b border-line bg-sunken/60 text-left text-ink-3 sm:table-header-group"
-                >
-                  <tr>
-                    <th class="px-3 py-0.5 sm:py-1.5 font-normal">{{ t('exports.col.header') }}</th>
-                    <th class="px-3 py-0.5 sm:py-1.5 font-normal">{{ t('exports.col.meaning') }}</th>
-                    <th class="px-3 py-0.5 sm:py-1.5 font-normal">{{ t('exports.col.example') }}</th>
-                  </tr>
-                </thead>
-                <tbody v-if="kind !== 'minutes'">
-                  <tr
-                    v-for="c in columns"
-                    :key="c.name"
-                    class="block border-b border-line py-1 align-top sm:table-row sm:py-0 last:border-0"
-                  >
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 font-medium">
-                      {{ c.name }}
-                    </td>
-                    <td class="block sm:table-cell px-3 py-0.5 sm:py-1.5 text-ink-2">
-                      {{ t(`exports.col.${c.key}`) }}
-                    </td>
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 text-ink-3">
-                      {{ c.example || '—' }}
-                    </td>
-                  </tr>
-                </tbody>
-                <tbody v-else-if="layout">
-                  <tr
-                    v-for="c in layout.lead"
-                    :key="c.name"
-                    class="block border-b border-line py-1 align-top sm:table-row sm:py-0"
-                  >
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 font-medium">
-                      {{ c.name }}
-                    </td>
-                    <td class="block sm:table-cell px-3 py-0.5 sm:py-1.5 text-ink-2">
-                      {{ t(`exports.col.${c.key}`) }}
-                    </td>
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 text-ink-3">
-                      {{ c.example }}
-                    </td>
-                  </tr>
-                  <tr
-                    v-for="s in layout.sensors"
-                    :key="s.type"
-                    class="block border-b border-line py-1 align-top sm:table-row sm:py-0"
-                    data-testid="export-sensor"
-                  >
-                    <td class="block sm:table-cell px-3 py-0.5 sm:py-1.5">
-                      <span class="num block font-medium">{{ s.status }}</span>
-                      <span
-                        v-for="f in s.fields"
-                        :key="f"
-                        class="num mr-1 mt-1 inline-block rounded bg-sunken px-1.5 py-px"
-                        >{{ f }}</span
-                      >
-                    </td>
-                    <td class="block sm:table-cell px-3 py-0.5 sm:py-1.5 text-ink-2">
-                      {{ siteInfo?.components.find((c) => c.type === s.type)?.name[lc] ?? s.type }}:
-                      {{ t(s.fields.length ? 'exports.col.sensor' : 'exports.col.dcp') }}
-                    </td>
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 text-ink-3">
-                      valid
-                    </td>
-                  </tr>
-                  <tr
-                    v-for="c in layout.trailer"
-                    :key="c.name"
-                    class="block border-b border-line py-1 align-top sm:table-row sm:py-0 last:border-0"
-                  >
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 font-medium">
-                      {{ c.name }}
-                    </td>
-                    <td class="block sm:table-cell px-3 py-0.5 sm:py-1.5 text-ink-2">
-                      {{ t(`exports.col.${c.key}`) }}
-                    </td>
-                    <td class="block sm:table-cell num whitespace-nowrap px-3 py-0.5 sm:py-1.5 text-ink-3">
-                      {{ c.example }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <!-- the file's header line as a ribbon of columns (UX-013) -->
+            <ColumnRibbon :groups="ribbon" />
             <p v-if="kind === 'minutes'" class="mt-2 text-xs text-ink-3">
               {{ t('exports.statuses', { list: MINUTE_STATUSES.join(', ') }) }}
             </p>

@@ -87,10 +87,10 @@ test.describe('J1 daily check', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
     const block = page.locator('main section[aria-label]').first()
-    await expect(block.getByRole('table')).toBeVisible()
-    const row = block.locator('tr[aria-expanded="false"]').first()
-    await row.click()
-    await expect(block.locator('tr[aria-expanded="true"]')).toHaveCount(1)
+    const tiles = block.getByTestId('field-tiles') // a tile per field, no table (UX-013)
+    await expect(tiles).toBeVisible()
+    await tiles.locator('button[aria-expanded="false"]').first().click()
+    await expect(tiles.locator('button[aria-expanded="true"]')).toHaveCount(1)
     await expect(block.locator('canvas').first()).toBeVisible()
 
     const d31 = page.getByRole('button', { name: t('window.preset.31d'), exact: true })

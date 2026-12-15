@@ -179,6 +179,8 @@ const jobDays = (c: FlagChange) =>
   c.job?.params.from && c.job.params.to
     ? formatDays({ from: c.job.params.from, to: c.job.params.to }, lc.value)
     : ''
+// a part of the range, in per cent of it
+const share = (n: number, of: number) => (of > 0 ? Math.min(100, (n / of) * 100) : 0)
 const errorText = (code: string) =>
   t(`flags.error.${code}`) === `flags.error.${code}` ? t('common.error') : t(`flags.error.${code}`)
 </script>
@@ -304,26 +306,55 @@ const errorText = (code: string) =>
       <div v-if="preview === 'loading'" class="h-14 animate-pulse rounded bg-sunken" aria-busy="true" />
       <p v-else-if="preview === 'error'" class="text-warn">{{ t('common.error') }}</p>
       <template v-else>
-        <table class="w-full">
-          <thead class="text-left text-ink-3">
-            <tr>
-              <th class="py-1 font-normal">{{ t('flags.form.colComponent') }}</th>
-              <th class="text-right font-normal">{{ t('flags.form.colRange') }}</th>
-              <th class="text-right font-normal">{{ t('flags.form.colLost') }}</th>
-              <th class="text-right font-normal">{{ t('flags.form.colAlready') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="c in preview.components" :key="c.id" class="border-t border-line">
-              <td class="py-1 pr-2">{{ label(c.id) }}</td>
-              <td class="num text-right">{{ int(c.minutes, lc) }}</td>
-              <td class="num text-right" :class="c.lost ? 'font-semibold text-flag' : 'text-ink-3'">
-                {{ c.lost ? `−${int(c.lost, lc)}` : '0' }}
-              </td>
-              <td class="num text-right text-ink-3">{{ int(c.already, lc) }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <!-- per component, the range as a bar: what will count as lost, what is already lost, what isn't counted
+             (UX-013) -->
+        <ul class="flex flex-col gap-2.5" data-testid="flag-effect-bars">
+          <li v-for="c in preview.components" :key="c.id" class="flex flex-col gap-1">
+            <div class="flex items-baseline justify-between gap-3">
+              <span class="min-w-0 truncate text-ink-2"
+                >{{ label(c.id) }} <span class="num text-ink-3">{{ c.type }}</span></span
+              >
+              <span
+                class="num shrink-0 whitespace-nowrap"
+                :class="c.lost ? 'font-semibold text-flag' : 'text-ink-3'"
+                >{{ c.lost ? `−${int(c.lost, lc)}` : '0' }}
+                <span class="font-normal text-ink-3">{{ t('common.minUnit') }}</span></span
+              >
+            </div>
+            <div
+              class="flex h-3.5 overflow-hidden rounded-[2px] border border-line bg-empty"
+              role="img"
+              :aria-label="`${label(c.id)}: ${int(c.lost, lc)} ${t('flags.form.effectLost')}, ${int(c.already, lc)} ${t('flags.form.effectAlready')}`"
+            >
+              <span
+                class="flag-hatch h-full border-r border-flag"
+                :style="{ width: `${share(c.lost, c.minutes)}%` }"
+              />
+              <span class="hatch h-full" :style="{ width: `${share(c.already, c.minutes)}%` }" />
+            </div>
+            <span class="num text-[0.6875rem] text-ink-3"
+              >{{ t('flags.form.effectInRange', { n: int(c.minutes, lc) }) }} · {{ int(c.already, lc) }}
+              {{ t('flags.form.effectAlready') }}</span
+            >
+          </li>
+        </ul>
+        <p class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-2">
+          <span class="flex items-center gap-1.5"
+            ><span class="flag-hatch h-2.5 w-3 rounded-[1px] border border-flag" />{{
+              t('flags.form.effectLost')
+            }}</span
+          >
+          <span class="flex items-center gap-1.5"
+            ><span class="hatch h-2.5 w-3 rounded-[1px] border border-line" />{{
+              t('flags.form.effectAlready')
+            }}</span
+          >
+          <span class="flex items-center gap-1.5"
+            ><span class="h-2.5 w-3 rounded-[1px] border border-line bg-empty" />{{
+              t('flags.form.effectNone')
+            }}</span
+          >
+        </p>
         <p class="mt-2 text-ink-2">
           {{
             t(
@@ -370,3 +401,10 @@ const errorText = (code: string) =>
     </div>
   </form>
 </template>
+
+<style scoped>
+/* minutes already lost, hatched as the daily strips hatch a value not available */
+.hatch {
+  background-image: repeating-linear-gradient(135deg, var(--s-line-strong) 0 1.5px, transparent 1.5px 5px);
+}
+</style>

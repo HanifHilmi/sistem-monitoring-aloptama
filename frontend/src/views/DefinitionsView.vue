@@ -114,36 +114,40 @@ const field = (code: string) => info.value?.fields[code]?.name[lc.value] ?? code
     <section :aria-labelledby="'d-mand'">
       <h2 id="d-mand" class="mb-1 text-base font-semibold">{{ t('definitions.mandatory.title') }}</h2>
       <p class="mb-2 text-sm text-ink-2">{{ t('definitions.mandatory.intro') }}</p>
-      <div class="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table class="w-full min-w-[520px] text-sm" data-testid="definitions-mandatory">
-          <thead class="border-b border-line bg-sunken/60 text-left text-xs text-ink-3">
-            <tr>
-              <th class="px-3 py-2 font-normal">{{ t('definitions.mandatory.sensor') }}</th>
-              <th class="px-3 py-2 font-normal">{{ t('definitions.mandatory.required') }}</th>
-              <th class="px-3 py-2 font-normal">{{ t('definitions.mandatory.other') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="s in sensors" :key="s.type" class="border-b border-line align-top last:border-0">
-              <td class="px-3 py-2">
-                {{ s.name }} <span class="num text-xs text-ink-3">{{ s.type }}</span>
-              </td>
-              <td class="px-3 py-2">
-                <template v-if="s.dcp">{{ t('definitions.mandatory.dcp') }}</template>
-                <span
-                  v-for="f in s.mandatory"
-                  :key="f"
-                  class="mb-1 mr-1.5 inline-block rounded bg-sunken px-1.5 py-px text-xs"
-                  >{{ field(f) }} <span class="num text-ink-3">{{ f }}</span></span
-                >
-              </td>
-              <td class="px-3 py-2 text-xs text-ink-2">
-                {{ [...s.other].map(field).join(', ') || '—' }}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <!-- one card per sensor type, its fields as chips (UX-013) -->
+      <ul class="grid gap-3 md:grid-cols-2" data-testid="definitions-mandatory">
+        <li
+          v-for="s in sensors"
+          :key="s.type"
+          class="flex flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3"
+        >
+          <p class="text-sm font-semibold">
+            {{ s.name }} <span class="num text-xs font-normal text-ink-3">{{ s.type }}</span>
+          </p>
+          <p v-if="s.dcp" class="text-xs text-ink-2">{{ t('definitions.mandatory.dcp') }}</p>
+          <div v-else class="flex flex-wrap gap-1.5" :aria-label="t('definitions.mandatory.required')">
+            <span
+              v-for="f in s.mandatory"
+              :key="f"
+              class="inline-flex items-center gap-1 rounded-md border border-accent bg-accent-soft px-2 py-0.5 text-xs text-ink"
+              data-kind="required"
+              ><span aria-hidden="true" class="text-accent">✓</span>{{ field(f) }}
+              <span class="num text-ink-3">{{ f }}</span
+              ><span class="sr-only"> ({{ t('definitions.mandatory.required') }})</span></span
+            >
+            <span
+              v-for="f in s.other"
+              :key="f"
+              class="inline-flex items-center gap-1 rounded-md border border-line px-2 py-0.5 text-xs text-ink-2"
+              data-kind="other"
+              ><span aria-hidden="true" class="text-ink-3">○</span>{{ field(f) }}
+              <span class="num text-ink-3">{{ f }}</span
+              ><span class="sr-only"> ({{ t('definitions.mandatory.other') }})</span></span
+            >
+          </div>
+        </li>
+      </ul>
+      <p class="mt-2 text-xs text-ink-3">{{ t('definitions.mandatory.legend') }}</p>
     </section>
 
     <section :aria-labelledby="'d-change'">

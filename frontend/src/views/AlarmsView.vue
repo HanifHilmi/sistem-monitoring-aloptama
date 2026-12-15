@@ -22,7 +22,6 @@ import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 import { changeLabel, placeLabel, stateLabel } from '@/utils/alarms'
 import { chartBase, token } from '@/utils/theme'
-import { formatUtc } from '@/utils/time'
 
 // AWOS alarms (FR-ALM-001…004, signed-in users): what the AWOS reported itself, from both CDPs' alarm files.
 // Shown as reported; SIMOLA never acknowledges or annotates an alarm.
@@ -166,6 +165,27 @@ const chart = computed<EChartsCoreOption | null>(() => {
     })),
   }
 })
+// the loaded changes grouped by UTC day, in the order asked for
+const dayGroups = computed(() => {
+  const out: { day: string; rows: AlarmEvent[]; errors: number; warnings: number }[] = []
+  for (const e of rows.value) {
+    const day = e.time.slice(0, 10)
+    let g = out[out.length - 1]
+    if (!g || g.day !== day) out.push((g = { day, rows: [], errors: 0, warnings: 0 }))
+    g.rows.push(e)
+    if (e.raised && e.type === 'error') g.errors++
+    else if (e.raised) g.warnings++
+  }
+  return out
+})
+const dayName = (day: string) =>
+  new Intl.DateTimeFormat(lc.value === 'id' ? 'id-ID' : 'en-GB', {
+    timeZone: 'UTC',
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date(`${day}T00:00:00Z`))
 const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.error + d.warning, 0) ?? 0)
 </script>
 
@@ -350,81 +370,76 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
         >
           {{ t('alarms.noneInPeriod') }}
         </p>
-        <!-- phones: one alarm change per row; wider screens: the table -->
-        <ul
-          v-if="rows.length"
-          class="rounded-lg border border-line bg-surface px-3 md:hidden"
-          data-testid="alarm-history-list"
-        >
-          <li
-            v-for="e in rows"
-            :key="e.id"
-            class="flex flex-col gap-0.5 border-b border-line py-2.5 last:border-0"
-          >
-            <p class="num flex flex-wrap items-center gap-x-2 text-xs text-ink-2">
-              <span>{{ formatUtc(e.time, { seconds: true }) }}</span>
-              <span :class="e.raised ? 'font-medium text-ink' : 'text-ink-3'">{{ changeLabel(e, t) }}</span>
-            </p>
-            <p class="flex items-start gap-2 text-sm">
-              <AlarmTypeBadge :type="e.type" class="mt-0.5" />
-              <span class="min-w-0">{{ e.message }}</span>
-            </p>
-            <p class="text-xs text-ink-3">
-              <span class="num">{{ e.name }}</span> ·
-              <span :class="e.place.kind === 'unmapped' ? 'text-warn' : ''">{{
-                placeLabel(e.place, info, lc, t)
+        <!-- the changes as a log on a time spine, grouped by UTC day, the same on phones and desks (UX-013) -->
+        <ol v-if="rows.length" class="flex flex-col gap-4" data-testid="alarm-history">
+          <li v-for="g in dayGroups" :key="g.day">
+            <div class="mb-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 px-1">
+              <h3 class="text-sm font-semibold">{{ dayName(g.day) }}</h3>
+              <span class="num text-xs text-ink-3">{{
+                t('alarms.dayChanges', { n: g.rows.length }, g.rows.length)
               }}</span>
-              · {{ stateLabel(e.state, t, te) }} · <span class="num">{{ e.cdps.join(' + ') }}</span>
-            </p>
-          </li>
-        </ul>
-        <div
-          v-if="rows.length"
-          class="overflow-x-auto rounded-lg border border-line bg-surface max-md:hidden"
-        >
-          <table class="w-full min-w-[720px] text-sm" data-testid="alarm-history">
-            <thead class="border-b border-line bg-sunken/60 text-left text-xs text-ink-3">
-              <tr>
-                <th class="px-3 py-2 font-normal">{{ t('alarms.col.time') }}</th>
-                <th class="px-2 py-2 font-normal">{{ t('alarms.col.change') }}</th>
-                <th class="px-2 py-2 font-normal">{{ t('alarms.col.alarm') }}</th>
-                <th class="px-2 py-2 font-normal">{{ t('alarms.col.place') }}</th>
-                <th class="px-2 py-2 font-normal">{{ t('alarms.col.state') }}</th>
-                <th class="px-3 py-2 font-normal">{{ t('alarms.col.cdps') }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="e in rows" :key="e.id" class="border-b border-line align-top last:border-0">
-                <td class="num px-3 py-2 text-xs whitespace-nowrap">
-                  {{ formatUtc(e.time, { seconds: true }) }}
-                </td>
-                <td
-                  class="px-2 py-2 text-xs whitespace-nowrap"
-                  :class="e.raised ? 'font-medium' : 'text-ink-3'"
+              <span v-if="g.errors" class="text-xs text-bad"
+                >✕ {{ t('alarms.dayRaised', { n: g.errors }) }} {{ t('alarms.type.error') }}</span
+              >
+              <span v-if="g.warnings" class="text-xs text-ink-2"
+                >! {{ t('alarms.dayRaised', { n: g.warnings }) }} {{ t('alarms.type.warning') }}</span
+              >
+            </div>
+            <ol class="rounded-lg border border-line bg-surface">
+              <li
+                v-for="(e, j) in g.rows"
+                :key="e.id"
+                class="grid grid-cols-[4.25rem_0.75rem_minmax(0,1fr)] gap-x-2.5 px-3 sm:grid-cols-[5rem_0.75rem_minmax(0,1fr)] sm:px-4"
+              >
+                <span class="num pt-2.5 text-xs text-ink-2">{{ e.time.slice(11, 19) }}</span>
+                <!-- the spine: a filled dot raises, a hollow one clears, a diamond acknowledges -->
+                <span class="relative flex justify-center" aria-hidden="true">
+                  <span
+                    class="absolute w-px bg-line-strong"
+                    :class="[j === 0 ? 'top-3.5' : 'top-0', j === g.rows.length - 1 ? 'h-3.5' : 'bottom-0']"
+                  />
+                  <span
+                    class="relative mt-[0.8rem] h-2.5 w-2.5"
+                    :class="[
+                      !e.active
+                        ? 'rounded-full border-2 bg-surface ' +
+                          (e.type === 'error' ? 'border-bad' : 'border-warn')
+                        : e.raised
+                          ? 'rounded-full ' + (e.type === 'error' ? 'bg-bad' : 'bg-warn')
+                          : 'rotate-45 rounded-[1px] ' + (e.type === 'error' ? 'bg-bad/60' : 'bg-warn/60'),
+                    ]"
+                  />
+                </span>
+                <div
+                  class="min-w-0 border-b border-line py-2 last:border-0"
+                  :class="j === g.rows.length - 1 ? 'border-0' : ''"
                 >
-                  {{ changeLabel(e, t) }}
-                </td>
-                <td class="px-2 py-2">
-                  <span class="flex items-start gap-2">
+                  <p class="flex items-start gap-2 text-sm" :class="e.active ? '' : 'text-ink-2'">
                     <AlarmTypeBadge :type="e.type" class="mt-0.5" />
-                    <span class="min-w-0">
-                      <span class="block">{{ e.message }}</span>
-                      <span class="num block text-xs text-ink-3">{{ e.name }}</span>
-                    </span>
-                  </span>
-                </td>
-                <td
-                  class="px-2 py-2 text-xs"
-                  :class="e.place.kind === 'unmapped' ? 'text-warn' : 'text-ink-2'"
-                >
-                  {{ placeLabel(e.place, info, lc, t) }}
-                </td>
-                <td class="px-2 py-2 text-xs text-ink-2">{{ stateLabel(e.state, t, te) }}</td>
-                <td class="num px-3 py-2 text-xs whitespace-nowrap text-ink-3">{{ e.cdps.join(' + ') }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                    <span class="min-w-0">{{ e.message }}</span>
+                  </p>
+                  <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-3">
+                    <span :class="e.raised ? 'font-medium text-ink' : ''">{{ changeLabel(e, t) }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="num">{{ e.name }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span :class="e.place.kind === 'unmapped' ? 'text-warn' : 'text-ink-2'">{{
+                      placeLabel(e.place, info, lc, t)
+                    }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{{ stateLabel(e.state, t, te) }}</span>
+                    <span
+                      v-for="c in e.cdps"
+                      :key="c"
+                      class="num rounded border border-line px-1 py-px text-[0.625rem] text-ink-2"
+                      >{{ c }}</span
+                    >
+                  </p>
+                </div>
+              </li>
+            </ol>
+          </li>
+        </ol>
         <button
           v-if="rows.length < page.total"
           type="button"

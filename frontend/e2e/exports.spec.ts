@@ -25,11 +25,10 @@ test.describe('Exports: the file', () => {
     // one download per browser project, so a deployed site's limit of ten files a minute is never reached
     await page.goto(`/login?next=${encodeURIComponent(OCTOBER)}`)
     await signIn(page, t, 'siti')
-    const columns = page.getByTestId('export-columns').locator('tbody tr')
+    // the columns as a ribbon of chips in file order (UX-013)
+    const columns = page.getByTestId('export-columns').getByRole('button')
     await columns.first().waitFor()
-    const shown = (
-      await page.getByTestId('export-columns').locator('tbody tr td:first-child').allInnerTexts()
-    ).map((s) => s.trim())
+    const shown = (await columns.allInnerTexts()).map((s) => s.trim())
     const [download] = await Promise.all([
       page.waitForEvent('download'),
       page.getByTestId('export-download').click(),
@@ -75,7 +74,7 @@ test.describe('Exports', () => {
       'SIMOLA_WIDN-CAT3_daily_2026-10-01_2026-10-31.csv',
     )
     await expect(page.getByTestId('export-size')).toContainText('837') // 31 days × 27 scopes
-    await expect(page.getByTestId('export-columns').locator('tbody tr')).toHaveCount(13)
+    await expect(page.getByTestId('export-columns').getByRole('button')).toHaveCount(13)
     await expect(page.getByTestId('export-recompute')).toContainText('expected_min')
     await expectNoPageScroll(page)
   })

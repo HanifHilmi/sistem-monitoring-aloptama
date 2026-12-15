@@ -27,13 +27,11 @@ test.describe('AWOS alarms', () => {
     await expectNoPageScroll(page)
   })
 
-  test('the history searches the alarm changes', async ({ page, t, isMobile }) => {
+  test('the history searches the alarm changes', async ({ page, t }) => {
     await page.goto(`/login?next=${encodeURIComponent(`${ALARMS}?tab=history`)}`)
     await signIn(page, t)
-    // phones get a list, wider screens the table
-    const rows = isMobile
-      ? page.getByTestId('alarm-history-list').locator('li')
-      : page.getByTestId('alarm-history').locator('tbody tr')
+    // one log for every width, grouped by UTC day (UX-013)
+    const rows = page.getByTestId('alarm-history').locator(':scope > li > ol > li')
     await expect(rows.first()).toBeVisible()
     const all = await rows.count()
     await page.getByPlaceholder(t('alarms.filter.searchHint')).fill('Lightning')
@@ -48,7 +46,11 @@ test.describe('AWOS alarms', () => {
   test('the public sees no alarms, not even how many; signed-in users see the count', async ({ page, t }) => {
     const words = t('problems.code.alarms_active').split('|')[1]!.replace('{n}', '').trim()
     const count = new RegExp(`3 ${escape(words)}`)
-    const openProblems = () => page.getByRole('button', { name: t('problems.open') }).first().click()
+    const openProblems = () =>
+      page
+        .getByRole('button', { name: t('problems.open') })
+        .first()
+        .click()
     // the sample data's other problem, so the list has loaded before checking what is missing from it
     const loaded = new RegExp(escape(t('problems.code.component_field_missing').split(': ')[1]!))
     await page.goto(BOARD)
@@ -127,7 +129,7 @@ test.describe('AWOS alarms', () => {
     }
   })
 
-  test('the place filter picks a site, then one of its sensors', async ({ page, t, isMobile }) => {
+  test('the place filter picks a site, then one of its sensors', async ({ page, t }) => {
     await page.goto(`/login?next=${encodeURIComponent(`${ALARMS}?tab=history`)}`)
     await signIn(page, t)
     await expect(page.getByTestId('alarm-sensor')).toHaveCount(0)
@@ -144,9 +146,7 @@ test.describe('AWOS alarms', () => {
     // The sample history is random per day, except yesterday's 10:43 outage of the three DCPs: pick the one at
     // Runway 22, which always has rows.
     await sensor.selectOption('DCP')
-    const rows = isMobile
-      ? page.getByTestId('alarm-history-list').locator('li')
-      : page.getByTestId('alarm-history').locator('tbody tr')
+    const rows = page.getByTestId('alarm-history').locator(':scope > li > ol > li')
     const names = async () => (await rows.allInnerTexts()).map((r) => r.includes('DCPC_Missing'))
     await expect.poll(async () => (await names()).length).toBeGreaterThan(0)
     await expect.poll(async () => (await names()).every(Boolean)).toBe(true) // once the list has reloaded
