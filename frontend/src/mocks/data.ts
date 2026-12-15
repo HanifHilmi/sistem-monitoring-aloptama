@@ -751,6 +751,24 @@ export function minuteValue(slug: string, type: string, code: string, t: number)
   return info.type === 'numeric' ? detectedValue(slug, type, code, t, numeric(code, t)) : textVal(code, t)
 }
 
+/** As the server works it out (kpi/sensors.direction_stats): the vector mean and the most-often 16-point sector. */
+function directionStats(degs: number[]) {
+  if (!degs.length) return { mean: null, prevailing: null }
+  const rad = (d: number) => (d * Math.PI) / 180
+  const x = degs.reduce((a, d) => a + Math.cos(rad(d)), 0)
+  const y = degs.reduce((a, d) => a + Math.sin(rad(d)), 0)
+  let mean: number | null = null
+  if (Math.hypot(x, y) >= 0.01 * degs.length) {
+    mean = Math.round((((((Math.atan2(y, x) * 180) / Math.PI) % 360) + 360) % 360) * 10) / 10
+    if (mean === 0 || mean === 360) mean = 360
+  }
+  const counts = new Array<number>(16).fill(0)
+  for (const d of degs) counts[Math.floor(((((d % 360) + 360) % 360) + 11.25) / 22.5) % 16]!++
+  const top = Math.max(...counts)
+  const sector = counts.indexOf(top)
+  return { mean, prevailing: { sector, share: Math.round((top / degs.length) * 10_000) / 10_000 } }
+}
+
 export function series(slug: string, type: string, from: number, to: number, now: number): SeriesResponse {
   const comp = SYSTEM.sites.find((s) => s.slug === slug)!.components.find((c) => c.type === type)!
   const end = Math.min(to, now)
@@ -792,6 +810,7 @@ export function series(slug: string, type: string, from: number, to: number, now
             mean: Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10,
           }
         : {}),
+      ...(code === 'WD' ? { direction: directionStats(nums) } : {}),
     }
     if (code === 'WGS' || code === 'WGD')
       return { ...base, chart: 'gust' as const, series: { t: [], v: [], downsampled: false }, stats }

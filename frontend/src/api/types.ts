@@ -257,6 +257,9 @@ export interface FieldStats {
   mean?: number | null
   /** Cloud base: minutes reading 0 (no cloud detected), left out of count/min/max/mean. */
   zero_minutes?: number
+  /** Wind direction: the vector mean (null when the directions cancel out) and the 16-point sector with the most
+   * minutes (0 = N, 1 = NNE, …); min/max/mean of the degrees mean nothing for a direction. */
+  direction?: { mean: number | null; prevailing: { sector: number; share: number } | null }
 }
 
 export interface WindSummary {

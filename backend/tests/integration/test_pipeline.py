@@ -413,6 +413,10 @@ async def test_api_figures_and_public_shaping(engine: AsyncEngine, loaded) -> No
         assert bad.status_code == 422 and bad.headers["content-type"].startswith("application/problem+json")
         series = json.loads(bodies[f"/api/v1/systems/WIDN-CAT3/sites/04/components/ANEM/series?{q}"])
         assert {f["code"] for f in series["fields"]} == {"WS", "WD", "WGS", "WGD"} and "wind" in series
+        # wind direction's figures are a direction (vector mean, most-often sector), not an average of degrees
+        wd = next(f for f in series["fields"] if f["code"] == "WD")
+        assert wd["chart"] == "dots" and set(wd["stats"]["direction"]) == {"mean", "prevailing"}
+        assert "direction" not in next(f for f in series["fields"] if f["code"] == "WS")["stats"]
         ready = await client.get("/ready")
         assert ready.status_code == 200
 

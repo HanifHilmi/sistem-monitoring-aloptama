@@ -271,8 +271,10 @@
     "mean": "Mean",
     "mandatory": "mandatory field",
     "mostFrequent": "mostly {state} ({n} min)",
+    "mostOften": "Most often {dir} · {p} %",
+    "noMeanDirection": "The directions cancel each other out: there is no mean direction.",
     "noEventWindow": "no events",
-    "footnote": "* mandatory field: the component counts as available only when all its mandatory fields are valid. Select a row for its chart.",
+    "footnote": "* mandatory field: the component counts as available only when all its mandatory fields are valid. Select a tile for its chart.",
     "noCloud": "No cloud",
     "noCloudShare": "No cloud detected in {p} % of the minutes (readings of 0 are left out of the dots and figures)"
   },

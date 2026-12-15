@@ -30,6 +30,8 @@ MAX_POINTS = 1000
 # How some fields are charted (agreed with the user 2026-11-05; field codes of the AWOS registry).
 # dots: a direction line jumps at 360/0; cloud bases are not a curve. AWS Digi's wind direction too.
 DOT_FIELDS = frozenset({"WD", "LR1", "wind_direction_prevailing_60"})
+# figures as a direction (stats.direction): a vector mean and the most-often sector, not an average of degrees
+DIRECTION_FIELDS = frozenset({"WD", "wind_direction_prevailing_60"})
 ZERO_IS_NONE = frozenset({"LR1"})  # cloud base 0 = no cloud detected: not a reading for the chart or figures
 GUST_FIELDS = frozenset({"WGS", "WGD"})  # shown as gust events (sensors.gust_events), not as lines
 TEXT_SUMMARIES = {
@@ -299,6 +301,8 @@ def _build(
         entry["stats"] = field_stats(times, vals, numeric=not f.is_text)
         if f.code in ZERO_IS_NONE:
             entry["stats"] = sensors.nonzero_stats(entry["stats"], vals)
+        if f.code in DIRECTION_FIELDS:
+            entry["stats"]["direction"] = sensors.direction_stats(vals)
         out_fields.append(entry)
     result: dict[str, Any] = {"fields": out_fields, "availability": availability}
     if comp.type_code == "ANEM" and {"WS", "WD", "WGS", "WGD"} <= set(columns):

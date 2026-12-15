@@ -30,6 +30,31 @@ def test_cloud_base_zero_means_no_cloud() -> None:
     )
 
 
+def test_direction_mean_goes_round_north() -> None:
+    # an average of the degrees would say 180° (south) for a wind blowing from either side of north
+    out = s.direction_stats([350.0, 10.0, None, 355.0, 5.0])
+    assert out["mean"] == 360.0
+    assert out["prevailing"] == {"sector": 0, "share": 1.0}
+    assert s.direction_stats([80.0, 100.0, 90.0])["mean"] == 90.0
+    assert s.direction_stats([340.0, 350.0])["mean"] == 345.0
+
+
+def test_direction_most_often_is_a_sixteen_point_sector() -> None:
+    # 40-50° falls in NE (sector 2, 33.75-56.25°); 120° in ESE (sector 5)
+    out = s.direction_stats([40.0, 45.0, 50.0, 120.0])
+    assert out["prevailing"] == {"sector": 2, "share": 0.75}
+    # a tie goes to the first sector clockwise from north
+    assert s.direction_stats([90.0, 270.0])["prevailing"] == {"sector": 4, "share": 0.5}
+
+
+def test_direction_without_a_mean() -> None:
+    assert s.direction_stats([]) == {"mean": None, "prevailing": None}
+    assert s.direction_stats([None, None]) == {"mean": None, "prevailing": None}
+    # opposite directions in equal measure cancel out: no mean, but still a most-often sector
+    out = s.direction_stats([90.0, 270.0, 90.0, 270.0])
+    assert out["mean"] is None and out["prevailing"] == {"sector": 4, "share": 0.5}
+
+
 def test_long_windows_keep_each_buckets_lowest_and_highest() -> None:
     n = 31 * 1440
     values = [float(100 + (i * 37) % 250) for i in range(n)]

@@ -19,6 +19,7 @@ import { formatDuration, formatRange } from '@/utils/flags'
 import { figureLevel, int, LEVEL_TEXT, num, pct } from '@/utils/format'
 import { partModel, sortParts, usualParts } from '@/utils/parts'
 import type { ChartWindow } from '@/utils/time'
+import { compassPoint } from '@/utils/weather'
 import DetectionList from './detections/DetectionList.vue'
 import FieldChart from './FieldChart.vue'
 import FlagList from './flags/FlagList.vue'
@@ -168,6 +169,13 @@ const stale = (f: SeriesField) => {
   const end = Math.min(props.window.to.getTime(), Date.now())
   return !last || end - Date.parse(last) > STALE_MS
 }
+// A direction: its mean (the middle of the trend's scale), else the most-often sector's centre.
+const centerOf = (d: NonNullable<SeriesField['stats']['direction']>) =>
+  d.mean ?? (d.prevailing ? d.prevailing.sector * 22.5 : null)
+const dirText = (deg: number | null | undefined) =>
+  deg === null || deg === undefined
+    ? '—'
+    : `${num(Math.round(deg) || 360, lc.value, 0)}° ${compassPoint(deg)}`
 const name = (code: string) => props.fields[code]?.name[lc.value] ?? code
 const hhmm = (iso?: string | null) => (iso ? iso.slice(11, 16) : '')
 const textLabel = (v: string | null | undefined) =>
@@ -314,6 +322,12 @@ function stateShares(f: SeriesField) {
                 <template v-else-if="f.type === 'numeric'">
                   <span class="text-xl font-semibold">{{ fmt(f.stats.last?.value, f.unit) }}</span>
                   <span class="text-xs text-ink-3"> {{ unitLabel(f.unit) }}</span>
+                  <span
+                    v-if="f.stats.direction && typeof f.stats.last?.value === 'number'"
+                    class="ml-1 text-xs text-ink-2"
+                  >
+                    {{ compassPoint(f.stats.last.value) }}</span
+                  >
                 </template>
                 <span v-else class="text-base font-medium">{{
                   textLabel(f.stats.last?.value as string | undefined)
@@ -324,8 +338,31 @@ function stateShares(f: SeriesField) {
               </span>
             </span>
             <template v-if="f.series && f.type === 'numeric'">
-              <FieldSpark :values="f.series.v" :mean="f.stats.mean" class="text-accent" />
+              <FieldSpark
+                :values="f.series.v"
+                :mean="f.stats.mean"
+                :dots="f.chart === 'dots'"
+                :center="f.stats.direction ? centerOf(f.stats.direction) : undefined"
+                class="text-accent"
+              />
               <span
+                v-if="f.stats.direction"
+                class="num flex flex-wrap justify-between gap-x-3 text-[0.6875rem] whitespace-nowrap text-ink-3"
+                data-testid="direction-figures"
+              >
+                <span :title="f.stats.direction.mean === null ? t('sensor.noMeanDirection') : undefined"
+                  ><span aria-hidden="true">┄ </span>{{ t('sensor.mean') }}
+                  <span class="text-ink-2">{{ dirText(f.stats.direction.mean) }}</span></span
+                >
+                <span v-if="f.stats.direction.prevailing">{{
+                  t('sensor.mostOften', {
+                    dir: compassPoint(f.stats.direction.prevailing.sector * 22.5),
+                    p: num(f.stats.direction.prevailing.share * 100, lc, 0),
+                  })
+                }}</span>
+              </span>
+              <span
+                v-else
                 class="num flex flex-wrap justify-between gap-x-3 text-[0.6875rem] whitespace-nowrap text-ink-3"
               >
                 <span

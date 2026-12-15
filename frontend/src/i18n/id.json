@@ -271,8 +271,10 @@
     "mean": "Rata-rata",
     "mandatory": "field wajib",
     "mostFrequent": "umumnya {state} ({n} menit)",
+    "mostOften": "Paling sering {dir} · {p} %",
+    "noMeanDirection": "Arah-arahnya saling meniadakan: tidak ada arah rata-rata.",
     "noEventWindow": "tidak ada kejadian",
-    "footnote": "* field wajib: komponen dihitung tersedia hanya jika semua field wajibnya valid. Pilih baris untuk melihat grafiknya.",
+    "footnote": "* field wajib: komponen dihitung tersedia hanya jika semua field wajibnya valid. Pilih kotak untuk melihat grafiknya.",
     "noCloud": "Tidak ada awan",
     "noCloudShare": "Tidak ada awan terdeteksi pada {p} % menit (nilai 0 tidak dihitung dalam titik dan angka)"
   },

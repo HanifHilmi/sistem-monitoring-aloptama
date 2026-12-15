@@ -61,6 +61,25 @@ def dot_series(
     return {"t": kt, "v": kv, "downsampled": True}
 
 
+def direction_stats(values: Sequence[float | None]) -> dict[str, Any]:
+    """A direction's figures over the window's minutes. An average of the degrees is meaningless (350° and 10°
+    would give 180°), so the mean is the direction of the summed unit vectors, and None when they cancel out.
+    Most often: the 16-point sector (centred on N, NNE, ... like the wind rose) with the most minutes."""
+    degs = [float(v) % 360.0 for v in values if v is not None]
+    if not degs:
+        return {"mean": None, "prevailing": None}
+    x = sum(math.cos(math.radians(d)) for d in degs)
+    y = sum(math.sin(math.radians(d)) for d in degs)
+    # resultant length below 1 % of the minutes: the directions cancel out, there is no mean to give
+    mean = None
+    if math.hypot(x, y) >= 0.01 * len(degs):
+        mean = round(math.degrees(math.atan2(y, x)) % 360.0, 1)
+        mean = 360.0 if mean in (0.0, 360.0) else mean  # north is 360° in aviation; 0 is not a direction
+    sectors = Counter(int((d + 11.25) // 22.5) % 16 for d in degs)
+    sector, n = max(sectors.items(), key=lambda kv: (kv[1], -kv[0]))
+    return {"mean": mean, "prevailing": {"sector": sector, "share": round(n / len(degs), 4)}}
+
+
 def nonzero_stats(stats: dict[str, Any], values: Sequence[float | None]) -> dict[str, Any]:
     """Cloud base figures without the "no cloud" zeros: min/max/mean of cloudy minutes and the zero count."""
     nums = [float(v) for v in values if v is not None and v != 0]

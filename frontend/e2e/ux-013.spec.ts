@@ -32,6 +32,32 @@ test.describe('Screens without tables (UX-013)', () => {
     await expectNoPageScroll(page)
   })
 
+  test('wind direction: a mean direction and the most frequent one, never an average of degrees', async ({
+    page,
+    t,
+  }) => {
+    await page.goto(`${site('04')}?w=24h`)
+    const wd = page
+      .getByTestId('field-tiles')
+      .getByRole('button', { name: /\bWD\b/ })
+      .first()
+    const figures = wd.getByTestId('direction-figures')
+    await expect(figures).toContainText(t('sensor.mean'))
+    // "Most often E · 41 %": a 16-point compass name and a share of the minutes
+    const often = t('sensor.mostOften').split('{dir}')[0]!.trim()
+    await expect(figures).toContainText(often)
+    await expect(figures).toContainText(/\b(N|NNE|NE|ENE|E|ESE|SE|SSE|S|SSW|SW|WSW|W|WNW|NW|NNW)\b/)
+    await expect(wd).not.toContainText(t('sensor.min'))
+    await expect(wd).not.toContainText(t('sensor.max'))
+    // wind speed keeps its lowest, mean and highest
+    const ws = page
+      .getByTestId('field-tiles')
+      .getByRole('button', { name: /\bWS\b/ })
+      .first()
+    await expect(ws).toContainText(t('sensor.min'))
+    await expect(ws.getByTestId('direction-figures')).toHaveCount(0)
+  })
+
   test('the reworked pages for signed-in users have no table', async ({ page, t }) => {
     test.skip(!hasAccount(), 'needs SIMOLA_E2E_USER and SIMOLA_E2E_PASSWORD on a deployed site')
     await page.goto(`/login?next=${encodeURIComponent('/internal/health')}`)
