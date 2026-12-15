@@ -38,6 +38,21 @@ ALIVE_FILE = Path(os.environ.get("SIMOLA_WORKER_ALIVE_FILE", "/tmp/simola-worker
 WORKER_NAME = os.environ.get("HOSTNAME") or socket.gethostname()
 
 
+def finalisations_due(
+    system_ids: list[int], now: datetime, rescan_hours: int, done: set[tuple[int, date, int]]
+) -> list[tuple[int, date, int]]:
+    """Each system's yesterday is finalised once just after midnight and again after the re-scan window
+    (FR-ING-006): the (system, today, hour) marks due now and not done yet. Per system: a mark kept per day only
+    finalised the first system's yesterday, so WIDB's and AWS Digi's finished days went unstored (2026-12-15)."""
+    today = now.date()
+    return [
+        (s, today, hour)
+        for s in system_ids
+        for hour in dict.fromkeys((0, rescan_hours))
+        if now >= day_start(today) + timedelta(hours=hour, minutes=10) and (s, today, hour) not in done
+    ]
+
+
 async def _every(seconds: float, fn: Callable[[], Awaitable[None]], name: str) -> None:
     loop = asyncio.get_running_loop()
     while True:
@@ -76,7 +91,7 @@ class Worker:
         self.digi: dict[str, DigiIngestor] = {}
         self.probers: dict[str, Prober] = {}
         self.leader = False
-        self._finalised: set[tuple[date, int]] = set()
+        self._finalised: set[tuple[int, date, int]] = set()  # (system, day, hour) marked
         self._registry_version: object = None
 
     async def load(self) -> None:
@@ -185,21 +200,18 @@ class Worker:
         now = datetime.now(UTC)
         today = now.date()
         for s in self.systems:
-            # Finalise yesterday once just after midnight and again after the re-scan window (FR-ING-006).
-            for hour in (0, self.settings.rescan_previous_day_hours):
-                if (
-                    now >= day_start(today) + timedelta(hours=hour, minutes=10)
-                    and (today, hour) not in self._finalised
-                ):
-                    async with self.engine.begin() as conn:
-                        await conn.execute(
-                            text(
-                                "INSERT INTO rollup_dirty (system_id, day) VALUES (:s, :d) "
-                                "ON CONFLICT (system_id, day) DO UPDATE SET marked_at = now()"
-                            ),
-                            {"s": s.id, "d": today - timedelta(days=1)},
-                        )
-                    self._finalised.add((today, hour))
+            for due in finalisations_due(
+                [s.id], now, self.settings.rescan_previous_day_hours, self._finalised
+            ):
+                async with self.engine.begin() as conn:
+                    await conn.execute(
+                        text(
+                            "INSERT INTO rollup_dirty (system_id, day) VALUES (:s, :d) "
+                            "ON CONFLICT (system_id, day) DO UPDATE SET marked_at = now()"
+                        ),
+                        {"s": s.id, "d": today - timedelta(days=1)},
+                    )
+                self._finalised.add(due)
             async with self.engine.begin() as conn:
                 rows = (
                     await conn.execute(
@@ -220,7 +232,7 @@ class Worker:
                         ),
                         {"s": s.id, "d": d, "m": marked},
                     )
-        self._finalised = {k for k in self._finalised if k[0] >= today - timedelta(days=2)}
+        self._finalised = {k for k in self._finalised if k[1] >= today - timedelta(days=2)}
 
     async def detect_recent(self) -> None:
         """Runs the enabled rules over the latest minutes (FR-DQ-003, incremental): enough before them to see a
