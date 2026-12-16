@@ -16,6 +16,7 @@ from __future__ import annotations
 import gzip
 from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
+from itertools import pairwise
 
 from simola.ingestion.digi import COLUMNS, parse
 from simola.kpi import daily
@@ -279,3 +280,16 @@ def test_days_as_runs() -> None:
         (date(2026, 12, 31), date(2026, 12, 31)),
     ]
     assert daily.runs([]) == []
+
+
+def test_long_stretches_are_worked_out_in_pieces() -> None:
+    # The whole history at once took the worker past its memory (production, 2026-12-15).
+    first = date(2024, 8, 8)
+    days = [first + timedelta(days=n) for n in range(859)]
+    got = daily.runs(days)
+    assert len(got) == 28 and got[0] == (first, date(2024, 9, 7)) and got[-1][1] == days[-1]
+    assert all((b - a).days + 1 <= daily.AT_ONCE for a, b in got)
+    assert all(b + timedelta(days=1) == c for (_, b), (c, _) in pairwise(got))  # every day once, none twice
+    assert daily.runs(days[:31]) == [(days[0], days[30])]
+    assert daily.runs(days[:32]) == [(days[0], days[30]), (days[31], days[31])]
+    assert daily.runs(days[:5], longest=2) == [(days[0], days[1]), (days[2], days[3]), (days[4], days[4])]

@@ -51,6 +51,10 @@ PAN_WITHIN = timedelta(minutes=5)
 PAN_SETTLED_MM = 0.5  # the filling or draining lasts while the level moves more than this from row to row
 PAN_EMPTY_MM = 10.0  # under this the pan is nearly empty
 PAN_FULL_MM = 105.0  # from here on it is full, and rain runs over
+# Days worked out together at most: their minutes are all in memory at once. A day needs only its own rows (its 00:00
+# row to the next 00:00 row), so the pieces change no value. All 859 days at once took the worker past its 512 MB
+# (production, 2026-12-15); 31 days is what the worker's rollups take, about 45,000 rows.
+AT_ONCE = 31
 
 TEMPERATURE, SOLAR, RAIN, PAN = "ATRH", "SOLR", "RAIN", "EVLEVEL"  # the components the values come from
 SOLAR_MEAN = "solar_radiation_avg_60"
@@ -300,11 +304,11 @@ async def _worked_out(
     return out
 
 
-def runs(days: Iterable[date]) -> list[tuple[date, date]]:
-    """Days as stretches of consecutive days: [(first, last), ...]."""
+def runs(days: Iterable[date], longest: int = AT_ONCE) -> list[tuple[date, date]]:
+    """Days as stretches of consecutive days, each ``longest`` days at most: [(first, last), ...]."""
     out: list[tuple[date, date]] = []
     for d in sorted(set(days)):
-        if out and d - out[-1][1] == DAY:
+        if out and d - out[-1][1] == DAY and (d - out[-1][0]).days < longest:
             out[-1] = (out[-1][0], d)
         else:
             out.append((d, d))
