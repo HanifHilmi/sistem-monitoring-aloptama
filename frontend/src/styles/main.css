@@ -12,8 +12,9 @@
   --s-line-strong: #c3cad4;
   --s-ink: #111722;
   --s-ink-2: #4c5667;
-  --s-ink-3: #7b8597;
+  --s-ink-3: #6b7587; /* 4.65:1 on white (WCAG AA, NFR-ACC-001) */
   --s-accent: #1f63d6;
+  --s-on-accent: #ffffff; /* text on an accent fill: 5.5:1 */
   --s-accent-soft: #e5eefc;
   /* availability levels: full = no minute lost; good / warn / bad follow the display thresholds */
   --s-full: #138a46;
@@ -38,8 +39,9 @@
     --s-line-strong: #344052;
     --s-ink: #e6eaf0;
     --s-ink-2: #a3aebf;
-    --s-ink-3: #6f7b8e;
+    --s-ink-3: #8090a4;
     --s-accent: #5d9bff;
+    --s-on-accent: #0c1016;
     --s-accent-soft: #15233a;
     --s-full: #3cc777;
     --s-good: #26704a;
@@ -61,8 +63,9 @@
   --s-line-strong: #344052;
   --s-ink: #e6eaf0;
   --s-ink-2: #a3aebf;
-  --s-ink-3: #6f7b8e;
+  --s-ink-3: #8090a4; /* 5.4:1 on a card (WCAG AA, NFR-ACC-001) */
   --s-accent: #5d9bff;
+  --s-on-accent: #0c1016; /* white on this blue is only 2.8:1; dark text is 6.9:1 */
   --s-accent-soft: #15233a;
   --s-full: #3cc777;
   --s-good: #26704a;
@@ -86,6 +89,7 @@
   --color-ink-3: var(--s-ink-3);
   --color-accent: var(--s-accent);
   --color-accent-soft: var(--s-accent-soft);
+  --color-on-accent: var(--s-on-accent);
   --color-full: var(--s-full);
   --color-good: var(--s-good);
   --color-warn: var(--s-warn);
@@ -159,7 +163,7 @@
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-line bg-surface px-3 py-1.5 text-sm text-ink-2 hover:border-line-strong hover:text-ink disabled:cursor-not-allowed disabled:opacity-50;
   }
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50;
   }
   /* A flagged time range drawn over a chart or ribbon: hatched, so it reads as "excluded" in both themes. */
   .flag-hatch {

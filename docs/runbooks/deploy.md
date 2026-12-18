@@ -81,6 +81,8 @@ ip route                                                           # no new 172.
 docker ps -a --format '{{.Names}} {{.Status}}' | grep <app-uuid>  # all healthy, migrate exited
 ss -ltn | grep 5432                                                # SIMOLA's db must NOT appear
 docker exec <worker-container> ls /mnt/cdp/<cdp1-share-folder>/oneminute | tail -1  # today's file; same for CDP2
+docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Config}} {{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}}' \
+  $(docker ps -q --filter name=<app-uuid>)                         # every container: max-size 10m; api, worker, web, backup: [ALL]; api, web: true
 ```
 
 A CDP that is off the network does not stop a deploy: the worker starts, marks that CDP unavailable and reads its

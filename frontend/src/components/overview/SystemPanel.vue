@@ -147,7 +147,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
       }}</span>
       <RouterLink
         :to="boardPath(summary.code)"
-        class="ml-auto rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+        class="ml-auto rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90"
         >{{ t('overview.open') }} →</RouterLink
       >
     </header>

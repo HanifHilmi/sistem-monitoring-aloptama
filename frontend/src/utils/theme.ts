@@ -31,7 +31,7 @@ export function isDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches
 }
 
-/** Resolved value of a design token, e.g. token('ink-3') -> '#7b8597'. Charts cannot read CSS variables. */
+/** Resolved value of a design token, e.g. token('ink-3') -> '#6b7587'. Charts cannot read CSS variables. */
 export function token(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(`--s-${name}`).trim() || '#888888'
 }

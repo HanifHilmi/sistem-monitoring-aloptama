@@ -15,11 +15,13 @@ test.describe('Screens without tables (UX-013)', () => {
     const gusts = page.getByRole('region', { name: t('gust.title') })
     await expect(gusts).toBeVisible()
     // a week has gust events: each one a bar, the strongest read out first, any other on selecting it
-    const bars = gusts.getByTestId('gust-bars').getByRole('button')
+    const bars = gusts.getByTestId('gust-bars').locator('button[aria-pressed]') // the bars, not ‹ ›
     await expect(bars.first()).toBeVisible()
     await expect(gusts.getByTestId('gust-card')).toContainText('kt')
-    await bars.first().click()
-    await expect(bars.first()).toHaveAttribute('aria-pressed', 'true')
+    // The last bar: on a phone a week is ~2 px an hour, so a gust an hour after another covers its 4 px bar, and
+    // which gusts fall in the week depends on the day the test runs. The last one is never covered.
+    await bars.last().click()
+    await expect(bars.last()).toHaveAttribute('aria-pressed', 'true')
     // opening wind speed shows its chart with the wind rose next to it
     const tile = page
       .getByTestId('field-tiles')

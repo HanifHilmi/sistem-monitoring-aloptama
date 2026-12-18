@@ -390,7 +390,7 @@ function stateShares(f: SeriesField) {
                       ? 'bg-line-strong/70 text-ink-2'
                       : j % 2
                         ? 'bg-accent/45 text-ink'
-                        : 'bg-accent/80 text-white'
+                        : 'bg-accent text-on-accent'
                   "
                   :style="{ width: `${c.share * 100}%` }"
                   >{{ c.share > 0.1 ? c.label : '' }}</span

@@ -9,6 +9,23 @@
 # parser). Defaults are relative, i.e. inside Coolify's folder for this application, so a missing variable
 # can never point two environments at the same data.
 
+# Container logs are rotated: Docker's json-file keeps everything otherwise (NFR-OBS-001).
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# SIMOLA's own containers drop every Linux capability and may not gain privileges (NFR-SEC-005). They need none:
+# the API, worker and web run as unprivileged users, and the backup only writes its own folder. The database and
+# Tailscale keep Docker's defaults (their entrypoints switch users and set up networking).
+x-hardened: &hardened
+  logging: *logging
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
 x-backend-env: &backend-env
   SIMOLA_ENVIRONMENT: ${SIMOLA_ENVIRONMENT:?set production or staging}
   SIMOLA_VERSION: ${SOURCE_COMMIT:-dev}
@@ -17,6 +34,7 @@ x-backend-env: &backend-env
 
 services:
   db:
+    logging: *logging
     image: timescale/timescaledb:2.30.2-pg17
     restart: unless-stopped
     environment:
@@ -39,6 +57,7 @@ services:
     # No "ports:" - the database is never published on the host (NFR-SEC-001).
 
   migrate:
+    <<: *hardened
     build: ./backend
     restart: "no"
     command: ["simola", "migrate"]
@@ -52,6 +71,11 @@ services:
         condition: service_healthy
 
   api:
+    <<: *hardened
+    # Read-only root filesystem; /tmp holds the font cache for the monthly PDF (XDG_CACHE_HOME).
+    read_only: true
+    tmpfs:
+      - /tmp
     build: ./backend
     restart: unless-stopped
     environment:
@@ -72,6 +96,7 @@ services:
     mem_limit: ${SIMOLA_API_MEM:-512m}
 
   worker:
+    <<: *hardened
     build: ./backend
     restart: unless-stopped
     command: ["python", "-m", "simola.worker.main"]
@@ -119,6 +144,7 @@ services:
     mem_limit: ${SIMOLA_WORKER_MEM:-512m}
 
   tailscale:
+    logging: *logging
     # SIMOLA's own Tailscale device (docs/design/tambelan.md §4.2, H-5), only for fetching WIDB's files: userspace
     # (no tun device, no routes on the host), accepts no routes and advertises none, so no subnet another device
     # advertises can reach SIMOLA. The worker uses it as an HTTP proxy; nothing is published. The tailnet's access
@@ -145,6 +171,11 @@ services:
     # No "ports:" (NFR-SEC-001).
 
   web:
+    <<: *hardened
+    # Read-only root filesystem; the unprivileged nginx keeps its pid and temp files in /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp
     build: ./frontend
     restart: unless-stopped
     depends_on:
@@ -158,6 +189,7 @@ services:
     mem_limit: 64m
 
   backup:
+    <<: *hardened
     build: ./deploy/backup
     restart: unless-stopped
     environment:

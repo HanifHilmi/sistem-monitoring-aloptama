@@ -58,7 +58,7 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
           class="num max-w-full truncate rounded border px-1.5 py-0.5 text-[0.6875rem]"
           :class="
             offsets[gi]! + ci === focusIdx
-              ? 'border-accent bg-accent text-white'
+              ? 'border-accent bg-accent text-on-accent'
               : 'border-line bg-surface text-ink-2 hover:border-line-strong hover:text-ink'
           "
           :aria-pressed="picked === offsets[gi]! + ci"
