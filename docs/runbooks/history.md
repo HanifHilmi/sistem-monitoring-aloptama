@@ -103,8 +103,10 @@ simola reprocess --from 2025-12-24 --to <today> --sources minutes
 simola reprocess --system WIDB-CAT1 --from 2025-05-01 --to <today> --sources minutes
 ```
 
-- **Time:** about 25 minutes for WIDN and 15 for WIDB, judged by earlier jobs. The newest days come first. Until the
-  job reaches a day, its rain is still 10 times too high, so a chart over many days can show both.
+- **Time:** about 40 minutes for each of the two, measured on staging on 2026-12-22. The newest days come first. Until
+  the job reaches a day, its rain is still 10 times too high, so a chart over many days can show both.
+- **Disk:** the job unpacks the compressed history it rewrites. On staging the database grew from about 0.6 to 2.1 GB.
+  The compression policy, every 12 hours, packs it again; keep 3 GB free.
 - **WIDB is read from the copies SIMOLA keeps**, so nothing is fetched from Tambelan. Don't use `load-history` for it:
   that fetches every file again.
 - **Running it twice is safe:** each run writes the file's value. Nothing is divided.
