@@ -19,7 +19,7 @@ test.describe('Data quality and definitions', () => {
     await expect(rows).toHaveCount(7)
     await expect(rows.first()).toContainText(t('rules.type.stuck'))
     await expect(page.getByTestId('quality-flags-reasons')).toContainText(t('flags.reason.maintenance'))
-    await expect(page.getByTestId('quality-detections-reasons')).toContainText(t('rules.type.spike'))
+    await expect(page.getByTestId('quality-detections-reasons')).toContainText(t('rules.type.step'))
     await expectNoPageScroll(page)
   })
 

@@ -61,7 +61,9 @@ export function detectionView(d: StoredDetection, full = true): Detection {
     mandatory: d.mandatory,
     evidence: d.evidence,
   }
-  return full ? { ...view, decided_by: d.decided_by, decided_at: d.decided_at, note: d.note } : view
+  if (!full) return view
+  const { decided_by, decided_at, note, alarms = [] } = d
+  return { ...view, decided_by, decided_at, note, alarms, alarm_count: alarms.length }
 }
 
 // ---------------------------------------------------------------------------------- rules on values
@@ -70,8 +72,14 @@ interface Hit {
   b: number // exclusive
   evidence: Evidence
 }
-/** Applies one rule to consecutive minute values. Missing values never fire and break stuck and spike runs. */
-export function applyRule(type: RuleType, p: RuleParams, values: (number | null)[]): Hit[] {
+type Values = (number | null)[]
+const tidy = (v: number) => Math.round(v * 1000) / 1000
+
+/**
+ * Applies one rule to consecutive minute values (a spatial one: applySpatial). Missing values never fire; they break
+ * step and stuck runs, but not a spike. `second`: the values of a stuck rule's second field.
+ */
+export function applyRule(type: RuleType, p: RuleParams, values: Values, second: Values = []): Hit[] {
   const hits: Hit[] = []
   const push = (a: number, b: number, evidence: Evidence) => {
     const last = hits[hits.length - 1]
@@ -96,12 +104,12 @@ export function applyRule(type: RuleType, p: RuleParams, values: (number | null)
       )
         push(i, i + 1, { value: v })
     })
-  if (type === 'spike') {
+  if (type === 'step') {
     const w = Math.max(1, p.window ?? 1)
     values.forEach((v, i) => {
       const before = values[i - w]
       if (v === null || before === null || before === undefined) return
-      const change = Math.round((v - before) * 10) / 10
+      const change = tidy(v - before)
       if (Math.abs(change) > (p.max_change ?? Infinity)) push(i, i + 1, { change })
     })
   }
@@ -109,15 +117,74 @@ export function applyRule(type: RuleType, p: RuleParams, values: (number | null)
     const ignore = new Set(p.ignore ?? [])
     let i = 0
     while (i < values.length) {
-      const v = values[i]
+      const v = values[i] ?? null
+      const w = second[i] ?? null
       let j = i + 1
-      if (v !== null && v !== undefined) while (j < values.length && values[j] === v) j++
-      if (v !== null && v !== undefined && !ignore.has(v) && j - i >= (p.minutes ?? Infinity))
-        hits.push({ a: i, b: j, evidence: { value: v } })
+      if (v !== null && (!p.with || w !== null)) {
+        while (j < values.length && values[j] === v && (!p.with || second[j] === w)) j++
+        if (!ignore.has(v) && j - i >= (p.minutes ?? Infinity))
+          hits.push({ a: i, b: j, evidence: { value: v, ...(p.with ? { with_value: w! } : {}) } })
+      }
       i = j
     }
   }
+  if (type === 'spike') {
+    const limit = p.max_change ?? Infinity
+    const away = (k: number, base: number) => Math.abs(tidy(values[k]! - base)) > limit
+    let i = 1
+    while (i < values.length) {
+      const base = values[i - 1] ?? null
+      if (base === null || (values[i] ?? null) === null || !away(i, base)) {
+        i++
+        continue
+      }
+      let j = i + 1
+      let change = tidy(values[i]! - base)
+      while (
+        j < values.length &&
+        j - i <= (p.back ?? 30) &&
+        ((values[j] ?? null) === null || away(j, base))
+      ) {
+        if (values[j] !== null && Math.abs(values[j]! - base) > Math.abs(change))
+          change = tidy(values[j]! - base)
+        j++
+      }
+      const back = j < values.length && j - i <= (p.back ?? 30)
+      if (back) hits.push({ a: i, b: j, evidence: { change } })
+      i = back ? j + 1 : i + 1
+    }
+  }
   return hits
+}
+
+/** Compares the sites with their middle value, in the minutes three or more of them report. */
+export function applySpatial(p: RuleParams, sites: Record<string, Values>): Record<string, Hit[]> {
+  const names = Object.keys(sites)
+  const n = Math.max(0, ...names.map((s) => sites[s]!.length))
+  const out: Record<string, Hit[]> = Object.fromEntries(names.map((s) => [s, []]))
+  const open: Record<string, Hit | null> = {}
+  for (let i = 0; i <= n; i++) {
+    const here = names.map((s) => sites[s]![i]).filter((v): v is number => v !== null && v !== undefined)
+    const sorted = [...here].sort((a, b) => a - b)
+    const m = sorted.length >> 1
+    const middle = sorted.length % 2 ? sorted[m]! : ((sorted[m - 1] ?? 0) + (sorted[m] ?? 0)) / 2
+    for (const s of names) {
+      const v = sites[s]![i] ?? null
+      const diff = v === null || here.length < 3 ? 0 : tidy(v - middle)
+      const run = open[s]
+      if (Math.abs(diff) > (p.max_diff ?? Infinity)) {
+        if (!run) open[s] = { a: i, b: i + 1, evidence: { diff } }
+        else {
+          run.b = i + 1
+          if (Math.abs(diff) > Math.abs(run.evidence.diff!)) run.evidence.diff = diff
+        }
+      } else if (run) {
+        if (run.b - run.a >= (p.minutes ?? Infinity)) out[s]!.push(run)
+        open[s] = null
+      }
+    }
+  }
+  return out
 }
 
 function sitesWith(type: string, only: string | null): string[] {
@@ -143,6 +210,11 @@ function dryRun(
   const hitSites = new Set<string>()
   let overlapping = 0
   const overlapTypes = new Set<RuleType>()
+  const values = (s: string, f: string) => sampleValues(s, type, f, from, to)
+  const between =
+    rt === 'spatial'
+      ? applySpatial(p, Object.fromEntries(sitesWith(type, null).map((s) => [s, values(s, field)])))
+      : {}
   for (const s of sitesWith(type, site)) {
     if (
       !SYSTEM.sites
@@ -155,11 +227,12 @@ function dryRun(
       (d) =>
         d.site === s &&
         d.component === type &&
-        d.field === field &&
+        (d.field === field || d.params.with === field) &&
         d.status !== 'rejected' &&
         d.rule_id !== ruleId,
     )
-    for (const h of applyRule(rt, p, sampleValues(s, type, field, from, to))) {
+    const hits = between[s] ?? applyRule(rt, p, values(s, field), p.with ? values(s, p.with) : [])
+    for (const h of hits) {
       const a = from + h.a * MIN
       const b = from + h.b * MIN
       const hit = others.filter((d) => Date.parse(d.start) < b && a < Date.parse(d.end))
@@ -195,6 +268,17 @@ const pct = (sorted: number[], q: number) =>
   sorted[Math.min(sorted.length - 1, Math.floor(q * (sorted.length - 1)))]!
 const round = (v: number, digits: number) => Math.round(v * 10 ** digits) / 10 ** digits
 
+/** Sample distances between the sites (99 % of minutes, largest day, longest stretch), and the starting values. */
+const BETWEEN: Record<
+  string,
+  { limit: number; drift?: number; p99: number[]; day: number[]; longest: number[] }
+> = {
+  TEMP: { limit: 3, drift: 1, p99: [1.2, 0.5, 0.8], day: [0.7, 0.4, 1.4], longest: [16, 9, 12] },
+  RH: { limit: 15, drift: 8, p99: [10, 5, 5], day: [7.6, 2.8, 3.3], longest: [48, 11, 32] },
+  DEWP: { limit: 4, p99: [2.3, 1, 1.1], day: [1.3, 0.6, 0.6], longest: [35, 2, 2] },
+  QNH: { limit: 1, drift: 0.3, p99: [0.5, 0.1, 0.1], day: [0.5, 0.1, 0.1], longest: [7, 0, 0] },
+}
+
 function history(type: string, field: string, now: number): FieldHistory {
   const to = Math.floor(now / DAY) * DAY
   const from = to - 30 * DAY
@@ -224,6 +308,8 @@ function history(type: string, field: string, now: number): FieldHistory {
   const margin = Math.max(1, (p999 - p001) * 0.25)
   const digits = Math.abs(p999) >= 100 ? 0 : 1
   const unit = SYSTEM.fields[field]?.unit ?? null
+  const change = round(Math.max(pct(steps, 0.999) * 1.5, 0.1), 1)
+  const between = BETWEEN[field]
   return {
     component_type: type,
     field,
@@ -239,6 +325,18 @@ function history(type: string, field: string, now: number): FieldHistory {
     run_p99_minutes: pct(runs, 0.99),
     largest_step: round(steps[steps.length - 1] ?? 0, 1),
     step_p999: round(pct(steps, 0.999), 1),
+    spatial: between
+      ? {
+          limit: between.limit,
+          sites: sitesWith(type, null).map((site, i) => ({
+            site,
+            p99: between.p99[i]!,
+            largest_day: between.day[i]!,
+            longest_minutes: between.longest[i]!,
+            longest_start: between.longest[i] ? '2026-10-08T06:30:00Z' : null,
+          })),
+        }
+      : null,
     proposed: {
       range: {
         min: round(
@@ -251,7 +349,18 @@ function history(type: string, field: string, now: number): FieldHistory {
         minutes: Math.max(60, Math.ceil(((runs[runs.length - 1] ?? 30) * 1.5) / 30) * 30),
         ...(all[0] === 0 ? { ignore: [0] } : {}),
       },
-      spike: { max_change: round(Math.max(pct(steps, 0.999) * 1.5, 0.1), 1) },
+      step: { max_change: change },
+      spike: { max_change: change, back: 30 },
+      ...(field === 'WS' ? { stuck: { minutes: 15, ignore: [0], with: 'WD' } } : {}),
+      ...(between
+        ? {
+            spatial: {
+              max_diff: between.limit,
+              minutes: 15,
+              ...(between.drift ? { drift: between.drift } : {}),
+            },
+          }
+        : {}),
     },
   }
 }
@@ -282,9 +391,25 @@ function checkDraft(b: Record<string, unknown>): string | null {
     return 'invalid_range'
   if (b.type === 'stuck' && !(Number.isInteger(p.minutes) && p.minutes! >= 5 && p.minutes! <= 1440))
     return 'invalid_minutes'
-  if (b.type === 'spike' && !((p.max_change ?? 0) > 0)) return 'invalid_change'
+  if (b.type === 'stuck' && p.with !== undefined) {
+    const fields = owners.flatMap((s) => s.components.filter((c) => c.type === type).flatMap((c) => c.fields))
+    if (p.with === field || !fields.includes(p.with) || SYSTEM.fields[p.with]?.type !== 'numeric')
+      return 'invalid_second_field'
+  }
+  if (b.type === 'spatial') {
+    if (!BETWEEN[field]) return 'spatial_field'
+    if (owners.length < 3) return 'spatial_needs_sites'
+    if (site) return 'spatial_all_sites'
+    if (!((p.max_diff ?? 0) > 0)) return 'invalid_difference'
+    if (!(Number.isInteger(p.minutes) && p.minutes! >= 5 && p.minutes! <= 1440)) return 'invalid_minutes'
+    if (p.drift !== undefined && !(p.drift > 0)) return 'invalid_drift'
+    if (p.drift !== undefined && !BETWEEN[field].drift) return 'drift_field'
+  }
+  if ((b.type === 'step' || b.type === 'spike') && !((p.max_change ?? 0) > 0)) return 'invalid_change'
+  if (b.type === 'spike' && !(Number.isInteger(p.back) && p.back! >= 1 && p.back! <= 60))
+    return 'invalid_back'
   if (
-    b.type === 'spike' &&
+    b.type === 'step' &&
     p.window !== undefined &&
     !(Number.isInteger(p.window) && p.window >= 1 && p.window <= 60)
   )
@@ -469,7 +594,7 @@ export function dqRoute(
     const match = (d: StoredDetection) =>
       (!q.get('site') || d.site === q.get('site')) &&
       (!q.get('component') || d.component === q.get('component')) &&
-      (!q.get('field') || d.field === q.get('field')) &&
+      (!q.get('field') || d.field === q.get('field') || d.params.with === q.get('field')) &&
       (!q.get('type') || d.type === q.get('type')) &&
       (!q.get('from') || d.end > `${q.get('from')}`) &&
       (!q.get('to') || d.start < `${q.get('to')}T24`)

@@ -8,6 +8,7 @@ import * as reports from './reports'
 import * as data from './data'
 import { exportFile, reportFile } from './exports'
 import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections } from './dq'
+import { driftProblems, siteDrift } from './drift'
 import { flagsRoute, publicFlags } from './flags'
 import * as widb from './widb'
 import * as digi from './digi'
@@ -221,6 +222,7 @@ function route(url: URL, method: string, body: unknown): Response {
         },
         ...reports.aftnProblems(now, signedIn()),
         ...alarms.alarmProblems(now, signedIn()),
+        ...driftProblems(now),
         ...calibrationProblems(now),
         // Pending suspect detections are for signed-in users only (PRD FR-DSH-010, OPEN-13).
         ...(signedIn() && pendingSuspects()
@@ -237,7 +239,9 @@ function route(url: URL, method: string, body: unknown): Response {
     })
   const m = p.match(/^\/systems\/[^/]+\/sites\/([^/]+)\/components\/([^/]+)\/series$/)
   if (m) return json(data.series(decodeURIComponent(m[1]!), decodeURIComponent(m[2]!), from, to, now))
-  if (p === '/internal/health' && !signedIn())
+  const drift = p.match(/^\/internal\/systems\/([^/]+)\/drift$/)
+  if (drift && signedIn()) return json(siteDrift(decodeURIComponent(drift[1]!), now))
+  if (p.startsWith('/internal/') && !signedIn())
     return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
   if (p === '/internal/health')
     return json({

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { minutes, outages } from './data'
-import { applyRule } from './dq'
+import { applyRule, applySpatial } from './dq'
+import { driftsOf } from './drift'
 
 // The sample rules behave like the planned ones (FR-DQ-001): boundaries, missing values, runs.
 describe('sample rules', () => {
@@ -19,9 +20,40 @@ describe('sample rules', () => {
     expect(applyRule('stuck', { minutes: 3, ignore: [0] }, [0, 0, 0, 0])).toEqual([])
   })
 
-  it('spike compares consecutive valid minutes only', () => {
-    const hits = applyRule('spike', { max_change: 2 }, [10, 12, 14.5, null, 30, 30])
+  it('stuck with a second field needs both unchanged', () => {
+    const p = { minutes: 3, ignore: [0], with: 'WD' }
+    expect(applyRule('stuck', p, [5, 5, 5, 5], [90, 90, 90, 100])).toEqual([
+      { a: 0, b: 3, evidence: { value: 5, with_value: 90 } },
+    ])
+    expect(applyRule('stuck', p, [5, 5, 5, 5], [90, 91, 90, 91])).toEqual([])
+  })
+
+  it('step compares consecutive valid minutes only', () => {
+    const hits = applyRule('step', { max_change: 2 }, [10, 12, 14.5, null, 30, 30])
     expect(hits.map((h) => [h.a, h.evidence.change])).toEqual([[2, 2.5]]) // exactly 2 does not fire
+  })
+
+  it('spike marks the whole stretch away, gaps included, and needs a return in time', () => {
+    const p = { max_change: 3, back: 5 }
+    expect(applyRule('spike', p, [30, 20, null, 19, 30, 30])).toEqual([
+      { a: 1, b: 4, evidence: { change: -11 } },
+    ])
+    expect(applyRule('spike', p, [30, 20, 20, 20, 20, 20, 20, 30])).toEqual([])
+    expect(applyRule('spike', p, [30, null, 20, 30])).toEqual([])
+  })
+
+  it('spatial marks the site far from the middle value, in minutes three sites report', () => {
+    const hits = applySpatial(
+      { max_diff: 3, minutes: 3 },
+      { a: [20, 20, 25, 25, 25], b: [20, 20, 20, 20, 20], c: [21, 21, 21, 21, 21] },
+    )
+    expect(hits).toEqual({ a: [{ a: 2, b: 5, evidence: { diff: 4 } }], b: [], c: [] })
+    expect(applySpatial({ max_diff: 3, minutes: 1 }, { a: [9], b: [1], c: [null] }).a).toEqual([])
+  })
+
+  it('a drift starts after three days beyond the limit and ends after three within it', () => {
+    expect(driftsOf([0, 2, 2, null, 2, 0, 0, 2, 0, 0, 0, 2], 1)).toEqual([{ start: 1, end: 7 }])
+    expect(driftsOf([2, 2, 0, 2, 2, 2], 1)).toEqual([{ start: 3, end: null }])
   })
 })
 

@@ -20,7 +20,7 @@ import { useDisplayStore } from '@/stores/display'
 import { useAdminSystem } from '@/stores/admin'
 import { formatDuration, formatRange } from '@/utils/flags'
 import { int } from '@/utils/format'
-import { evidenceText, ruleText } from '@/utils/rules'
+import { evidenceText, markedFields, ruleText } from '@/utils/rules'
 import { formatUtc } from '@/utils/time'
 
 // Review queue (FR-DQ-004, J3): suspect detections wait here with no effect on any figure. Confirm or reject one
@@ -52,6 +52,7 @@ const rows = computed(() => loader.data.value?.detections ?? [])
 const types = computed(() => [...new Set(info.value?.sites.flatMap((s) => s.components.map((c) => c.type)))])
 
 const unit = (d: Detection) => info.value?.fields[d.field]?.unit ?? null
+const withUnit = (d: Detection) => info.value?.fields[d.params.with ?? '']?.unit ?? null
 const siteName = (slug: string) => info.value?.sites.find((s) => s.slug === slug)?.name[lc.value] ?? slug
 const compName = (d: Detection) =>
   info.value?.sites.find((s) => s.slug === d.site)?.components.find((c) => c.type === d.component)?.name[
@@ -250,20 +251,33 @@ async function decideOpen(decision: 'confirm' | 'reject', note: string) {
           />
           <div class="flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="flex flex-wrap items-baseline gap-x-2 text-sm">
-              <span class="font-semibold">{{ t(`rules.type.${d.type}`) }} · {{ d.field }}</span>
+              <span class="font-semibold">{{ t(`rules.type.${d.type}`) }} · {{ markedFields(d) }}</span>
               <span class="text-ink-2">{{ siteName(d.site) }} · {{ compName(d) }}</span>
             </p>
             <p class="num text-xs text-ink-2">
               {{ formatRange(d.start, d.end, lc, true) }} UTC · {{ formatDuration(d.minutes, t) }}
             </p>
             <p class="text-xs">
-              <span class="font-medium">{{ evidenceText(d.type, d.evidence, unit(d), lc, t) }}</span>
+              <span class="font-medium">{{
+                evidenceText(d.type, d.evidence, unit(d), lc, t, withUnit(d))
+              }}</span>
               <span class="text-ink-3">
                 · {{ ruleText(d.type, d.params, unit(d), lc, t) }} · v{{ d.rule_version }}</span
               >
             </p>
             <p class="text-xs" :class="d.mandatory ? 'text-detect' : 'text-ink-3'">
               {{ d.mandatory ? t('review.affects') : t('review.fieldOnly') }}
+            </p>
+            <p v-if="d.alarms?.length" class="text-xs text-ink-2">
+              <span class="text-bad" aria-hidden="true">✕</span>
+              {{
+                t(
+                  'detections.alarmChip',
+                  { n: d.alarm_count ?? d.alarms.length },
+                  d.alarm_count ?? d.alarms.length,
+                )
+              }}:
+              {{ d.alarms[0]!.message }}
             </p>
             <p v-if="d.decided_by" class="text-xs text-ink-3">
               {{
@@ -284,7 +298,7 @@ async function decideOpen(decision: 'confirm' | 'reject', note: string) {
 
     <SidePanel
       :open="open !== null"
-      :title="open ? `${t(`rules.type.${open.type}`)} · ${open.field}` : ''"
+      :title="open ? `${t(`rules.type.${open.type}`)} · ${markedFields(open)}` : ''"
       :subtitle="open ? `${siteName(open.site)} · ${compName(open)}` : undefined"
       @close="openId = null"
     >

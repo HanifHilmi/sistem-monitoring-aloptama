@@ -62,7 +62,7 @@ test.describe('Review queue and rules', () => {
     const temp = page.getByTestId('rule-field').filter({ hasText: 'TEMP' }).first()
     await temp
       .getByTestId('rule-chip')
-      .filter({ hasText: t('rules.type.spike') })
+      .filter({ hasText: t('rules.type.step') })
       .click()
     const dialog = page.getByRole('dialog')
     const save = dialog.getByRole('button', { name: new RegExp(t('rules.form.saveVersion').split('{')[0]!) })
@@ -74,7 +74,7 @@ test.describe('Review queue and rules', () => {
     await dialog.getByRole('button', { name: t('flags.form.done') }).click()
     await temp
       .getByTestId('rule-chip')
-      .filter({ hasText: t('rules.type.spike') })
+      .filter({ hasText: t('rules.type.step') })
       .click()
     const versions = page.getByRole('dialog').getByTestId('versions')
     await expect(versions.getByRole('listitem').first()).toContainText(t('rules.version.inEffect'))

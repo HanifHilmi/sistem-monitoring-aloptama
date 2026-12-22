@@ -126,7 +126,7 @@ class Invalid:
     source: str  # 'flag' | 'detection'
     source_id: int
     reason: str | None = None  # a flag's reason category
-    field: str | None = None  # a detection's field
+    field: str | None = None  # a detection's field, or "WS + WD" when it marks two
     rule_type: str | None = None  # a detection's rule type
 
 
@@ -157,7 +157,7 @@ async def invalid_intervals(
         await conn.execute(
             text(f"""
         SELECT i.component_id, lower(i.during), upper(i.during), i.source, i.source_id, f.reason,
-               d.field_code, d.type
+               concat_ws(' + ', d.field_code, d.params->>'with'), d.type
         FROM invalid_interval i
         LEFT JOIN flag f ON i.source = 'flag' AND f.id = i.source_id
         LEFT JOIN dq_detection d ON i.source = 'detection' AND d.id = i.source_id
@@ -311,6 +311,9 @@ async def recompute_days(conn: AsyncConnection, system: System, days: list[date]
         from simola.kpi import daily  # it builds on this module
 
         await daily.store_days(conn, system, days, eval_end)
+    from simola.dq import drift  # the sites' daily offsets from each other (FR-DQ-009)
+
+    await drift.store_days(conn, system, days, eval_end)
     return stored
 
 

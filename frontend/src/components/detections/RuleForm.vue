@@ -17,7 +17,7 @@ import {
 } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
-import { formatDuration, formatRange } from '@/utils/flags'
+import { formatDays, formatDuration, formatRange } from '@/utils/flags'
 import { int } from '@/utils/format'
 import { evidenceText, ruleText, value } from '@/utils/rules'
 import { formatUtc } from '@/utils/time'
@@ -25,7 +25,8 @@ import { formatUtc } from '@/utils/time'
 // Create or change a validity rule (FR-DQ-001/002). The history box shows what the field's data looks like and the
 // proposed starting values (OPEN-08); the dry run shows what the draft would have raised over the last 30 days.
 // Saving makes a new version that replaces the old one: the old versions' open suspects are withdrawn, decided
-// detections keep their version. A rule that never raised anything may be deleted.
+// detections keep their version. A rule that never raised anything may be deleted. A spatial rule compares the sites
+// with each other, so it always covers all of them, and its history is the distance between them (FR-DQ-009).
 const props = defineProps<{
   system: string
   info: SystemInfo
@@ -57,6 +58,31 @@ const minutes = ref(p.minutes ?? 180)
 const ignore = ref((p.ignore ?? []).join(', '))
 const change = ref(p.max_change ?? null)
 const win = ref(p.window ?? 1)
+const withField = ref(p.with ?? '')
+const back = ref(p.back ?? 30)
+const diff = ref(p.max_diff ?? null)
+const awayMinutes = ref(props.rule?.type === 'spatial' ? (p.minutes ?? 15) : 15)
+const drift = ref(p.drift ?? null)
+
+/** Fields three sites can be compared on, and those a slow drift is watched on; the rest differ by nature. */
+const SPATIAL = ['TEMP', 'RH', 'DEWP', 'QNH']
+const DRIFT = ['TEMP', 'RH', 'QNH']
+const types = computed(() =>
+  RULE_TYPES.filter((r) => r !== 'spatial' || (SPATIAL.includes(props.field) && sites.value.length >= 3)),
+)
+/** The sensor's other numeric fields: what a stuck rule can name as its second field. */
+const others = computed(() =>
+  [
+    ...new Set(
+      sites.value.flatMap((s) =>
+        s.components.filter((c) => c.type === props.componentType).flatMap((c) => c.fields),
+      ),
+    ),
+  ].filter(
+    (f) => f !== props.field && props.info.fields[f]?.type === 'numeric' && !['WGS', 'WGD'].includes(f),
+  ),
+)
+const scope = computed(() => (type.value === 'spatial' ? '' : site.value))
 
 /** An emptied number input gives '' rather than null. */
 const numOrNull = (x: unknown) => (x === '' || x === null || x === undefined ? null : Number(x))
@@ -68,7 +94,20 @@ const params = computed<RuleParams>(() => {
       .map((x) => x.trim().replace(',', '.'))
       .filter(Boolean)
       .map(Number)
-    return { minutes: minutes.value, ...(values.length ? { ignore: values } : {}) }
+    return {
+      minutes: minutes.value,
+      ...(values.length ? { ignore: values } : {}),
+      ...(withField.value ? { with: withField.value } : {}),
+    }
+  }
+  if (type.value === 'spike') return { max_change: numOrNull(change.value) ?? 0, back: back.value }
+  if (type.value === 'spatial') {
+    const d = DRIFT.includes(props.field) ? numOrNull(drift.value) : null
+    return {
+      max_diff: numOrNull(diff.value) ?? 0,
+      minutes: awayMinutes.value,
+      ...(d !== null ? { drift: d } : {}),
+    }
   }
   return { max_change: numOrNull(change.value) ?? 0, ...(win.value > 1 ? { window: win.value } : {}) }
 })
@@ -82,18 +121,25 @@ const issue = computed<string | null>(() => {
     if (!Number.isInteger(v.minutes) || v.minutes! < 5 || v.minutes! > 1440) return 'invalid_minutes'
     if (v.ignore?.some((x) => Number.isNaN(x))) return 'invalid_ignore'
   }
-  if (type.value === 'spike') {
+  if (type.value === 'step' || type.value === 'spike') {
     if (!((v.max_change ?? 0) > 0)) return 'invalid_change'
-    if (!Number.isInteger(win.value) || win.value < 1 || win.value > 60) return 'invalid_window'
+    const n = type.value === 'step' ? win.value : back.value
+    if (!Number.isInteger(n) || n < 1 || n > 60)
+      return type.value === 'step' ? 'invalid_window' : 'invalid_back'
   }
-  if (!props.rule && props.taken?.includes(`${type.value}|${site.value}`)) return 'rule_exists'
+  if (type.value === 'spatial') {
+    if (!((v.max_diff ?? 0) > 0)) return 'invalid_difference'
+    if (!Number.isInteger(v.minutes) || v.minutes! < 5 || v.minutes! > 1440) return 'invalid_minutes'
+    if (v.drift !== undefined && !(v.drift > 0)) return 'invalid_drift'
+  }
+  if (!props.rule && props.taken?.includes(`${type.value}|${scope.value}`)) return 'rule_exists'
   return null
 })
 const draft = computed<RuleDraft>(() => ({
   system: props.system,
   component_type: props.componentType,
   field: props.field,
-  site: site.value || null,
+  site: scope.value || null,
   type: type.value,
   params: params.value,
   enabled: enabled.value,
@@ -112,14 +158,14 @@ const unchanged = computed(
     !props.rule.proposed &&
     canon(props.rule.params) === canon(params.value) &&
     props.rule.enabled === enabled.value &&
-    (props.rule.site ?? '') === site.value,
+    (props.rule.site ?? '') === scope.value,
 )
 
 // ---- overlap warnings ----------------------------------------------------------------------------------
 const sameKind = computed(() => (props.siblings ?? []).filter((r) => r.type === type.value))
 /** A site rule replaces the all-sites rule of the same kind there; an all-sites rule gives way to site rules. */
-const replaces = computed(() => (site.value ? sameKind.value.find((r) => !r.site) : undefined))
-const keptAt = computed(() => (site.value ? [] : sameKind.value.filter((r) => r.site)))
+const replaces = computed(() => (scope.value ? sameKind.value.find((r) => !r.site) : undefined))
+const keptAt = computed(() => (scope.value ? [] : sameKind.value.filter((r) => r.site)))
 
 // ---- history and proposed values -----------------------------------------------------------------------
 const history = useLoader<FieldHistory>(() =>
@@ -137,11 +183,41 @@ function useProposal() {
   } else if (type.value === 'stuck') {
     minutes.value = v.minutes ?? 180
     ignore.value = (v.ignore ?? []).join(', ')
+    withField.value = v.with ?? ''
+  } else if (type.value === 'spatial') {
+    diff.value = v.max_diff ?? null
+    awayMinutes.value = v.minutes ?? 15
+    drift.value = v.drift ?? null
   } else {
     change.value = v.max_change ?? null
-    win.value = v.window ?? 1
+    if (type.value === 'step') win.value = v.window ?? 1
+    else back.value = v.back ?? 30
   }
 }
+/** Between the sites, over the history: what is usual, the longest stretch beyond the limit, the largest day. */
+const between = computed(() => {
+  const h = history.data.value
+  if (!h?.spatial?.sites.length) return null
+  const { limit, sites: list } = h.spatial
+  const by = <K extends 'longest_minutes' | 'largest_day'>(k: K) =>
+    list.reduce((a, b) => ((b[k] ?? 0) > (a[k] ?? 0) ? b : a))
+  const longest = by('longest_minutes')
+  const largest = by('largest_day')
+  const day = (iso: string) => formatDays({ from: iso.slice(0, 10), to: iso.slice(0, 10) }, lc.value)
+  return {
+    limit: value(limit, unit.value, lc.value),
+    usual: list.map((s) => `${siteName(s.site)} ${value(s.p99, unit.value, lc.value)}`),
+    longest: longest.longest_start
+      ? `${siteName(longest.site)}, ${formatDuration(longest.longest_minutes, t)} (${day(longest.longest_start)})`
+      : '—',
+    largest:
+      largest.largest_day === null
+        ? '—'
+        : `${siteName(largest.site)}, ${value(largest.largest_day, unit.value, lc.value)}`,
+    from: h.from ? day(h.from) : '—',
+    to: h.to ? day(h.to) : '—',
+  }
+})
 
 // ---- dry run ---------------------------------------------------------------------------------------------
 const dry = ref<RuleDryRun | 'loading' | 'error' | null>(null)
@@ -266,7 +342,7 @@ const siteName = (slug: string | null) =>
       <legend class="label mb-1.5">{{ t('rules.form.type') }}</legend>
       <div class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('rules.form.type')">
         <button
-          v-for="r in RULE_TYPES"
+          v-for="r in types"
           :key="r"
           type="button"
           role="radio"
@@ -286,7 +362,11 @@ const siteName = (slug: string | null) =>
       <p class="mt-1.5 text-xs text-ink-3">{{ t(`rules.typeHint.${type}`) }}</p>
     </fieldset>
 
-    <label class="flex flex-col gap-1.5">
+    <p v-if="type === 'spatial'" class="flex flex-col gap-1.5 text-sm">
+      <span class="label">{{ t('rules.form.scope') }}</span>
+      {{ t('rules.form.spatialScope') }}
+    </p>
+    <label v-else class="flex flex-col gap-1.5">
       <span class="label">{{ t('rules.form.scope') }}</span>
       <select v-model="site" class="input py-1.5">
         <option value="">{{ t('rules.allSites') }}</option>
@@ -340,6 +420,55 @@ const siteName = (slug: string | null) =>
         <input v-model="ignore" type="text" inputmode="decimal" class="input num py-1.5" placeholder="0" />
         <span class="text-xs text-ink-3">{{ t('rules.form.ignoreHint') }}</span>
       </label>
+      <label v-if="others.length" class="col-span-2 flex flex-col gap-1.5">
+        <span class="label">{{ t('rules.form.with') }}</span>
+        <select v-model="withField" class="input py-1.5">
+          <option value="">
+            {{ t('rules.form.withNone', { field: info.fields[field]?.name[lc] ?? field }) }}
+          </option>
+          <option v-for="f in others" :key="f" :value="f">{{ info.fields[f]!.name[lc] }} · {{ f }}</option>
+        </select>
+        <span class="text-xs text-ink-3">{{ t('rules.form.withHint') }}</span>
+      </label>
+    </div>
+    <div v-else-if="type === 'spike'" class="grid grid-cols-2 gap-3">
+      <label class="flex flex-col gap-1.5">
+        <span class="label"
+          >{{ t('rules.form.change') }} <span class="text-ink-3">{{ unit }}</span></span
+        >
+        <input v-model.number="change" type="number" step="any" min="0" class="input num py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="label">{{ t('rules.form.back') }}</span>
+        <input v-model.number="back" type="number" min="1" max="60" step="1" class="input num py-1.5" />
+        <span class="text-xs text-ink-3">{{ t('rules.form.backHint') }}</span>
+      </label>
+    </div>
+    <div v-else-if="type === 'spatial'" class="grid grid-cols-2 gap-3">
+      <label class="flex flex-col gap-1.5">
+        <span class="label"
+          >{{ t('rules.form.diff') }} <span class="text-ink-3">{{ unit }}</span></span
+        >
+        <input v-model.number="diff" type="number" step="any" min="0" class="input num py-1.5" />
+      </label>
+      <label class="flex flex-col gap-1.5">
+        <span class="label">{{ t('rules.form.spatialMinutes') }}</span>
+        <input
+          v-model.number="awayMinutes"
+          type="number"
+          min="5"
+          max="1440"
+          step="1"
+          class="input num py-1.5"
+        />
+      </label>
+      <label v-if="DRIFT.includes(field)" class="col-span-2 flex flex-col gap-1.5 border-t border-line pt-3">
+        <span class="label"
+          >{{ t('rules.form.drift') }} <span class="text-ink-3">{{ unit }}</span></span
+        >
+        <input v-model.number="drift" type="number" step="any" min="0" class="input num w-1/2 py-1.5" />
+        <span class="text-xs text-ink-3">{{ t('rules.form.driftHint') }}</span>
+      </label>
     </div>
     <div v-else class="grid grid-cols-2 gap-3">
       <label class="flex flex-col gap-1.5">
@@ -363,7 +492,21 @@ const siteName = (slug: string | null) =>
       <h3 class="eyebrow mb-1.5">{{ t('rules.form.history') }}</h3>
       <div v-if="!history.data.value" class="h-12 animate-pulse rounded bg-sunken" aria-busy="true" />
       <template v-else>
-        <dl class="num grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-ink-2">
+        <dl
+          v-if="type === 'spatial' && between"
+          class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-ink-2"
+          data-testid="between-sites"
+        >
+          <dt>{{ t('rules.form.hist99') }}</dt>
+          <dd class="num text-right">
+            <span v-for="u in between.usual" :key="u" class="block">{{ u }}</span>
+          </dd>
+          <dt>{{ t('rules.form.histLongest', { diff: between.limit }) }}</dt>
+          <dd class="num text-right">{{ between.longest }}</dd>
+          <dt>{{ t('rules.form.histDaily') }}</dt>
+          <dd class="num text-right">{{ between.largest }}</dd>
+        </dl>
+        <dl v-else class="num grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-ink-2">
           <dt>{{ t('rules.form.histUsual') }}</dt>
           <dd class="text-right">
             {{ value(history.data.value.p001, null, lc) }} – {{ value(history.data.value.p999, unit, lc) }}
@@ -393,7 +536,10 @@ const siteName = (slug: string | null) =>
             {{ t('rules.form.useProposal') }}
           </button>
         </p>
-        <p class="mt-1 text-ink-3">
+        <p v-if="type === 'spatial' && between" class="mt-1 text-ink-3">
+          {{ t('rules.form.spatialBasis', { from: between.from, to: between.to }) }}
+        </p>
+        <p v-else class="mt-1 text-ink-3">
           {{
             t('rules.form.histBasis', {
               n: int(history.data.value.minutes, lc),
@@ -445,7 +591,7 @@ const siteName = (slug: string | null) =>
         <ul v-if="dry.examples.length" class="num mt-1.5 flex flex-col gap-0.5 text-ink-2">
           <li v-for="(e, i) in dry.examples" :key="i">
             {{ siteName(e.site) }} · {{ formatRange(e.start, e.end, lc) }} ·
-            {{ evidenceText(type, e.evidence, unit, lc, t) }}
+            {{ evidenceText(type, e.evidence, unit, lc, t, info.fields[withField]?.unit) }}
           </li>
         </ul>
       </template>

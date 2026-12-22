@@ -24,6 +24,7 @@ from simola.core.db import make_engine
 from simola.core.logging import setup_logging
 from simola.core.timeutil import day_start
 from simola.dq import detect as dq_detect
+from simola.dq import drift
 from simola.dq import rules as dq_rules
 from simola.ingestion.cat3 import Cat3Ingestor
 from simola.ingestion.digi import DigiIngestor
@@ -236,7 +237,7 @@ class Worker:
 
     async def detect_recent(self) -> None:
         """Runs the enabled rules over the latest minutes (FR-DQ-003, incremental): enough before them to see a
-        stuck run or a spike whole, plus two hours for data that arrived late."""
+        stuck run, a step or a spike whole, plus two hours for data that arrived late."""
         now = datetime.now(UTC)
         for s in self.systems:
             async with self.engine.begin() as conn:
@@ -254,6 +255,16 @@ class Worker:
                     "rules checked",
                     extra={"system": s.code, "new": res.raised, "extended": res.changed, "gone": res.dropped},
                 )
+
+    async def site_offsets(self) -> None:
+        """The daily offsets between sites (FR-DQ-009) of days that have none yet, a month at a time. The daily
+        recompute keeps the others in line."""
+        now = datetime.now(UTC)
+        for s in self.systems:
+            async with self.engine.begin() as conn:
+                n = await drift.fill(conn, s, now)
+            if n:
+                logger.info("site offsets worked out", extra={"system": s.code, "days": n})
 
     async def run_jobs(self) -> None:
         job = await jobs.claim(self.engine)
@@ -314,6 +325,7 @@ class Worker:
                         asyncio.create_task(_every(30, self.rollups, "rollups")),
                         asyncio.create_task(_every(5, self.run_jobs, "jobs")),
                         asyncio.create_task(_every(60, self.detect_recent, "detect")),
+                        asyncio.create_task(_every(60, self.site_offsets, "site-offsets")),
                     ]
                     try:
                         while not lock_conn.is_closed():

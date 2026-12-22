@@ -210,15 +210,35 @@ all-sites rule of the same kind there, even when it is off):
 | Rule | Suspect when | Parameters |
 |---|---|---|
 | Range | a value is below the minimum or above the maximum | min and/or max |
-| Stuck | the same value lasts this many minutes or more | minutes (5–1440); values allowed to stay (0 for rain) |
-| Spike | the change between valid minutes is larger than this | largest normal change; within N minutes (1–60) |
+| Step | the change between valid minutes is larger than this | largest normal change; within N minutes (1–60) |
+| Stuck | the same value lasts this many minutes or more | minutes (5–1440); values allowed to stay (0 for rain); a second field that must be unchanged too |
+| Spike | a value jumps away and comes back to where it was | largest normal change; back within N minutes (1–60) |
+| Spatial | a site is far from the middle value of the sites | largest normal difference; minutes (5–1440); drift limit |
 
-Missing values never fire a rule; a missing minute ends a stuck run and is never compared by a spike rule. Text
-fields (present weather, sky, lightning) and gust events have no rules.
+Until PRD v2.11 the step rule was called "spike"; the update renames the existing rules and detections.
+Older audit log entries keep the old word.
+
+Missing values never fire a rule; a missing minute ends a stuck run or a spatial stretch and is never compared by a
+step rule. Inside a spike missing minutes don't matter. Text fields (present weather, sky, lightning) and gust events
+have no rules. Missing data itself needs no rule: it always counts.
+
+- **Stuck, together with another field:** only minutes in which both stay unchanged are suspect, and a confirmed one
+  marks both. Made for wind speed with wind direction: an ultrasonic anemometer that freezes keeps both.
+- **Step and spike on one field:** one event is one suspect. The jump away and the jump back belong to the spike.
+- **Spatial** works on temperature, dew point, humidity and QNH, where three sites report the field, and always covers
+  all sites. Its history box shows how far apart the sites usually are.
+- **Drift:** with a drift limit on a spatial rule (temperature, humidity, QNH), a daily average beyond the limit three
+  days running raises a Minor problem for signed-in users, until three days running are back within it. It is never a
+  suspect and changes no figure: the sensor needs calibrating. *System health* shows a year of daily averages per
+  sensor. After an update or a long stop the worker fills missing days, a month at a time.
+- **AWOS alarms** raised on the same sensor from an hour before a suspect until its end are shown beside it as
+  evidence. An alarm never makes a suspect. An Admin can open a flag from one (AWOS alarms → History → *Flag sensor*):
+  the sensor and the start are filled in, the end is not, because the AWOS often doesn't log it.
 
 - **Proposed rules (OPEN-08):** `simola propose-rules` (in the worker container) works out each field's history
-  and creates a range, a stuck and (for temperature, dew point, humidity, QNH, density altitude) a spike rule, all
-  **off**. The rules page shows them in blue. Open one: the history box shows the usual range, the extremes, the
+  and creates a range and a stuck rule, a step and a spike rule (temperature, dew point, humidity, QNH, density
+  altitude) and a spatial rule (temperature, dew point, humidity, QNH with three sites), all **off**. It only adds
+  kinds a field doesn't have yet. The rules page shows them in blue. Open one: the history box shows the usual range, the extremes, the
   longest unchanged run and the largest minute-to-minute change; the dry run shows what it would have raised over
   the last 30 days. Adjust, then tick *Approve and turn on*.
 - **Every save is a new version, and only the newest is in effect.** The editor lists them newest first: "in

@@ -54,6 +54,7 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("POST", "/api/v1/auth/logout"): "public",
     ("POST", "/api/v1/auth/password"): "viewer",
     ("GET", "/api/v1/internal/health"): "viewer",
+    ("GET", "/api/v1/internal/systems/{code}/drift"): "viewer",  # daily offsets between sites (FR-DQ-009)
     ("GET", "/api/v1/admin/users"): "admin",
     ("POST", "/api/v1/admin/users"): "admin",
     ("PATCH", "/api/v1/admin/users/{user_id}"): "admin",

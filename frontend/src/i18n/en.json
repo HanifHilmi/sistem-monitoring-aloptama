@@ -233,7 +233,8 @@
       "aftn_other_cdp": "{n} AFTN message sent from {cdp} in the last 24 hours | {n} AFTN messages sent from {cdp} in the last 24 hours",
       "no_connection": "{system}: no connection, possibly a power cut or an internet outage",
       "server_no_connection": "{system}: no connection with the server, possibly a power cut or a fault on the station LAN",
-      "sign_in_refused": "{system}: the server refuses SIMOLA's sign-in; update the password in Coolify"
+      "sign_in_refused": "{system}: the server refuses SIMOLA's sign-in; update the password in Coolify",
+      "sensor_drifting": "{site} · {field} drifting: {offset} against the other sites"
     }
   },
   "status": {
@@ -324,6 +325,23 @@
       "errorMark": "error",
       "error": "Last error",
       "none": "No feed reported."
+    },
+    "drift": {
+      "title": "Drift between sites",
+      "hint": "Each sensor’s daily average difference from the middle value of the three sites, over the last year. Dashed: the warning limit. Amber: while warned. Triangle: a calibration.",
+      "ok": "Within limit",
+      "drifting": "Drifting",
+      "since": "since {time}",
+      "offset": "Difference on {day}",
+      "limit": "Warning limit",
+      "calibrated": "Last calibration",
+      "state": "State",
+      "note": "Not a suspect: no figure changes. A drifting sensor needs calibrating.",
+      "last": "Latest",
+      "warned": "Warned since",
+      "lastWarned": "Last warning",
+      "none": "No day has been compared yet.",
+      "noDay": "not compared"
     }
   },
   "overview": {
@@ -953,7 +971,9 @@
       "done": "Done",
       "effectLost": "valid now, will count as lost",
       "effectNone": "not counted",
-      "effectInRange": "{n} min in the range"
+      "effectInRange": "{n} min in the range",
+      "fromAlarm": "From the AWOS alarm: {message}, raised {time}.",
+      "alarmEnd": "The AWOS often does not log when an alarm ends, so set the end yourself, for example from the sensor’s chart."
     },
     "error": {
       "no_components": "Pick at least one component.",
@@ -982,13 +1002,17 @@
     "onlySite": "{site} only",
     "type": {
       "range": "Range",
+      "step": "Step",
       "stuck": "Stuck",
-      "spike": "Spike"
+      "spike": "Spike",
+      "spatial": "Spatial"
     },
     "typeHint": {
       "range": "Values below the minimum or above the maximum are suspect.",
       "stuck": "The same value for this many minutes or more is suspect. A missing minute ends the run.",
-      "spike": "A change larger than this between consecutive valid minutes is suspect. A missing minute is never compared."
+      "spike": "A value that jumps by more than this and comes back is suspect, from the jump until it is back. Missing minutes in between are marked too.",
+      "step": "A change larger than this between consecutive valid minutes is suspect. A missing minute is never compared.",
+      "spatial": "A site far from the middle value of the three sites is suspect. Minutes that not all three sites report are not compared."
     },
     "state": {
       "on": "On",
@@ -1001,8 +1025,11 @@
       "rangeMax": "at most {max}",
       "stuck": "unchanged for {d} or more",
       "ignore": "(except {values})",
-      "spike": "change over {change} per minute",
-      "spikeWindow": "change over {change} within {n} minutes"
+      "spike": "jumps over {change}, back within {n} min",
+      "step": "change over {change} per minute",
+      "stepWindow": "change over {change} within {n} minutes",
+      "stuckWith": "unchanged together with {field} for {d} or more",
+      "spatial": "more than {diff} away for {d} or more"
     },
     "form": {
       "saved": "Version {v} saved.",
@@ -1047,7 +1074,21 @@
       "deleteConfirm": "Delete this rule and its versions? It never raised anything, so nothing else changes. The deletion stays in the audit log.",
       "deleteYes": "Delete",
       "noDelete": "{n} detection names this rule: turn it off instead. | {n} detections name this rule: turn it off instead.",
-      "versionsNote": "Only the top version is in effect. Older ones are kept because detections name the version that raised them."
+      "versionsNote": "Only the top version is in effect. Older ones are kept because detections name the version that raised them.",
+      "with": "Together with another field",
+      "withNone": "No, {field} only",
+      "withHint": "Only marks minutes in which both stay unchanged. Example: Wind speed with Wind direction, when an ultrasonic anemometer freezes.",
+      "back": "Back within (minutes)",
+      "backHint": "If it does not come back there is no spike: the Step rule catches it.",
+      "diff": "Largest normal difference",
+      "spatialMinutes": "For at least (minutes)",
+      "drift": "Warn when the daily average is off by more than",
+      "driftHint": "Three days running beyond this raise a warning on System health and in the Problems panel. Not a suspect: no figure changes. Leave empty if not needed.",
+      "spatialScope": "All sites: this rule compares the three of them.",
+      "hist99": "Largest difference in 99 % of minutes",
+      "histLongest": "Longest beyond {diff}",
+      "histDaily": "Largest daily average",
+      "spatialBasis": "From {from} to {to}."
     },
     "error": {
       "range_needs_a_limit": "Give a minimum, a maximum or both.",
@@ -1064,7 +1105,15 @@
       "text_field": "Rules work on numeric fields only.",
       "rule_not_found": "This rule no longer exists.",
       "invalid_params": "The rule values are not valid.",
-      "rule_has_detections": "This rule raised detections, so it cannot be deleted: turn it off instead."
+      "rule_has_detections": "This rule raised detections, so it cannot be deleted: turn it off instead.",
+      "invalid_back": "Use 1 to 60 whole minutes.",
+      "invalid_difference": "The difference must be above 0.",
+      "invalid_drift": "The drift limit must be above 0, or empty.",
+      "invalid_second_field": "The second field must be another measurement of the same sensor.",
+      "spatial_field": "This measurement differs between sites by nature, so the sites cannot be compared.",
+      "spatial_needs_sites": "Comparing takes at least three sites that report this field.",
+      "spatial_all_sites": "A spatial rule always covers all sites together.",
+      "drift_field": "Drift is watched on temperature, humidity and QNH only."
     },
     "version": {
       "proposed": "proposed from the history",
@@ -1102,7 +1151,10 @@
       "range": "value {value}",
       "stuck": "stayed at {value}",
       "values": "values {low} to {high}",
-      "spike": "jumped {change}"
+      "spike": "jumped {change}, then came back",
+      "step": "jumped {change}",
+      "stuckWith": "stayed at {value} and {other}",
+      "spatial": "{diff} from the sites’ middle value"
     },
     "prev": "Previous",
     "next": "Next",
@@ -1119,7 +1171,17 @@
     "confirm": "Confirm: bad data",
     "reject": "Reject: data is fine",
     "reverseConfirm": "Change to confirmed",
-    "reverseReject": "Change to rejected"
+    "reverseReject": "Change to rejected",
+    "alarms": "AWOS alarms of this sensor",
+    "alarmsHint": "From an hour before the stretch until it ended, as the AWOS reported them.",
+    "alarmsNone": "No alarm from this sensor in that time.",
+    "middle": "Middle value",
+    "limitLine": "limit ({diff} below the middle value)",
+    "alarmChip": "{n} AWOS alarm | {n} AWOS alarms",
+    "before": "{m} min before",
+    "during": "during the stretch",
+    "limitLineAbove": "limit ({diff} above the middle value)",
+    "alarmsMore": "and {n} more: see the alarm history."
   },
   "review": {
     "title": "Review queue",
@@ -1360,7 +1422,8 @@
     },
     "subtitleOne": "What the AWOS reported about itself, read from its CDP's alarm files. Alarms are acknowledged on the AWOS, not here.",
     "dayChanges": "{n} change | {n} changes",
-    "dayRaised": "{n} raised"
+    "dayRaised": "{n} raised",
+    "flagSensor": "Flag sensor"
   },
   "reports": {
     "title": "METAR, MET REPORT and TAF",
@@ -1540,7 +1603,7 @@
       "title": "What else changes a figure",
       "items": [
         "Manual flags: an Admin marks a sensor's minutes as not valid, with a reason (sensor fault, maintenance, calibration, environmental, other). A flag costs only minutes that would otherwise be valid.",
-        "Confirmed detections: a validity rule (out of range, stuck value or spike) found a stretch of doubtful values in a mandatory field, and an Admin confirmed it. Suspects waiting for review change nothing.",
+        "Confirmed detections: a validity rule (out of range, a step, stuck, a spike, or far from the other sites) found a stretch of doubtful values in a mandatory field, and an Admin confirmed it. Suspects waiting for review change nothing.",
         "In-service periods: minutes when a sensor was not yet installed, or removed, are not expected.",
         "Reading the CDP files again (a reprocess) brings in data that arrived late or was corrected.",
         "Every such change is recorded in the audit log, and the figures follow within minutes."
@@ -1653,7 +1716,7 @@
       "q_start": "Start, UTC.",
       "q_end": "End, UTC (not included).",
       "q_minutes": "Its length in minutes.",
-      "q_reason": "Flags: the reason. Detections: the rule type (range, stuck or spike).",
+      "q_reason": "Flags: the reason. Detections: the rule type (range, step, stuck, spike or spatial).",
       "q_status": "Flags: active. Detections: confirmed, suspect or rejected.",
       "q_counts": "true when it takes minutes out of the figures: a flag, or a confirmed detection on a mandatory field.",
       "q_rule": "detection rows: the rule’s number.",

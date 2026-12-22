@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 import type { Detection, FieldInfo } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { formatDuration, formatRange } from '@/utils/flags'
-import { evidenceText, ruleText } from '@/utils/rules'
+import { evidenceText, markedFields, ruleText } from '@/utils/rules'
 import { formatUtc } from '@/utils/time'
 
 // Detections touching a chart window or a day (FR-DQ-007): confirmed ones for everyone; suspect and rejected ones
@@ -18,6 +18,7 @@ const props = defineProps<{
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const unit = (d: Detection) => props.fields[d.field]?.unit ?? null
+const withUnit = (d: Detection) => props.fields[d.params.with ?? '']?.unit ?? null
 </script>
 
 <template>
@@ -35,7 +36,7 @@ const unit = (d: Detection) => props.fields[d.field]?.unit ?? null
         aria-hidden="true"
       />
       <span class="min-w-0 flex-1 leading-snug">
-        <span class="font-medium text-ink">{{ t(`rules.type.${d.type}`) }} · {{ d.field }}</span>
+        <span class="font-medium text-ink">{{ t(`rules.type.${d.type}`) }} · {{ markedFields(d) }}</span>
         <span
           class="ml-1.5 rounded px-1 py-px text-[0.625rem] font-medium"
           :class="
@@ -49,7 +50,7 @@ const unit = (d: Detection) => props.fields[d.field]?.unit ?? null
         >
         <span class="num block text-ink-2">
           {{ formatRange(d.start, d.end, lc) }} UTC · {{ formatDuration(d.minutes, t) }} ·
-          {{ evidenceText(d.type, d.evidence, unit(d), lc, t) }}
+          {{ evidenceText(d.type, d.evidence, unit(d), lc, t, withUnit(d)) }}
         </span>
         <span class="block text-ink-3">
           {{ t('detections.rule', { rule: ruleText(d.type, d.params, unit(d), lc, t), v: d.rule_version }) }}

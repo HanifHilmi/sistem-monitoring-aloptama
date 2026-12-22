@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any, Literal
 
@@ -17,13 +18,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from simola import alarms
 from simola.api.deps import ApiError, parse_period, system_or_404
 from simola.api.routers.admin_ops import DEFAULT_SYSTEM, JOB_COLUMNS, _enqueue, _job, _system, _today
 from simola.api.security import client_ip, csrf, principal, require_admin
 from simola.auth import audit
 from simola.auth.sessions import Principal
 from simola.core.db import connection, get_engine
-from simola.dq import detect, history
+from simola.dq import detect, drift, history
 from simola.dq import rules as R
 from simola.registry import Component, System
 
@@ -50,6 +52,28 @@ def _components(system: System) -> dict[int, tuple[str, Component]]:
     return {c.id: (s.slug, c) for s in system.sites for c in s.components}
 
 
+def _marks_mandatory(comp: Component | None, row: Any) -> bool:
+    return comp is not None and any(
+        f in comp.mandatory for f in R.marked_fields(row["field_code"], _json(row["params"]))
+    )
+
+
+async def detection_views(
+    conn: AsyncConnection, system: System, rows: Sequence[Any], *, full: bool
+) -> list[dict[str, Any]]:
+    """``full`` (signed-in users): also who decided, the note, and the sensor's AWOS alarms around it."""
+    if not full:
+        return [detection_view(system, r, full=False) for r in rows]
+    near = await alarms.beside(
+        conn, system, [(r["id"], r["component_id"], r["start_at"], r["end_at"]) for r in rows]
+    )
+    out = []
+    for r in rows:
+        total, first = near.get(r["id"], (0, []))
+        out.append({**detection_view(system, r, full=True), "alarm_count": total, "alarms": first})
+    return out
+
+
 def detection_view(system: System, row: Any, *, full: bool) -> dict[str, Any]:
     slug, comp = _components(system).get(row["component_id"], ("?", None))
     view: dict[str, Any] = {
@@ -65,7 +89,7 @@ def detection_view(system: System, row: Any, *, full: bool) -> dict[str, Any]:
         "end": row["end_at"],
         "minutes": int((row["end_at"] - row["start_at"]).total_seconds() // 60),
         "status": row["status"],
-        "mandatory": bool(comp and row["field_code"] in comp.mandatory),
+        "mandatory": _marks_mandatory(comp, row),
         "evidence": _json(row["evidence"]),
     }
     if full:
@@ -111,7 +135,7 @@ async def list_detections(
             {"ids": _scope_ids(system, scope), "a": start, "b": end},
         )
     ).mappings()
-    return [detection_view(system, r, full=full) for r in rows]
+    return await detection_views(conn, system, rows.all(), full=full)
 
 
 async def pending_suspects(conn: AsyncConnection, system: System) -> int:
@@ -146,6 +170,14 @@ def check_rule(system: System, body: RuleBody) -> tuple[int | None, dict[str, An
         raise ApiError(422, "unknown_field", "this component does not report this field")
     if system.fields[body.field].is_text or body.field in detect.SKIP_FIELDS:
         raise ApiError(422, "text_field", "rules work on numeric measurements only")
+    if body.type == "spatial":
+        # One rule for all of the sites: it compares them with each other (FR-DQ-001).
+        if body.field not in R.SPATIAL_FIELDS:
+            raise ApiError(422, "spatial_field", "this measurement differs between sites by nature")
+        if len(owners) < R.SPATIAL_SITES:
+            raise ApiError(422, "spatial_needs_sites", "comparing takes three sites that report the field")
+        if body.site:
+            raise ApiError(422, "spatial_all_sites", "a spatial rule covers all sites together")
     site_id = None
     if body.site:
         site = next((s for s in owners if s.slug == body.site), None)
@@ -153,9 +185,24 @@ def check_rule(system: System, body: RuleBody) -> tuple[int | None, dict[str, An
             raise ApiError(422, "site_has_no_field", "that site does not report this field")
         site_id = site.id
     try:
-        return site_id, R.normalize(body.type, body.params)
+        params = R.normalize(body.type, body.params)
     except R.RuleError as exc:
         raise ApiError(422, exc.code, f"invalid rule: {exc.code}") from exc
+    second = params.get("with")
+    if second is not None:
+        # The second field of a stuck rule: another measurement of the same sensor, wherever the rule applies.
+        where = [c for s, c in comps if body.field in c.fields and (site_id is None or s.id == site_id)]
+        numeric = second in system.fields and not system.fields[second].is_text
+        if (
+            second == body.field
+            or not numeric
+            or second in detect.SKIP_FIELDS
+            or any(second not in c.fields for c in where)
+        ):
+            raise ApiError(422, "invalid_second_field", "the second field is not one of this sensor's")
+    if params.get("drift") is not None and body.field not in R.DRIFT_FIELDS:
+        raise ApiError(422, "drift_field", "drift is watched on temperature, humidity and QNH only")
+    return site_id, params
 
 
 def _mandatory(system: System, component_type: str, field_code: str) -> bool:
@@ -201,7 +248,7 @@ async def _counts(conn: AsyncConnection) -> dict[int, tuple[int, int]]:
 
 
 async def _enqueue_detect(
-    conn: AsyncConnection, system: System, by: str, rule_id: int | None = None
+    conn: AsyncConnection, system: System, by: str, rule_ids: list[int]
 ) -> dict[str, Any]:
     """A detection run over the whole history (FR-DQ-003: on a rule change, default full history)."""
     params: dict[str, Any] = {
@@ -209,8 +256,7 @@ async def _enqueue_detect(
         "from": system.coverage_start.date().isoformat(),
         "to": _today().isoformat(),
     }
-    if rule_id is not None:
-        params["rule_id"] = rule_id
+    params |= {"rule_id": rule_ids[0]} if len(rule_ids) == 1 else {"rule_ids": rule_ids}
     row = (
         (
             await conn.execute(
@@ -271,7 +317,20 @@ async def dry_run(
         sy = await _system(conn, system)
         body = RuleBody(component_type=component_type, field=field, site=site, type=type, params=draft)
         site_id, norm = check_rule(sy, body)
-        lb = R.lookback(type, norm)
+        # The jumps of an active spike rule are raised as the spike, not as steps (FR-DQ-003).
+        spike_rules = [
+            r
+            for r in (await detect.load_rules(conn, sy) if type == "step" else [])
+            if (r.type, r.component_type, r.field) == ("spike", component_type, field)
+        ]
+        lb = timedelta(
+            minutes=max(R.lookback(type, norm), *(R.lookback(r.type, r.params) for r in spike_rules), 0)
+        )
+        compared = (
+            await detect.spatial_hits(conn, sy, component_type, field, norm, start - lb, end)
+            if type == "spatial"
+            else {}
+        )
         examples: list[dict[str, Any]] = []
         minutes = 0
         hit_sites: set[str] = set()
@@ -289,14 +348,23 @@ async def dry_run(
                 await conn.execute(
                     text("""
                 SELECT start_at, end_at, type FROM dq_detection
-                WHERE component_id = :c AND field_code = :f AND status <> 'rejected'
+                WHERE component_id = :c AND (field_code = :f OR params->>'with' = :f) AND status <> 'rejected'
                   AND rule_id IS DISTINCT FROM :rid AND end_at > :a AND start_at < :b
             """),
                     {"c": comp.id, "f": field, "rid": rule_id, "a": start, "b": end},
                 )
             ).all()
-            ms, vs = await detect.field_values(conn, sy, s.id, field, start - timedelta(minutes=lb), end)
-            for h in R.apply(type, norm, ms, vs):
+            if type == "spatial":
+                hits = compared.get(s.id, [])
+            else:
+                ms, vs = await detect.field_values(conn, sy, s.id, field, start - lb, end)
+                other = norm.get("with")
+                second = await detect.field_values(conn, sy, s.id, other, start - lb, end) if other else None
+                hits = R.apply(type, norm, ms, vs, second)
+                for spike in R.effective(spike_rules, component_type, s.id, field):
+                    spikes = R.apply("spike", spike.params, ms, vs)
+                    hits = R.without_spikes(hits, spikes, int(norm.get("window", 1)))
+            for h in hits:
                 if h.end <= detect.minute_no(start):
                     continue
                 a, b = detect.at(h.start), detect.at(h.end)
@@ -415,7 +483,7 @@ async def create_rule(
             after=_audit_rule(sy, site_id, params, body.enabled),
             source_ip=client_ip(request),
         )
-        job = await _enqueue_detect(conn, sy, admin.username, int(rule_id)) if body.enabled else None
+        job = await _enqueue_detect(conn, sy, admin.username, [int(rule_id)]) if body.enabled else None
         rule = await _rule_or_404(conn, sy, int(rule_id))
     return {"rule": rule_view(sy, rule), "job": job, "withdrawn": 0}
 
@@ -484,8 +552,17 @@ async def update_rule(
                 after=changed_after or {"proposed": False},
                 source_ip=client_ip(request),
             )
-            if body.enabled:
-                job = await _enqueue_detect(conn, sy, admin.username, rule_id)
+            again = [rule_id] if body.enabled else []
+            if old.type == "spike":
+                # The steps its spikes stood for are steps again, wherever it no longer applies (FR-DQ-003).
+                again += [
+                    r.id
+                    for r in rules
+                    if (r.type, r.component_type, r.field) == ("step", old.component_type, old.field)
+                    and r.enabled
+                ]
+            if again:
+                job = await _enqueue_detect(conn, sy, admin.username, again)
         rule = await _rule_or_404(conn, sy, rule_id)
         counts = await _counts(conn)
     return {"rule": rule_view(sy, rule, counts.get(rule_id, (0, 0))), "job": job, "withdrawn": withdrawn}
@@ -546,7 +623,7 @@ async def review_queue(
         where = ["d.component_id = ANY(:ids)"]
         params: dict[str, Any] = {"ids": ids, "off": offset, "lim": limit, "st": status}
         if field:
-            where.append("d.field_code = :f")
+            where.append("(d.field_code = :f OR d.params->>'with' = :f)")
             params["f"] = field
         if type:
             where.append("d.type = :t")
@@ -578,7 +655,7 @@ async def review_queue(
         return {
             "total": counts[status],
             "counts": counts,
-            "detections": [detection_view(sy, r, full=True) for r in rows],
+            "detections": await detection_views(conn, sy, rows.all(), full=True),
         }
 
 
@@ -623,6 +700,7 @@ async def decide(
             raise ApiError(422, "mixed_systems", "decide the detections of one system at a time")
         first: date | None = None
         last: date | None = None
+        optional: set[date] = set()  # days of confirmed (or no longer confirmed) optional fields
         for r in rows:
             if r["status"] == status:
                 continue
@@ -644,11 +722,16 @@ async def decide(
                 after={"status": status, **({"note": note} if note else {})},
                 source_ip=client_ip(request),
             )
-            mandatory = r["field_code"] in comps[r["component_id"]][1].mandatory
-            if mandatory and "confirmed" in (status, r["status"]):
-                a, b = r["start_at"].date(), (r["end_at"] - timedelta(minutes=1)).date()
+            if "confirmed" not in (status, r["status"]):
+                continue
+            a, b = r["start_at"].date(), (r["end_at"] - timedelta(minutes=1)).date()
+            if not _marks_mandatory(comps[r["component_id"]][1], r):
+                optional |= {a + timedelta(days=i) for i in range((b - a).days + 1)}
+            else:
                 first = a if first is None or a < first else first
                 last = b if last is None or b > last else last
+        if optional:
+            await drift.forget(conn, sy, optional)
         job = None
         if first is not None and last is not None:
             await detect.sync_invalid(conn, sy)
@@ -659,4 +742,4 @@ async def decide(
         decided = (
             await conn.execute(text(DETECTION_SELECT + "WHERE d.id = ANY(:ids) ORDER BY d.id"), {"ids": ids})
         ).mappings()
-        return {"decided": [detection_view(sy, r, full=True) for r in decided], "job": job}
+        return {"decided": await detection_views(conn, sy, decided.all(), full=True), "job": job}

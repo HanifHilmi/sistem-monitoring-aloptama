@@ -55,6 +55,7 @@ audit log itself stays Admin-only.
 | View AWOS alarm list, history and message text | `GET /api/v1/systems/{code}/alarms/active` | Viewer |
 |  | `GET /api/v1/systems/{code}/alarms` | Viewer |
 | View infrastructure details (health internals, ingestion diagnostics) | `GET /api/v1/internal/health` | Viewer |
+|  | `GET /api/v1/internal/systems/{code}/drift` | Viewer |
 | View a component's figure change trace (FR-AUD-003; R2 design: Viewer) | `GET /api/v1/systems/{code}/trace` | Viewer |
 | Export monthly PDF and CSV | `GET /api/v1/systems/{code}/exports/daily.csv` | Viewer |
 |  | `GET /api/v1/systems/{code}/exports/minutes.csv` | Viewer |

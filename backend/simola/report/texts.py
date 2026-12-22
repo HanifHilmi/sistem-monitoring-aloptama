@@ -212,8 +212,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "reason_environmental": "Environmental",
         "reason_other": "Other",
         "rule_range": "Range",
+        "rule_step": "Step",
         "rule_stuck": "Stuck",
         "rule_spike": "Spike",
+        "rule_spatial": "Spatial",
         # 7 calibration
         "s_calibration": "Calibration",
         "calibration_intro": (
@@ -409,8 +411,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "reason_environmental": "Faktor lingkungan",
         "reason_other": "Lainnya",
         "rule_range": "Rentang",
+        "rule_step": "Langkah",
         "rule_stuck": "Macet",
         "rule_spike": "Lonjakan",
+        "rule_spatial": "Antar-lokasi",
         "s_calibration": "Kalibrasi",
         "calibration_intro": (
             "Status pada {date} (UTC), dari catatan terakhir setiap sensor sampai hari itu. "

@@ -16,8 +16,11 @@ import {
 import ActiveAlarms from '@/components/alarms/ActiveAlarms.vue'
 import AlarmTypeBadge from '@/components/alarms/AlarmTypeBadge.vue'
 import EChart from '@/components/EChart.vue'
+import FlagForm from '@/components/flags/FlagForm.vue'
+import SidePanel from '@/components/SidePanel.vue'
 import { usePolling } from '@/composables/usePolling'
 import type { Locale } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 import { changeLabel, placeLabel, stateLabel } from '@/utils/alarms'
@@ -31,6 +34,11 @@ const lc = computed(() => locale.value as Locale)
 const route = useRoute()
 const router = useRouter()
 const display = useDisplayStore()
+const auth = useAuthStore()
+/** The alarm an Admin opens a flag from: its sensor and time are filled in (FR-ALM-002). DCPs are never flagged. */
+const flagging = shallowRef<AlarmEvent | null>(null)
+const canFlag = (e: AlarmEvent) =>
+  auth.isAdmin && e.raised && e.place.kind === 'component' && e.place.component !== 'DCP'
 const info = ref<SystemInfo | null>(null)
 onMounted(async () => (info.value = await display.system(props.code)))
 
@@ -434,6 +442,15 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
                       class="num rounded border border-line px-1 py-px text-[0.625rem] text-ink-2"
                       >{{ c }}</span
                     >
+                    <button
+                      v-if="canFlag(e)"
+                      type="button"
+                      class="btn ml-auto px-2 py-0.5 text-xs"
+                      data-testid="alarm-flag"
+                      @click="flagging = e"
+                    >
+                      {{ t('alarms.flagSensor') }}
+                    </button>
                   </p>
                 </div>
               </li>
@@ -452,5 +469,19 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
       </template>
       <div v-else class="h-60 animate-pulse rounded-lg bg-sunken" aria-busy="true" />
     </section>
+    <SidePanel :open="flagging !== null" :title="t('flags.form.titleNew')" @close="flagging = null">
+      <FlagForm
+        v-if="flagging"
+        :key="flagging.id"
+        :system="props.code"
+        :initial="{
+          components: [{ site: flagging.place.site!, type: flagging.place.component! }],
+          start: flagging.time.slice(0, 16) + ':00Z',
+        }"
+        :alarm="flagging"
+        @done="flagging = null"
+        @cancel="flagging = null"
+      />
+    </SidePanel>
   </div>
 </template>

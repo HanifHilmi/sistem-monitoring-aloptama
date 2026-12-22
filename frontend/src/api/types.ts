@@ -857,10 +857,13 @@ export interface FlagChange {
 
 // ---------------------------------------------------------------- rules and detections (R2.4, FR-DQ-001..005)
 
-export const RULE_TYPES = ['range', 'stuck', 'spike'] as const
+export const RULE_TYPES = ['range', 'step', 'stuck', 'spike', 'spatial'] as const
 export type RuleType = (typeof RULE_TYPES)[number]
 
-/** range: min/max · stuck: minutes (+ values to ignore) · spike: max_change (+ window in minutes) */
+/**
+ * range: min/max · step: max_change (+ window in minutes) · stuck: minutes (+ values to ignore, + a second field) ·
+ * spike: max_change, back · spatial: max_diff, minutes (+ drift)
+ */
 export interface RuleParams {
   min?: number | null
   max?: number | null
@@ -868,6 +871,14 @@ export interface RuleParams {
   ignore?: number[]
   max_change?: number
   window?: number
+  /** stuck: a second field that must be unchanged in the same minutes */
+  with?: string
+  /** spike: back within this many minutes */
+  back?: number
+  /** spatial: the largest normal difference from the middle value of the sites */
+  max_diff?: number
+  /** spatial: a daily average beyond this, three days running, warns of drift (FR-DQ-009) */
+  drift?: number
 }
 
 export interface Rule {
@@ -931,7 +942,19 @@ export interface FieldHistory {
   /** largest change between consecutive minutes, and its 99.9th percentile */
   largest_step: number
   step_p999: number
-  /** no spike proposal for fields that jump by nature (direction, rain, light) */
+  /** how far each site was from the middle value of the sites; null when fewer than three report the field */
+  spatial?: {
+    /** the difference the longest stretches are beyond */
+    limit: number
+    sites: {
+      site: string
+      p99: number
+      largest_day: number | null
+      longest_minutes: number
+      longest_start: string | null
+    }[]
+  } | null
+  /** no step or spike proposal for fields that jump by nature (direction, rain, light) */
   proposed: Partial<Record<RuleType, RuleParams>>
 }
 
@@ -950,16 +973,28 @@ export interface RuleDryRun {
 
 export type DetectionStatus = 'suspect' | 'confirmed' | 'rejected'
 
-/** Why a rule fired, in numbers: the value (range, stuck) or the jump (spike). */
+/** Why a rule fired, in numbers: the value (range, stuck), the jump (step, spike) or the difference (spatial). */
 export interface Evidence {
   value?: number
   low?: number
   high?: number
   change?: number
+  /** stuck with a second field: that field's value */
+  with_value?: number
+  diff?: number
+}
+
+/** An AWOS alarm raised on a suspect's sensor, beside it as evidence (FR-DQ-004). */
+export interface AlarmNear {
+  time: string
+  type: AlarmType
+  name: string
+  message: string
 }
 
 export interface DetectionRef {
   id: number
+  /** "WS + WD" where a detection marks two fields */
   field: string
   type: RuleType
 }
@@ -981,6 +1016,34 @@ export interface Detection extends DetectionRef {
   decided_by?: string | null
   decided_at?: string | null
   note?: string | null
+  /** signed-in users: the sensor's alarms from an hour before the stretch until its end; the first ten */
+  alarms?: AlarmNear[]
+  alarm_count?: number
+}
+
+/** Each sensor's daily offset from the other sites over a year (FR-DQ-009). */
+export interface SiteDrift {
+  system: string
+  /** the first and last day of `offsets`; null while there are none */
+  from: string | null
+  to: string | null
+  fields: {
+    field: string
+    component: string
+    unit: string | null
+    limit: number
+    sites: {
+      site: string
+      site_code: string
+      /** one per day; null: too few compared minutes */
+      offsets: (number | null)[]
+      latest: { day: string; offset: number } | null
+      /** oldest first; the running one has no end */
+      drifts: { start: string; end: string | null }[]
+      drifting_since: string | null
+      calibrations: string[]
+    }[]
+  }[]
 }
 
 export interface DetectionFilter {

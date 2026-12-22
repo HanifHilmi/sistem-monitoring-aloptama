@@ -4,6 +4,10 @@ A run applies every enabled rule to a time range, reading each field's minutes o
 into the stored detections (rules.merge). The worker runs the recent minutes after ingestion; a job runs a whole
 range month by month after a rule change or a reprocess. The same data and rule versions always give the same
 detections; decisions are kept.
+
+Most rules look at one site. A spatial rule compares a system's sites with each other, so every run reads them all:
+new or changed minutes of one site check the others again. A step and a spike rule of one field are always run
+together, because one event is one suspect: the step hits of a spike belong to the spike.
 """
 
 from __future__ import annotations
@@ -106,26 +110,128 @@ async def run(
     only = set(rule_ids) if rule_ids is not None else None
     result = RunResult()
     a_m, b_m = minute_no(a), minute_no(b)
+    for rule in all_rules:
+        if rule.type == "spatial" and rule.enabled and (only is None or rule.id in only):
+            await _run_spatial(conn, system, rule, (a_m, b_m), result)
     for site in system.sites:
         for comp in site.components:
             if comp.is_dcp:
                 continue
             for f in checked_fields(system, comp):
-                chosen = [
-                    r
-                    for r in R.effective(all_rules, comp.type_code, site.id, f)
-                    if only is None or r.id in only
-                ]
-                if not chosen:
-                    continue
-                lb = max(R.lookback(r.type, r.params) for r in chosen)
-                minutes, values = await field_values(conn, system, site.id, f, at(a_m - lb), b)
-                for rule in chosen:
-                    hits = [h for h in R.apply(rule.type, rule.params, minutes, values) if h.end > a_m]
-                    await _store(conn, rule, comp, f, hits, (a_m, b_m), lb, result)
+                here = [r for r in R.effective(all_rules, comp.type_code, site.id, f) if r.type != "spatial"]
+                chosen = [r for r in here if only is None or r.id in only]
+                if any(r.type in _EVENT_TYPES for r in chosen):
+                    chosen = [r for r in here if r in chosen or r.type in _EVENT_TYPES]
+                if chosen:
+                    await _run_field(conn, system, comp, f, chosen, (a_m, b_m), result)
     if result.decided_changed:
         await sync_invalid(conn, system)
     return result
+
+
+_EVENT_TYPES = ("step", "spike")
+
+
+async def _run_field(
+    conn: AsyncConnection,
+    system: System,
+    comp: Component,
+    field_code: str,
+    chosen: list[R.RuleRow],
+    window: tuple[int, int],
+    result: RunResult,
+) -> None:
+    """One field at one site under the rules that check it there."""
+    a_m, b_m = window
+    lb = max(R.lookback(r.type, r.params) for r in chosen)
+    start, end = at(a_m - lb), at(b_m)
+    minutes, values = await field_values(conn, system, comp.site_id, field_code, start, end)
+    spike = next((r for r in chosen if r.type == "spike"), None)
+    spikes = R.apply("spike", spike.params, minutes, values) if spike else []
+    for rule in chosen:
+        if rule.type == "spike":
+            hits = spikes
+        else:
+            other = rule.params.get("with")
+            second = (
+                await field_values(conn, system, comp.site_id, str(other), start, end)
+                if other in comp.fields
+                else None
+            )
+            hits = R.apply(rule.type, rule.params, minutes, values, second)
+        if rule.type == "step":
+            hits = R.without_spikes(hits, spikes, int(rule.params.get("window", 1)))
+        hits = [h for h in hits if R.is_new(rule.type, h, a_m)]
+        await _store(conn, rule, comp, field_code, hits, window, lb, result)
+        if rule.type == "step" and spikes:
+            await _drop_spiked_steps(conn, rule, comp, spikes, (a_m - lb, b_m), result)
+
+
+async def _drop_spiked_steps(
+    conn: AsyncConnection,
+    rule: R.RuleRow,
+    comp: Component,
+    spikes: list[R.Hit],
+    window: tuple[int, int],
+    result: RunResult,
+) -> None:
+    """Withdraws the step suspects that turned out to be a spike's jump away or back, also from before this run's
+    range (a spike over a month's end). A decided one stays (FR-DQ-003)."""
+    rows = await conn.execute(
+        text("""
+        SELECT id, start_at, end_at FROM dq_detection
+        WHERE rule_id = :r AND rule_version = :v AND component_id = :c AND status = 'suspect'
+          AND end_at >= :a AND start_at <= :b
+    """),
+        {"r": rule.id, "v": rule.version, "c": comp.id, "a": at(window[0]), "b": at(window[1])},
+    )
+    n = int(rule.params.get("window", 1))
+    ids = [int(r[0]) for r in rows if any(R.in_spike(minute_no(r[1]), minute_no(r[2]), s, n) for s in spikes)]
+    if ids:
+        await conn.execute(text("DELETE FROM dq_detection WHERE id = ANY(:ids)"), {"ids": ids})
+        result.dropped += len(ids)
+
+
+def reporting(system: System, component_type: str, field_code: str) -> dict[int, Component]:
+    """The components of this type that report the field, by site id."""
+    return {
+        s.id: c
+        for s in system.sites
+        for c in s.components
+        if c.type_code == component_type and field_code in c.fields and not c.is_dcp
+    }
+
+
+async def spatial_hits(
+    conn: AsyncConnection,
+    system: System,
+    component_type: str,
+    field_code: str,
+    params: dict[str, Any],
+    a: datetime,
+    b: datetime,
+) -> dict[int, list[R.Hit]]:
+    """What a spatial rule finds in [a, b), by site id; nothing when fewer than three sites report the field."""
+    sites = reporting(system, component_type, field_code)
+    if len(sites) < R.SPATIAL_SITES:
+        return {}
+    return R.spatial(
+        params, {s: await field_values(conn, system, s, field_code, a, b) for s in sorted(sites)}
+    )
+
+
+async def _run_spatial(
+    conn: AsyncConnection, system: System, rule: R.RuleRow, window: tuple[int, int], result: RunResult
+) -> None:
+    a_m, b_m = window
+    lb = R.lookback(rule.type, rule.params)
+    found = await spatial_hits(
+        conn, system, rule.component_type, rule.field, rule.params, at(a_m - lb), at(b_m)
+    )
+    comps = reporting(system, rule.component_type, rule.field)
+    for site_id, hits in found.items():
+        new = [h for h in hits if R.is_new(rule.type, h, a_m)]
+        await _store(conn, rule, comps[site_id], rule.field, new, window, lb, result)
 
 
 async def _store(
@@ -202,8 +308,8 @@ def _days(start_m: int, end_m: int) -> set[date]:
 
 
 async def sync_invalid(conn: AsyncConnection, system: System) -> None:
-    """Rewrites the invalidating intervals of the system's confirmed detections: one per confirmed detection on a
-    field that is mandatory for its component now (FR-DQ-005). DCPs never get one."""
+    """Rewrites the invalidating intervals of the system's confirmed detections: one per confirmed detection that
+    marks a field that is mandatory for its component now (FR-DQ-005). DCPs never get one."""
     mandatory = {(c.id, f) for s in system.sites for c in s.components if not c.is_dcp for f in c.mandatory}
     comps = sorted({c.id for s in system.sites for c in s.components})
     await conn.execute(
@@ -213,14 +319,16 @@ async def sync_invalid(conn: AsyncConnection, system: System) -> None:
     rows = (
         await conn.execute(
             text("""
-        SELECT id, component_id, field_code, start_at, end_at FROM dq_detection
+        SELECT id, component_id, field_code, start_at, end_at, params FROM dq_detection
         WHERE status = 'confirmed' AND component_id = ANY(:c)
     """),
             {"c": comps},
         )
     ).all()
     keep = [
-        {"c": r[1], "a": r[3], "b": r[4], "id": r[0]} for r in rows if (int(r[1]), str(r[2])) in mandatory
+        {"c": r[1], "a": r[3], "b": r[4], "id": r[0]}
+        for r in rows
+        if any((int(r[1]), f) in mandatory for f in R.marked_fields(str(r[2]), _json(r[5])))
     ]
     if keep:
         await conn.execute(

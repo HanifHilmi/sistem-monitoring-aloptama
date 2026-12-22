@@ -677,8 +677,9 @@ async def trace(
         str(r[0]): {"detection": r[0], "field": r[1], "type": r[2], "start": r[3], "end": r[4]}
         for r in await conn.execute(
             text("""
-            SELECT id, field_code, type, start_at, end_at FROM dq_detection
-            WHERE component_id = :c AND end_at > :a AND start_at < :b AND field_code = ANY(:mand)
+            SELECT id, concat_ws(' + ', field_code, params->>'with'), type, start_at, end_at FROM dq_detection
+            WHERE component_id = :c AND end_at > :a AND start_at < :b
+              AND (field_code = ANY(:mand) OR params->>'with' = ANY(:mand))
         """),
             {**params, "mand": list(comp.mandatory)},
         )

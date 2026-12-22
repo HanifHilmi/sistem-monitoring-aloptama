@@ -1,17 +1,26 @@
-"""Validity rules (FR-DQ-001..003): range, stuck and spike over one field's minute values. Pure functions.
+"""Validity rules (FR-DQ-001..003): range, step, stuck, spike and spatial over minute values. Pure functions.
 
 Minutes are whole minutes since the Unix epoch, ascending, and only minutes with a value are given: a missing value
-never fires a rule, and a missing minute ends a stuck run and is never compared by a spike rule (FR-DQ-001.1).
+never fires a rule, and a missing minute ends a stuck run or a spatial stretch and is never compared by a step rule.
+Inside a spike it does not count: the spike runs from the jump away until the value is back (FR-DQ-001.1).
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from statistics import median
 from typing import Any
 
-RULE_TYPES = ("range", "stuck", "spike")
+RULE_TYPES = ("range", "step", "stuck", "spike", "spatial")
+# What a spatial rule may compare, and what drift is watched on (FR-DQ-001, FR-DQ-009): wind, rain and light differ
+# from site to site by nature.
+SPATIAL_FIELDS = frozenset({"TEMP", "RH", "DEWP", "QNH"})
+DRIFT_FIELDS = frozenset({"TEMP", "RH", "QNH"})
+SPATIAL_SITES = 3  # fewer sites have no middle value
+SPIKE_BACK = 30  # minutes
+SPIKE_LOOKBACK = 6  # times the minutes a spike may last
 STATUSES = ("suspect", "confirmed", "rejected")
 
 
@@ -31,6 +40,12 @@ def _number(v: Any) -> float | None:
     return float(v)
 
 
+def _whole(v: Any, lo: int, hi: int, code: str) -> int:
+    if not isinstance(v, int) or isinstance(v, bool) or not lo <= v <= hi:
+        raise RuleError(code)
+    return v
+
+
 def normalize(rule_type: str, params: dict[str, Any]) -> dict[str, Any]:
     """The parameters a rule of this type keeps, checked; RuleError otherwise."""
     if rule_type not in RULE_TYPES:
@@ -43,28 +58,47 @@ def normalize(rule_type: str, params: dict[str, Any]) -> dict[str, Any]:
             raise RuleError("invalid_range")
         return {"min": lo, "max": hi}
     if rule_type == "stuck":
-        n = params.get("minutes")
-        if not isinstance(n, int) or isinstance(n, bool) or not 5 <= n <= 1440:
-            raise RuleError("invalid_minutes")
+        n = _whole(params.get("minutes"), 5, 1440, "invalid_minutes")
         ignore = params.get("ignore") or []
         if not isinstance(ignore, list) or len(ignore) > 10:
             raise RuleError("invalid_ignore")
         values = sorted({_number(v) for v in ignore} - {None})  # type: ignore[type-var]
-        return {"minutes": n, **({"ignore": values} if values else {})}
+        second = params.get("with")
+        if second is not None and (not isinstance(second, str) or not second):
+            raise RuleError("invalid_second_field")
+        return {
+            "minutes": n,
+            **({"ignore": values} if values else {}),
+            **({"with": second} if second else {}),
+        }
+    if rule_type == "spatial":
+        diff = _number(params.get("max_diff"))
+        if diff is None or diff <= 0:
+            raise RuleError("invalid_difference")
+        n = _whole(params.get("minutes"), 5, 1440, "invalid_minutes")
+        drift = _number(params.get("drift"))
+        if drift is not None and drift <= 0:
+            raise RuleError("invalid_drift")
+        return {"max_diff": diff, "minutes": n, **({"drift": drift} if drift is not None else {})}
     change = _number(params.get("max_change"))
     if change is None or change <= 0:
         raise RuleError("invalid_change")
-    window = params.get("window", 1)
-    if not isinstance(window, int) or isinstance(window, bool) or not 1 <= window <= 60:
-        raise RuleError("invalid_window")
+    if rule_type == "spike":
+        return {"max_change": change, "back": _whole(params.get("back", SPIKE_BACK), 1, 60, "invalid_back")}
+    window = _whole(params.get("window", 1), 1, 60, "invalid_window")
     return {"max_change": change, **({"window": window} if window > 1 else {})}
 
 
 def lookback(rule_type: str, params: dict[str, Any]) -> int:
-    """Minutes before a range that a rule needs to see a stretch whole: a run's start, a spike's earlier minute."""
-    if rule_type == "stuck":
+    """Minutes before a range that a rule needs to see a stretch whole: a run's start, a step's earlier minute.
+
+    A spike needs more than its own length. Read from the middle of a spike, its return looks like a jump away; the
+    reading is right again after ``back`` minutes without a jump, so several times that is read."""
+    if rule_type in ("stuck", "spatial"):
         return int(params["minutes"])
     if rule_type == "spike":
+        return SPIKE_LOOKBACK * int(params["back"])
+    if rule_type == "step":
         return int(params.get("window", 1))
     return 0
 
@@ -80,15 +114,30 @@ def _r(v: float) -> float:
     return round(v, 3)
 
 
+Series = tuple[Sequence[int], Sequence[float]]  # minutes with a value, and the values
+
+
 def apply(
-    rule_type: str, params: dict[str, Any], minutes: Sequence[int], values: Sequence[float]
+    rule_type: str,
+    params: Mapping[str, Any],
+    minutes: Sequence[int],
+    values: Sequence[float],
+    second: Series | None = None,
 ) -> list[Hit]:
-    """The stretches one rule fires on, in time order."""
+    """The stretches one rule fires on, in time order. ``second`` is the other field of a stuck rule with two. A
+    spatial rule compares sites: see ``spatial``."""
     if rule_type == "range":
         return _range(params.get("min"), params.get("max"), minutes, values)
     if rule_type == "stuck":
-        return _stuck(int(params["minutes"]), set(params.get("ignore", [])), minutes, values)
-    return _spike(float(params["max_change"]), int(params.get("window", 1)), minutes, values)
+        n, ignore = int(params["minutes"]), set(params.get("ignore", []))
+        if params.get("with"):
+            return _stuck_together(n, ignore, (minutes, values), second or ((), ()))
+        return _stuck(n, ignore, minutes, values)
+    if rule_type == "spike":
+        return _spike(float(params["max_change"]), int(params["back"]), minutes, values)
+    if rule_type == "step":
+        return _step(float(params["max_change"]), int(params.get("window", 1)), minutes, values)
+    raise ValueError(f"{rule_type!r} does not check one site alone")
 
 
 def _range(lo: float | None, hi: float | None, minutes: Sequence[int], values: Sequence[float]) -> list[Hit]:
@@ -118,22 +167,106 @@ def _stuck(n: int, ignore: set[float], minutes: Sequence[int], values: Sequence[
     return out
 
 
-def _spike(limit: float, window: int, minutes: Sequence[int], values: Sequence[float]) -> list[Hit]:
+def _stuck_together(n: int, ignore: set[float], first: Series, second: Series) -> list[Hit]:
+    """A minute counts only when both fields are unchanged; ``ignore`` holds the first field's values."""
+    other = dict(zip(*second, strict=True))
+    both = [(m, v, other[m]) for m, v in zip(*first, strict=True) if m in other]
+    out: list[Hit] = []
+    i = 0
+    while i < len(both):
+        start, a, b = both[i]
+        j = i + 1
+        while j < len(both) and both[j] == (start + j - i, a, b):
+            j += 1
+        if a not in ignore and j - i >= n:
+            out.append(Hit(start, start + j - i, {"value": _r(a), "with_value": _r(b)}))
+        i = j
+    return out
+
+
+def _spike(limit: float, back: int, minutes: Sequence[int], values: Sequence[float]) -> list[Hit]:
+    """Away and back [D:DQ-D4]: from a jump over the limit until the first value within the limit of the value before
+    the jump, at most ``back`` minutes later. Missing minutes on the way don't end it. No return, no spike."""
+
+    def away(k: int, base: float) -> bool:
+        return abs(_r(values[k] - base)) > limit
+
+    out: list[Hit] = []
+    i = 1
+    while i < len(minutes):
+        base = values[i - 1]
+        if minutes[i] != minutes[i - 1] + 1 or not away(i, base):
+            i += 1
+            continue
+        j = i + 1
+        while j < len(minutes) and minutes[j] - minutes[i] <= back and away(j, base):
+            j += 1
+        if j == len(minutes) or minutes[j] - minutes[i] > back:
+            i += 1
+            continue
+        far = max((v - base for v in values[i:j]), key=abs)
+        out.append(Hit(minutes[i], minutes[j], {"change": _r(far)}))
+        i = j + 1  # the value it came back to is a good one: the return itself is no jump away
+    return out
+
+
+def without_spikes(steps: Iterable[Hit], spikes: Sequence[Hit], window: int = 1) -> list[Hit]:
+    """The step hits that are not part of a spike (FR-DQ-003): those at its ends and inside it belong to it. The jump
+    back is seen for ``window`` minutes from the minute the value is back."""
+    return [h for h in steps if not any(in_spike(h.start, h.end, s, window) for s in spikes)]
+
+
+def in_spike(start: int, end: int, spike: Hit, window: int = 1) -> bool:
+    return start >= spike.start and end <= spike.end + window
+
+
+def middle_values(sites: Mapping[int, Series]) -> dict[int, float]:
+    """The middle value of the sites for every minute that at least three of them report."""
+    at: dict[int, list[float]] = {}
+    for ms, vs in sites.values():
+        for m, v in zip(ms, vs, strict=True):
+            at.setdefault(m, []).append(v)
+    return {m: median(vs) for m, vs in at.items() if len(vs) >= SPATIAL_SITES}
+
+
+def spatial(params: Mapping[str, Any], sites: Mapping[int, Series]) -> dict[int, list[Hit]]:
+    """Per site, the stretches in which it is away from the sites' middle value by more than the limit for long
+    enough (FR-DQ-001). A minute that fewer than three sites report is not compared, and ends a stretch."""
+    limit, n = float(params["max_diff"]), int(params["minutes"])
+    mid = middle_values(sites)
+    out: dict[int, list[Hit]] = {}
+    for site, (ms, vs) in sites.items():
+        found: list[Hit] = []
+        for m, v in zip(ms, vs, strict=True):
+            # Rounded first: 15.3 - 14.3 is 1.0000000000000009 in floating point.
+            diff = _r(v - mid[m]) if m in mid else 0.0
+            if abs(diff) <= limit:
+                continue
+            last = found[-1] if found else None
+            if last is not None and last.end == m:
+                found[-1] = Hit(last.start, m + 1, _merge_evidence(last.evidence, {"diff": diff}))
+            else:
+                found.append(Hit(m, m + 1, {"diff": diff}))
+        out[site] = [h for h in found if h.end - h.start >= n]
+    return out
+
+
+def _step(limit: float, window: int, minutes: Sequence[int], values: Sequence[float]) -> list[Hit]:
     at = dict(zip(minutes, values, strict=True))
     out: list[Hit] = []
     for m, v in zip(minutes, values, strict=True):
         before = at.get(m - window)
         if before is None:
             continue
-        change = v - before
+        change = _r(v - before)  # rounded first: 15.3 - 14.3 is just over 1 in floating point
         if abs(change) <= limit:
             continue
         last = out[-1] if out else None
         if last is not None and last.end == m:
             biggest = change if abs(change) > abs(last.evidence["change"]) else last.evidence["change"]
-            out[-1] = Hit(last.start, m + 1, {"change": _r(biggest)})
+            out[-1] = Hit(last.start, m + 1, {"change": biggest})
         else:
-            out.append(Hit(m, m + 1, {"change": _r(change)}))
+            out.append(Hit(m, m + 1, {"change": change}))
     return out
 
 
@@ -170,6 +303,12 @@ def effective(rules: Sequence[RuleRow], component_type: str, site_id: int, field
     return [r for r in chosen.values() if r.enabled]
 
 
+def marked_fields(field_code: str, params: Mapping[str, Any]) -> tuple[str, ...]:
+    """The fields a detection marks (FR-DQ-005): its own, and the second one of a stuck rule with two."""
+    second = params.get("with")
+    return (field_code, str(second)) if second else (field_code,)
+
+
 # ---------------------------------------------------------------------------- merging a run into what is stored
 @dataclass(frozen=True)
 class Existing:
@@ -188,9 +327,12 @@ class Plan:
 
 
 def _merge_evidence(a: dict[str, float], b: dict[str, float]) -> dict[str, float]:
-    if "change" in a or "change" in b:
-        ca, cb = a.get("change", 0.0), b.get("change", 0.0)
-        return {"change": ca if abs(ca) >= abs(cb) else cb}
+    for key in ("change", "diff"):  # how far it went: the furthest counts
+        if key in a or key in b:
+            ka, kb = a.get(key, 0.0), b.get(key, 0.0)
+            return {key: ka if abs(ka) >= abs(kb) else kb}
+    if "with_value" in a:  # two fields unchanged together: only runs of the same values are joined
+        return a
     values = [x for e in (a, b) for x in (e.get("low"), e.get("high"), e.get("value")) if x is not None]
     out = {"value": a.get("value", b.get("value", 0.0))}
     if len(set(values)) > 1:
@@ -208,7 +350,13 @@ def _joins(rule_type: str, a: Hit, b: Hit) -> bool:
         return True
     if a.start != b.end and b.start != a.end:
         return False
-    return rule_type != "stuck" or a.evidence.get("value") == b.evidence.get("value")
+    return rule_type != "stuck" or a.evidence == b.evidence
+
+
+def is_new(rule_type: str, hit: Hit, start: int) -> bool:
+    """Whether a run over minutes from ``start`` reports this hit, or an earlier run could already see all of it. A
+    spike is only known in the minute the value is back, the one after its last."""
+    return hit.end > start or (rule_type == "spike" and hit.end == start)
 
 
 def merge(rule_type: str, existing: Sequence[Existing], hits: Sequence[Hit], window: tuple[int, int]) -> Plan:

@@ -402,6 +402,50 @@ async def problem(conn: AsyncConnection, system: System, now: datetime) -> dict[
     }
 
 
+SUSPECT_LEAD = timedelta(hours=1)  # alarms this long before a suspect are shown beside it (FR-DQ-004)
+SUSPECT_ALARMS = 10  # shown per suspect; the count says how many there were
+
+
+async def beside(
+    conn: AsyncConnection, system: System, spans: Sequence[tuple[int, int, datetime, datetime]]
+) -> dict[int, tuple[int, list[dict[str, Any]]]]:
+    """The alarms raised on the same sensor from an hour before a suspect until its end, as reported: evidence beside
+    it, never a reason for one [D:DQ-D7]. ``spans``: (detection id, component id, start, end). Returns, per detection
+    with any, how many there were and the first ones."""
+    if not system.logs or not spans:
+        return {}
+    rows = await conn.execute(
+        text("""
+        SELECT id, total, time, type, name, message FROM (
+            SELECT x.id, e.time, e.type, e.name, e.message, e.id AS event,
+                   count(*) OVER (PARTITION BY x.id) AS total,
+                   row_number() OVER (PARTITION BY x.id ORDER BY e.time, e.id) AS k
+            FROM unnest(CAST(:ids AS bigint[]), CAST(:comps AS integer[]),
+                        CAST(:a AS timestamptz[]), CAST(:b AS timestamptz[])) AS x (id, comp, a, b)
+            JOIN component c ON c.id = x.comp
+            JOIN alarm_name n ON n.system_id = :s AND n.place_kind = 'component'
+                             AND n.site_id = c.site_id AND n.component_type = c.type_code
+            JOIN alarm_event e ON e.system_id = n.system_id AND e.name = n.name AND e.raised
+                              AND e.time >= x.a AND e.time < x.b
+        ) y WHERE k <= :top ORDER BY id, time, event
+    """),
+        {
+            "s": system.id,
+            "ids": [s[0] for s in spans],
+            "comps": [s[1] for s in spans],
+            "a": [s[2] - SUSPECT_LEAD for s in spans],
+            "b": [s[3] for s in spans],
+            "top": SUSPECT_ALARMS,
+        },
+    )
+    out: dict[int, tuple[int, list[dict[str, Any]]]] = {}
+    for det, total, time, kind, name, message in rows:
+        out.setdefault(int(det), (int(total), []))[1].append(
+            {"time": time, "type": kind, "name": name, "message": message}
+        )
+    return out
+
+
 @dataclass
 class HistoryFilter:
     start: datetime

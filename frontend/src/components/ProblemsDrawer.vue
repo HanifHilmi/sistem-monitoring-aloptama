@@ -2,6 +2,7 @@
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { Problem } from '@/api/types'
+import type { Locale } from '@/i18n'
 import { useLiveStore } from '@/stores/live'
 import { problemMessage, SEVERITY_TONE } from '@/utils/problems'
 import { formatUtc } from '@/utils/time'
@@ -10,9 +11,9 @@ import SidePanel from './SidePanel.vue'
 defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const live = useLiveStore()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
-const message = (p: Problem) => problemMessage(p, t)
+const message = (p: Problem) => problemMessage(p, t, locale.value as Locale)
 // The API's links (/systems/{code}, /systems/{code}/sites/{slug}) are the app's own paths.
 const link = (p: Problem) => p.link
 </script>

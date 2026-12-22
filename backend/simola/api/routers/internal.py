@@ -10,10 +10,11 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola.api.deps import systems
+from simola.api.deps import system_or_404, systems
 from simola.api.security import require_viewer
 from simola.core.config import get_settings
 from simola.core.db import connection
+from simola.dq import drift
 from simola.kpi import status
 from simola.registry import System
 
@@ -115,3 +116,10 @@ async def internal_health(conn: AsyncConnection = Depends(connection)) -> dict[s
         "jobs": [dict(j) for j in jobs],
         "systems": systems_out,
     }
+
+
+@router.get("/systems/{code}/drift")
+async def site_drift(code: str, conn: AsyncConnection = Depends(connection)) -> dict[str, Any]:
+    """FR-DQ-009: each sensor's daily offset from the system's other sites over a year, with the limit, the warnings
+    and the calibrations. No fields when no spatial rule has a drift limit."""
+    return await drift.view(conn, await system_or_404(conn, code))

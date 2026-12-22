@@ -1,6 +1,6 @@
 // Sample validity rules and detections (R2.4) for dev:sample and CI. Kept apart from the routes so the loss model
 // and the charts in data.ts can read them without a circular import. State lives in this tab's sessionStorage.
-import type { DetectionStatus, Evidence, RuleParams, RuleType } from '@/api/types'
+import type { AlarmNear, DetectionStatus, Evidence, RuleParams, RuleType } from '@/api/types'
 
 export interface StoredVersion {
   version: number
@@ -38,6 +38,7 @@ export interface StoredDetection {
   decided_by: string | null
   decided_at: string | null
   note: string | null
+  alarms?: AlarmNear[]
 }
 interface State {
   rules: StoredRule[]
@@ -105,23 +106,27 @@ function seed(now: number): State {
       history: [[{ min: 10, max: 45 }, 'andi', '2026-11-01T09:00:00Z']],
     }),
     rule('ATRH', 'TEMP', 'range', { min: 17, max: 38 }, true, { site: 'middle' }),
-    rule('ATRH', 'TEMP', 'spike', { max_change: 3 }, true),
+    rule('ATRH', 'TEMP', 'step', { max_change: 3 }, true),
     rule('ATRH', 'TEMP', 'stuck', { minutes: 180 }, false, { proposed: true }),
     rule('ATRH', 'RH', 'range', { min: 5, max: 100 }, true),
     rule('ATRH', 'RH', 'stuck', { minutes: 180 }, true),
     rule('ATRH', 'DEWP', 'range', { min: 10, max: 32 }, false, { proposed: true }),
     rule('BARO', 'QNH', 'range', { min: 995, max: 1025 }, true),
-    rule('BARO', 'QNH', 'spike', { max_change: 1.5 }, true),
+    rule('BARO', 'QNH', 'step', { max_change: 1.5 }, true),
     rule('BARO', 'QNH', 'stuck', { minutes: 360 }, false, { proposed: true }),
     rule('BARO', 'DA', 'range', { min: -500, max: 3000 }, true),
     rule('ANEM', 'WS', 'range', { min: 0, max: 80 }, true),
-    rule('ANEM', 'WS', 'stuck', { minutes: 120, ignore: [0] }, false, { proposed: true }),
+    rule('ANEM', 'WS', 'stuck', { minutes: 15, ignore: [0], with: 'WD' }, true),
     rule('ANEM', 'WD', 'stuck', { minutes: 180 }, true),
     rule('RVR', 'RVR', 'range', { min: 0, max: 20000 }, false, { proposed: true }),
     rule('CEL', 'LR1', 'range', { min: 0, max: 250 }, false, { proposed: true }),
     rule('RAIN', 'RA', 'stuck', { minutes: 60, ignore: [0] }, false, { proposed: true }),
     rule('SOLR', 'SOL', 'range', { min: 0, max: 1400 }, true),
     rule('SOLR', 'SOL', 'stuck', { minutes: 120, ignore: [0] }, false, { proposed: true }),
+    rule('ATRH', 'TEMP', 'spike', { max_change: 3, back: 30 }, true),
+    rule('ATRH', 'TEMP', 'spatial', { max_diff: 3, minutes: 15, drift: 1 }, true),
+    rule('ATRH', 'RH', 'spatial', { max_diff: 15, minutes: 15, drift: 8 }, true),
+    rule('BARO', 'QNH', 'spatial', { max_diff: 1, minutes: 15, drift: 0.3 }, true),
   ]
   const ruleOf = (type: string, field: string, t: RuleType, site: string | null = null) =>
     rules.find(
@@ -156,7 +161,7 @@ function seed(now: number): State {
       start: iso(a),
       end: iso(a + minutes * MIN),
       status,
-      mandatory: MANDATORY[type]!.includes(field),
+      mandatory: [field, v.params.with ?? ''].some((f) => MANDATORY[type]!.includes(f)),
       evidence,
       decided_by: decided?.[0] ?? null,
       decided_at: decided?.[1] ?? null,
@@ -168,8 +173,8 @@ function seed(now: number): State {
     detections: [
       // waiting for review
       det('04', 'ATRH', 'RH', 'stuck', '2026-11-04T01:10:00Z', 270, { value: 87 }),
-      det('22', 'ATRH', 'TEMP', 'spike', '2026-11-04T13:22:00Z', 2, { change: 6.4 }),
-      det('middle', 'BARO', 'QNH', 'spike', '2026-11-03T07:15:00Z', 1, { change: -2.6 }),
+      det('22', 'ATRH', 'TEMP', 'step', '2026-11-04T13:22:00Z', 2, { change: 6.4 }),
+      det('middle', 'BARO', 'QNH', 'step', '2026-11-03T07:15:00Z', 1, { change: -2.6 }),
       det('04', 'ANEM', 'WD', 'stuck', '2026-11-02T18:00:00Z', 270, { value: 145 }),
       det('04', 'BARO', 'DA', 'range', '2026-11-01T10:00:00Z', 20, { value: 4210 }),
       det(
@@ -186,7 +191,7 @@ function seed(now: number): State {
       ),
       det('middle', 'SOLR', 'SOL', 'range', '2026-10-31T05:00:00Z', 5, { value: 1520 }),
       det('22', 'ANEM', 'WD', 'stuck', '2026-11-04T20:00:00Z', 195, { value: 90 }),
-      det('04', 'ATRH', 'TEMP', 'spike', hour - 30 * MIN, 2, { change: 5.8 }),
+      det('04', 'ATRH', 'TEMP', 'step', hour - 30 * MIN, 2, { change: 5.8 }),
       // confirmed
       det('04', 'ATRH', 'TEMP', 'range', hour - 50 * MIN, 6, { value: 41.6 }, 'confirmed', [
         'andi',
@@ -203,7 +208,7 @@ function seed(now: number): State {
         '2026-10-23T13:10:00Z',
         'Vane bearing seized; freed and greased.',
       ]),
-      det('22', 'BARO', 'QNH', 'spike', '2026-10-09T04:12:00Z', 1, { change: 3.1 }, 'confirmed', [
+      det('22', 'BARO', 'QNH', 'step', '2026-10-09T04:12:00Z', 1, { change: 3.1 }, 'confirmed', [
         'budi',
         '2026-10-09T06:00:00Z',
         null,
@@ -219,11 +224,23 @@ function seed(now: number): State {
         '2026-10-20T07:40:00Z',
         'Calm night: the vane holds its direction when there is no wind.',
       ]),
-      det('22', 'BARO', 'QNH', 'spike', '2026-10-02T16:41:00Z', 1, { change: 1.8 }, 'rejected', [
+      det('22', 'BARO', 'QNH', 'step', '2026-10-02T16:41:00Z', 1, { change: 1.8 }, 'rejected', [
         'andi',
         '2026-10-02T17:30:00Z',
         'Real pressure jump with the thunderstorm gust front.',
       ]),
+      // the checks of PRD v2.11, waiting for review: both wind fields frozen, away and back, far from the other sites
+      {
+        ...det('04', 'ANEM', 'WS', 'stuck', '2026-12-14T19:06:00Z', 24, { value: 3, with_value: 106 }),
+        alarms: (['error', 'warning'] as const).map((type) => ({
+          time: '2026-12-14T19:04:41Z',
+          type,
+          name: type === 'error' ? 'DCPA_windSensorError' : 'DCPA_windSensorWarning',
+          message: 'DCP 04 Wind Sensor Failure',
+        })),
+      },
+      det('middle', 'ATRH', 'TEMP', 'spike', '2026-12-02T08:39:00Z', 11, { change: -9.4 }),
+      det('04', 'ATRH', 'RH', 'spatial', '2026-10-08T06:30:00Z', 48, { diff: -26 }),
     ],
   }
 }
@@ -274,7 +291,7 @@ export function confirmedSpans(
       start: Date.parse(d.start),
       end: Date.parse(d.end),
       id: d.id,
-      field: d.field,
+      field: d.params.with ? `${d.field} + ${d.params.with}` : d.field,
       type: d.type,
     }))
 }
@@ -293,16 +310,19 @@ export function suspectSpans(site: string, type: string, from: number, to: numbe
 
 /**
  * The value the sample sensor reports while a detection's problem is going on, so charts show what the rule saw:
- * a stuck value, an out-of-range value, or a jump.
+ * a stuck value, an out-of-range value, a jump, or a distance from the other sites.
  */
 export function detectedValue(site: string, type: string, field: string, t: number, v: number | null) {
   if (v === null) return v
   for (const d of current().detections) {
-    if (d.site !== site || d.component !== type || d.field !== field) continue
+    const second = d.params.with === field
+    if (d.site !== site || d.component !== type || (d.field !== field && !second)) continue
     const a = Date.parse(d.start)
     const b = Date.parse(d.end)
     if (t < a || t >= b) continue
-    if (d.type === 'spike') return v + (d.evidence.change ?? 0)
+    if (second) return d.evidence.with_value ?? v
+    if (d.type === 'step' || d.type === 'spike') return v + (d.evidence.change ?? 0)
+    if (d.type === 'spatial') return v + (d.evidence.diff ?? 0)
     return d.evidence.value ?? v
   }
   return v

@@ -466,8 +466,8 @@ async def quality_rows(
         for r in (
             await conn.execute(
                 text(f"""
-            SELECT d.id, d.component_id, d.field_code, d.start_at, d.end_at, d.type, d.status, d.rule_id,
-                   d.rule_version, d.note, d.decided_by, d.decided_at,
+            SELECT d.id, d.component_id, concat_ws(' + ', d.field_code, d.params->>'with'), d.start_at,
+                   d.end_at, d.type, d.status, d.rule_id, d.rule_version, d.note, d.decided_by, d.decided_at,
                    EXISTS (SELECT 1 FROM invalid_interval i WHERE i.source = 'detection' AND i.source_id = d.id)
             FROM dq_detection d
             WHERE d.component_id = ANY(:ids) AND d.end_at > :a AND d.start_at < :b {status}

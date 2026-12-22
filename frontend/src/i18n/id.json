@@ -233,7 +233,8 @@
       "aftn_other_cdp": "{n} pesan AFTN dikirim dari {cdp} dalam 24 jam terakhir",
       "no_connection": "{system}: tidak ada koneksi, kemungkinan listrik padam atau internet terputus",
       "server_no_connection": "{system}: tidak ada koneksi ke server, kemungkinan listrik padam atau gangguan LAN stasiun",
-      "sign_in_refused": "{system}: server menolak login SIMOLA; perbarui kata sandi di Coolify"
+      "sign_in_refused": "{system}: server menolak login SIMOLA; perbarui kata sandi di Coolify",
+      "sensor_drifting": "{site} · {field} bergeser: {offset} terhadap lokasi lain"
     }
   },
   "status": {
@@ -324,6 +325,23 @@
       "errorMark": "galat",
       "error": "Galat terakhir",
       "none": "Tidak ada aliran yang dilaporkan."
+    },
+    "drift": {
+      "title": "Pergeseran antar-lokasi",
+      "hint": "Selisih rata-rata harian tiap sensor dari nilai tengah ketiga lokasi, setahun terakhir. Garis putus-putus: batas peringatan. Kuning: masa peringatan. Segitiga: kalibrasi.",
+      "ok": "Dalam batas",
+      "drifting": "Bergeser",
+      "since": "sejak {time}",
+      "offset": "Selisih {day}",
+      "limit": "Batas peringatan",
+      "calibrated": "Kalibrasi terakhir",
+      "state": "Status",
+      "note": "Bukan suspek: tidak ada angka yang berubah. Sensor yang bergeser perlu dikalibrasi.",
+      "last": "Terbaru",
+      "warned": "Peringatan sejak",
+      "lastWarned": "Peringatan terakhir",
+      "none": "Belum ada hari yang dibandingkan.",
+      "noDay": "tidak dibandingkan"
     }
   },
   "overview": {
@@ -953,7 +971,9 @@
       "done": "Selesai",
       "effectLost": "valid sekarang, akan dihitung hilang",
       "effectNone": "tidak dihitung",
-      "effectInRange": "{n} mnt dalam rentang"
+      "effectInRange": "{n} mnt dalam rentang",
+      "fromAlarm": "Dari alarm AWOS: {message}, muncul {time}.",
+      "alarmEnd": "AWOS sering tidak mencatat kapan alarm berakhir, jadi isi sendiri waktu selesainya, misalnya dari grafik sensor."
     },
     "error": {
       "no_components": "Pilih minimal satu komponen.",
@@ -982,13 +1002,17 @@
     "onlySite": "Hanya {site}",
     "type": {
       "range": "Rentang",
+      "step": "Langkah",
       "stuck": "Macet",
-      "spike": "Lonjakan"
+      "spike": "Lonjakan",
+      "spatial": "Antar-lokasi"
     },
     "typeHint": {
       "range": "Nilai di bawah minimum atau di atas maksimum dianggap suspek.",
       "stuck": "Nilai yang sama selama sekian menit atau lebih dianggap suspek. Menit yang hilang memutus rangkaian.",
-      "spike": "Perubahan lebih besar dari ini antara menit valid yang berurutan dianggap suspek. Menit yang hilang tidak pernah dibandingkan."
+      "spike": "Nilai yang melompat lebih dari ini lalu kembali dianggap suspek, dari lompatan sampai nilai kembali. Menit yang hilang di tengahnya ikut ditandai.",
+      "step": "Perubahan lebih besar dari ini antara menit valid yang berurutan dianggap suspek. Menit yang hilang tidak pernah dibandingkan.",
+      "spatial": "Lokasi yang nilainya jauh dari nilai tengah ketiga lokasi dianggap suspek. Menit yang tidak dilaporkan ketiga lokasi tidak dibandingkan."
     },
     "state": {
       "on": "Aktif",
@@ -1001,8 +1025,11 @@
       "rangeMax": "maksimal {max}",
       "stuck": "tidak berubah selama {d} atau lebih",
       "ignore": "(kecuali {values})",
-      "spike": "perubahan lebih dari {change} per menit",
-      "spikeWindow": "perubahan lebih dari {change} dalam {n} menit"
+      "spike": "melompat lebih dari {change}, kembali dalam {n} mnt",
+      "step": "perubahan lebih dari {change} per menit",
+      "stepWindow": "perubahan lebih dari {change} dalam {n} menit",
+      "stuckWith": "tidak berubah bersama {field} selama {d} atau lebih",
+      "spatial": "beda lebih dari {diff} selama {d} atau lebih"
     },
     "form": {
       "saved": "Versi {v} disimpan.",
@@ -1047,7 +1074,21 @@
       "deleteConfirm": "Hapus aturan ini beserta versinya? Aturan ini tidak pernah memunculkan apa pun, jadi tidak ada yang lain berubah. Penghapusan tercatat di log audit.",
       "deleteYes": "Hapus",
       "noDelete": "{n} deteksi merujuk aturan ini: nonaktifkan saja.",
-      "versionsNote": "Hanya versi teratas yang berlaku. Versi lama disimpan karena deteksi merujuk versi yang memunculkannya."
+      "versionsNote": "Hanya versi teratas yang berlaku. Versi lama disimpan karena deteksi merujuk versi yang memunculkannya.",
+      "with": "Bersama field lain",
+      "withNone": "Tidak, hanya {field}",
+      "withHint": "Hanya menandai menit saat keduanya tidak berubah. Contoh: Wind speed bersama Wind direction, saat anemometer ultrasonik membeku.",
+      "back": "Kembali dalam (menit)",
+      "backHint": "Jika tidak kembali, tidak ada lonjakan: aturan Langkah yang menangkapnya.",
+      "diff": "Beda normal terbesar",
+      "spatialMinutes": "Selama minimal (menit)",
+      "drift": "Peringatkan bila rata-rata harian bergeser lebih dari",
+      "driftHint": "Tiga hari berturut-turut di luar batas ini memunculkan peringatan di Kesehatan sistem dan panel Masalah. Bukan suspek: angka tidak berubah. Kosongkan bila tidak perlu.",
+      "spatialScope": "Semua lokasi: aturan ini membandingkan ketiganya.",
+      "hist99": "Beda terbesar di 99 % menit",
+      "histLongest": "Terlama di luar {diff}",
+      "histDaily": "Rata-rata harian terbesar",
+      "spatialBasis": "Dari {from} sampai {to}."
     },
     "error": {
       "range_needs_a_limit": "Isi minimum, maksimum, atau keduanya.",
@@ -1064,7 +1105,15 @@
       "text_field": "Aturan hanya untuk field angka.",
       "rule_not_found": "Aturan ini sudah tidak ada.",
       "invalid_params": "Nilai aturan tidak valid.",
-      "rule_has_detections": "Aturan ini sudah memunculkan deteksi, jadi tidak dapat dihapus: nonaktifkan saja."
+      "rule_has_detections": "Aturan ini sudah memunculkan deteksi, jadi tidak dapat dihapus: nonaktifkan saja.",
+      "invalid_back": "Gunakan 1 sampai 60 menit bulat.",
+      "invalid_difference": "Beda harus di atas 0.",
+      "invalid_drift": "Batas pergeseran harus di atas 0, atau kosong.",
+      "invalid_second_field": "Field kedua harus pengukuran lain dari sensor yang sama.",
+      "spatial_field": "Pengukuran ini memang berbeda antar-lokasi, jadi lokasinya tidak bisa dibandingkan.",
+      "spatial_needs_sites": "Perbandingan memerlukan minimal tiga lokasi yang melaporkan field ini.",
+      "spatial_all_sites": "Aturan antar-lokasi selalu berlaku untuk semua lokasi bersama.",
+      "drift_field": "Pergeseran hanya dipantau pada suhu, kelembapan, dan QNH."
     },
     "version": {
       "proposed": "diusulkan dari riwayat",
@@ -1102,7 +1151,10 @@
       "range": "nilai {value}",
       "stuck": "tetap di {value}",
       "values": "nilai {low} sampai {high}",
-      "spike": "melompat {change}"
+      "spike": "melompat {change}, lalu kembali",
+      "step": "melompat {change}",
+      "stuckWith": "tetap di {value} dan {other}",
+      "spatial": "{diff} dari nilai tengah lokasi"
     },
     "prev": "Sebelumnya",
     "next": "Berikutnya",
@@ -1119,7 +1171,17 @@
     "confirm": "Konfirmasi: data buruk",
     "reject": "Tolak: data benar",
     "reverseConfirm": "Ubah menjadi terkonfirmasi",
-    "reverseReject": "Ubah menjadi ditolak"
+    "reverseReject": "Ubah menjadi ditolak",
+    "alarms": "Alarm AWOS sensor ini",
+    "alarmsHint": "Dari satu jam sebelum rentang sampai rentang berakhir, sesuai laporan AWOS.",
+    "alarmsNone": "Tidak ada alarm dari sensor ini pada waktu itu.",
+    "middle": "Nilai tengah",
+    "limitLine": "batas ({diff} di bawah nilai tengah)",
+    "alarmChip": "{n} alarm AWOS",
+    "before": "{m} mnt sebelumnya",
+    "during": "saat rentang berjalan",
+    "limitLineAbove": "batas ({diff} di atas nilai tengah)",
+    "alarmsMore": "dan {n} lainnya: lihat riwayat alarm."
   },
   "review": {
     "title": "Antrean tinjauan",
@@ -1360,7 +1422,8 @@
     },
     "subtitleOne": "Yang dilaporkan AWOS tentang dirinya sendiri, dibaca dari berkas alarm CDP-nya. Alarm dikonfirmasi di AWOS, bukan di sini.",
     "dayChanges": "{n} perubahan",
-    "dayRaised": "{n} muncul"
+    "dayRaised": "{n} muncul",
+    "flagSensor": "Tandai sensor"
   },
   "reports": {
     "title": "METAR, MET REPORT dan TAF",
@@ -1540,7 +1603,7 @@
       "title": "Hal lain yang mengubah angka",
       "items": [
         "Penandaan manual: Admin menandai menit sebuah sensor sebagai tidak valid, dengan alasan (kerusakan sensor, pemeliharaan, kalibrasi, lingkungan, lainnya). Penandaan hanya menghilangkan menit yang sebenarnya valid.",
-        "Deteksi yang dikonfirmasi: aturan validitas (di luar rentang, nilai macet, atau lonjakan) menemukan rentang nilai yang meragukan pada field wajib, dan Admin mengonfirmasinya. Dugaan yang menunggu tinjauan tidak mengubah apa pun.",
+        "Deteksi yang dikonfirmasi: aturan validitas (di luar rentang, langkah, macet, lonjakan, atau jauh dari lokasi lain) menemukan rentang nilai yang meragukan pada field wajib, dan Admin mengonfirmasinya. Dugaan yang menunggu tinjauan tidak mengubah apa pun.",
         "Masa operasi: menit ketika sensor belum dipasang, atau sudah dilepas, tidak diharapkan.",
         "Membaca ulang berkas CDP (proses ulang) memasukkan data yang terlambat atau diperbaiki.",
         "Setiap perubahan seperti itu tercatat di log audit, dan angka menyesuaikan dalam beberapa menit."
@@ -1653,7 +1716,7 @@
       "q_start": "Mulai, UTC.",
       "q_end": "Selesai, UTC (tidak termasuk).",
       "q_minutes": "Panjangnya dalam menit.",
-      "q_reason": "Penandaan: alasannya. Deteksi: jenis aturan (range, stuck atau spike).",
+      "q_reason": "Penandaan: alasannya. Deteksi: jenis aturan (range, step, stuck, spike atau spatial).",
       "q_status": "Penandaan: active. Deteksi: confirmed, suspect atau rejected.",
       "q_counts": "true bila mengurangi menit dari angka: penandaan, atau deteksi yang dikonfirmasi pada field wajib.",
       "q_rule": "Baris deteksi: nomor aturan.",

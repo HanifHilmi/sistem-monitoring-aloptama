@@ -1,13 +1,17 @@
 // Problems (FR-DSH-010) as text, shared by the Problems panel and the dashboard.
 import type { Problem, Severity } from '@/api/types'
+import type { Locale } from '@/i18n'
+import { offsetText } from './drift'
 
 type T = (key: string, values?: Record<string, unknown>, plural?: number) => string
 
 /** "CDP2 isn't producing data", from the problem's code and parameters. */
-export function problemMessage(p: Problem, t: T): string {
+export function problemMessage(p: Problem, t: T, lc: Locale): string {
   const params: Record<string, string | number> = {}
   for (const [k, v] of Object.entries(p.params))
     if (v !== null && v !== undefined) params[k === 'lag_min' ? 'lag' : k] = v
+  if (typeof params.offset === 'number')
+    params.offset = offsetText(params.offset, String(params.field), String(params.unit ?? '') || null, lc)
   return typeof params.n === 'number'
     ? t(`problems.code.${p.code}`, params, params.n)
     : t(`problems.code.${p.code}`, params)

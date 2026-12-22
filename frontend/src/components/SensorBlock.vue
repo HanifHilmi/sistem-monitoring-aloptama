@@ -101,7 +101,8 @@ watch(
   { immediate: true },
 )
 const detections = computed(() => detLoader.data.value ?? [])
-const fieldDetections = (code: string) => detections.value.filter((d) => d.field === code)
+const fieldDetections = (code: string) =>
+  detections.value.filter((d) => d.field === code || d.params.with === code)
 const suspects = computed(() => detections.value.filter((d) => d.status === 'suspect').length)
 const confirmed = computed(() => detections.value.filter((d) => d.status === 'confirmed').length)
 

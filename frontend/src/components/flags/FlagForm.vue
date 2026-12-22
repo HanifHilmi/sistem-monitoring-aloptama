@@ -15,6 +15,7 @@ import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
 import { formatDays, formatDuration, fromInput, toInput } from '@/utils/flags'
+import { formatUtc } from '@/utils/time'
 
 // Create or edit a manual flag (FR-DQ-006): components, a UTC range to the minute, a reason and a note. Before
 // anything is saved, the effect panel shows per component how many valid minutes will count as lost.
@@ -22,7 +23,9 @@ const props = defineProps<{
   system: string
   /** the flag being edited; absent for a new one */
   flag?: FlagRow | null
-  /** a new flag started from a sensor chart or the minute map */
+  /** the AWOS alarm a new flag was opened from (FR-ALM-002) */
+  alarm?: { message: string; time: string } | null
+  /** a new flag started from a sensor chart, the minute map or an alarm */
   initial?: { components?: { site: string; type: string }[]; start?: string; end?: string }
 }>()
 const emit = defineEmits<{ done: [change: FlagChange | null]; cancel: [] }>()
@@ -208,6 +211,12 @@ const errorText = (code: string) =>
       {{ errorText(error) }}
     </p>
 
+    <p v-if="alarm" class="rounded-md border border-accent/40 bg-accent-soft px-3 py-2 text-xs">
+      <span class="font-medium">{{
+        t('flags.form.fromAlarm', { message: alarm.message, time: formatUtc(alarm.time) })
+      }}</span>
+      {{ t('flags.form.alarmEnd') }}
+    </p>
     <fieldset class="flex flex-col gap-2">
       <legend class="label mb-1.5">{{ t('flags.form.components') }}</legend>
       <div v-if="!comps.data.value" class="h-24 animate-pulse rounded-md bg-sunken" aria-busy="true" />

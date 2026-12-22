@@ -60,6 +60,7 @@ import type {
   NewUser,
   ProblemsResponse,
   SeriesResponse,
+  SiteDrift,
   StatusResponse,
   SystemInfo,
   SystemSummary,
@@ -182,6 +183,8 @@ export const api = {
   trace: (code: string, scope: string, from: Date, to: Date) =>
     get<TraceEvent[]>(`/systems/${encodeURIComponent(code)}/trace`, { ...period(from, to), scope }),
   internalHealth: () => get<Record<string, unknown>>('/internal/health'),
+  /** Daily offsets between the system's sites, with the drift warnings (viewers). */
+  siteDrift: (code: string) => get<SiteDrift>(`/internal/systems/${encodeURIComponent(code)}/drift`),
 
   // AWOS alarms (R3.1, signed-in users)
   activeAlarms: (code: string, scope?: string) =>

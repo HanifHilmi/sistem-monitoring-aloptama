@@ -17,8 +17,9 @@ Requirements: [`PRD.md`](PRD.md) (approved; v1.9). Decisions: [`QUESTIONS.md`](Q
 - **Figures.** SLA (minutes in which at least one CDP produced data), per-CDP uptime and reachability, and
   availability per sensor, DCP, site, OLA and pooled. One engine feeds every screen, the exports and the PDF.
   Figures are exact minute counts, never capped at 100 %.
-- **Data quality.** Validity rules (range, stuck, spike) raise suspect detections; an Admin confirms or rejects
-  them, and can flag bad minutes by hand. Confirmed detections and flags take minutes out of the figures, and
+- **Data quality.** Validity rules (range, step, stuck, spike, and a comparison between sites) raise suspect
+  detections; an Admin confirms or rejects them, and can flag bad minutes by hand, also from an AWOS alarm. A
+  sensor that slowly drifts from the other sites is a warning. Confirmed detections and flags take minutes out of the figures, and
   every change is recomputed and audited.
 - **Records.** Station, site and sensor records; each sensor's parts with their own part and serial numbers and
   replacement history; in-service periods; calibrations with due dates.

@@ -260,7 +260,7 @@ async def detect_range(
 
 async def run_detect(ctx: JobContext, engine: AsyncEngine, system: System, params: dict[str, Any]) -> str:
     days = _days(params)
-    rule_ids = [int(params["rule_id"])] if params.get("rule_id") else None
+    rule_ids = [int(params["rule_id"])] if params.get("rule_id") else params.get("rule_ids")
     found = await detect_range(engine, system, days[0], days[-1], rule_ids=rule_ids, ctx=ctx)
     return f"checked {len(days)} day(s); {found}"
 

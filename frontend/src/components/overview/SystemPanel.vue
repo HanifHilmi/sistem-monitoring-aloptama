@@ -168,7 +168,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
           :class="SEVERITY_TONE[p.severity]"
           >{{ t(`problems.severity.${p.severity}`) }}</span
         >
-        <RouterLink :to="p.link" class="hover:text-accent">{{ problemMessage(p, t) }}</RouterLink>
+        <RouterLink :to="p.link" class="hover:text-accent">{{ problemMessage(p, t, lc) }}</RouterLink>
         <span v-if="p.params.since" class="num text-[0.6875rem] text-ink-3">{{
           t('problems.since', { time: formatUtc(String(p.params.since)) })
         }}</span>

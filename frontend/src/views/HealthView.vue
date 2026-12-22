@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
+import DriftPanel from '@/components/DriftPanel.vue'
 import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
 import type { Locale } from '@/i18n'
@@ -299,6 +300,7 @@ const setHover = (s: System, f: Feed | null) => (hover.value = { ...hover.value,
             </p>
           </div>
         </div>
+        <DriftPanel :code="s.code" />
         <h3 class="eyebrow border-t border-line px-3 py-2">{{ t('health.cdps') }}</h3>
         <ul class="num px-3 pb-3 text-xs">
           <li v-for="c in s.cdps" :key="c.code">

@@ -8,10 +8,13 @@ import type { Locale } from '@/i18n'
 import { formatDays, formatDuration, formatRange } from '@/utils/flags'
 import { evidenceText, ruleText } from '@/utils/rules'
 import { formatUtc } from '@/utils/time'
+import AlarmTypeBadge from '../alarms/AlarmTypeBadge.vue'
 import FieldChart from '../FieldChart.vue'
+import SiteCompareChart from './SiteCompareChart.vue'
 
-// One detection under review (FR-DQ-004, J3): the field's chart around it, what the rule saw, the rule as it was
-// when it fired, and what confirming would change. Confirm or reject with an optional note; a decision can be
+// One detection under review (FR-DQ-004, J3): the chart around it (both fields of a two-field stuck rule; every
+// site for a spatial one), what the rule saw, the rule as it was when it fired, the sensor's AWOS alarms around it,
+// and what confirming would change. Confirm or reject with an optional note; a decision can be
 // reversed later (audited).
 const props = defineProps<{
   detection: Detection
@@ -37,6 +40,7 @@ const d = computed(() => props.detection)
 const site = computed(() => props.info.sites.find((s) => s.slug === d.value.site))
 const comp = computed(() => site.value?.components.find((c) => c.type === d.value.component))
 const unit = computed(() => props.info.fields[d.value.field]?.unit ?? null)
+const withUnit = computed(() => props.info.fields[d.value.params.with ?? '']?.unit ?? null)
 const fieldName = computed(() => props.info.fields[d.value.field]?.name[lc.value] ?? d.value.field)
 
 // The chart shows the detection with some time either side: as long as the detection, 30 min to 6 h.
@@ -55,7 +59,20 @@ watch(
   () => series.load(),
   { immediate: true },
 )
-const field = computed(() => series.data.value?.fields.find((f) => f.code === d.value.field) ?? null)
+const charts = computed(() =>
+  [d.value.field, d.value.params.with]
+    .filter((code): code is string => !!code)
+    .map((code) => ({
+      code,
+      name: props.info.fields[code]?.name[lc.value] ?? code,
+      field: series.data.value?.fields.find((f) => f.code === code) ?? null,
+    })),
+)
+/** "12 min before", or "during the stretch". */
+const when = (time: string) => {
+  const m = Math.ceil((Date.parse(d.value.start) - Date.parse(time)) / 60_000)
+  return m > 0 ? t('detections.before', { m }) : t('detections.during')
+}
 const days = computed(() =>
   formatDays(
     {
@@ -94,9 +111,15 @@ const days = computed(() =>
     </div>
 
     <figure>
-      <figcaption class="eyebrow mb-1">{{ fieldName }} · {{ d.field }}</figcaption>
-      <div v-if="!field" class="h-[210px] animate-pulse rounded-md bg-sunken" aria-busy="true" />
-      <FieldChart v-else :field="field" :name="fieldName" :window="chartWindow" :detections="[d]" />
+      <template v-if="d.type === 'spatial'">
+        <figcaption class="eyebrow mb-1">{{ fieldName }} · {{ d.field }}</figcaption>
+        <SiteCompareChart :detection="d" :info="info" :window="chartWindow" :name="fieldName" />
+      </template>
+      <div v-for="(c, i) in charts" v-else :key="c.code" :class="i ? 'mt-3' : ''">
+        <figcaption class="eyebrow mb-1">{{ c.name }} · {{ c.code }}</figcaption>
+        <div v-if="!c.field" class="h-[210px] animate-pulse rounded-md bg-sunken" aria-busy="true" />
+        <FieldChart v-else :field="c.field" :name="c.name" :window="chartWindow" :detections="[d]" />
+      </div>
       <p class="num mt-1 text-[0.6875rem] text-ink-3">
         {{
           t('detections.chartWindow', { from: formatUtc(chartWindow.from), to: formatUtc(chartWindow.to) })
@@ -112,13 +135,36 @@ const days = computed(() =>
         {{ formatRange(d.start, d.end, lc, true) }} UTC · {{ formatDuration(d.minutes, t) }}
       </dd>
       <dt class="text-ink-3">{{ t('detections.saw') }}</dt>
-      <dd class="font-medium">{{ evidenceText(d.type, d.evidence, unit, lc, t) }}</dd>
+      <dd class="font-medium">{{ evidenceText(d.type, d.evidence, unit, lc, t, withUnit) }}</dd>
       <dt class="text-ink-3">{{ t('detections.ruleLabel') }}</dt>
       <dd>
         {{ t(`rules.type.${d.type}`) }} · {{ ruleText(d.type, d.params, unit, lc, t) }}
         <span class="block text-xs text-ink-3">{{ t('detections.snapshot', { v: d.rule_version }) }}</span>
       </dd>
     </dl>
+
+    <section
+      v-if="d.alarms"
+      class="rounded-md border border-line bg-sunken/60 px-3 py-2.5 text-xs"
+      :aria-label="t('detections.alarms')"
+      data-testid="alarms-beside"
+    >
+      <h3 class="eyebrow mb-1">{{ t('detections.alarms') }}</h3>
+      <p v-if="!d.alarms.length" class="text-ink-2">{{ t('detections.alarmsNone') }}</p>
+      <ul v-else class="flex flex-col gap-1.5">
+        <li v-for="(a, i) in d.alarms" :key="i" class="flex items-start gap-2">
+          <AlarmTypeBadge :type="a.type" />
+          <span class="min-w-0">
+            {{ a.message }}
+            <span class="num block text-ink-3">{{ a.time.slice(11, 19) }} UTC · {{ when(a.time) }}</span>
+          </span>
+        </li>
+      </ul>
+      <p v-if="(d.alarm_count ?? 0) > d.alarms.length" class="mt-1.5 text-ink-2">
+        {{ t('detections.alarmsMore', { n: d.alarm_count! - d.alarms.length }) }}
+      </p>
+      <p class="mt-1.5 text-ink-3">{{ t('detections.alarmsHint') }}</p>
+    </section>
 
     <p
       class="rounded-md border px-3 py-2 text-xs"

@@ -265,9 +265,8 @@ async def test_rules_that_are_refused_and_proposals_from_the_history(
         )
         assert hist.status_code == 200, hist.text
         h = hist.json()
-        assert (
-            h["minutes"] > 0 and h["p001"] <= h["p999"] and set(h["proposed"]) == {"range", "stuck", "spike"}
-        )
+        assert h["minutes"] > 0 and h["p001"] <= h["p999"]
+        assert set(h["proposed"]) == {"range", "stuck", "step", "spike", "spatial"}
 
     async with engine.begin() as conn:
         system = await load_system(conn, "WIDN-CAT3")

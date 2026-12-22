@@ -6,9 +6,9 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.10 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15) |
-| **Date** | 2026-12-15 |
+| **Version** | 2.11 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21) |
+| **Date** | 2026-12-21 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
 | **Related documents** | `ASSESSMENT.md` (existing-system assessment; private, not in the public repository) · [`QUESTIONS.md`](QUESTIONS.md) (Stage 3 decisions) |
@@ -40,6 +40,7 @@
 | 2.8 | 2026-12-15 | Product Owner (recorded by Claude) | **No plain tables on screens** (UX-013): plain row-and-column tables are for exports; screens show values as strips, bars, ranges and marks, with a read-out of the item pointed at. AWS Digi's daily values, a table until now, are drawn as one strip per value under the availability grid, on its own columns, with a card for the day pointed at or selected, approved from screenshots [D:DIGI-D15] (FR-DSH-014). Screens built before the rule that still use tables are reworked when the Product Owner decides. No requirement ID changes |
 | 2.9 | 2026-12-15 | Product Owner (recorded by Claude) | **The screens built before UX-013 lose their tables**, approved from before/after screenshots (`docs/design/ux-013.md`) [D:UX-U1]…[D:UX-U4]. Data over time [D:UX-U1]: the day's lost minutes as lanes per cause on a 24-hour axis (FR-DSH-009); a sensor's fields as tiles with the trend, lowest, highest and mean, the chart opening under them, the anemometer keeping its wind rose (FR-DSH-008); gust events as bars on the window's time axis (FR-DSH-008); Health's feeds as strips of the time since their newest record, on a log scale (FR-ADM-004). Lists of records as cards [D:UX-U2]: the alarm history as a log by UTC day on a time spine (FR-ALM-002), accounts as cards (FR-AUTH-007), an audit entry's changes as before → after (FR-AUD-002). Reference text as chips in cards [D:UX-U3]: the mandatory fields on the definitions page (FR-KPI-010), an export's columns as a ribbon in file order (FR-EXP-002). Settings forms as before / after marks [D:UX-U4]: a flag's effect as a bar per component (FR-DQ-006), a mandatory-field change as now and after dots on one % scale (FR-REG-003). Every one reads out the item pointed at or selected. No requirement ID changes |
 | 2.10 | 2026-12-15 | Product Owner (recorded by Claude) | **A wind direction's figures are a direction** [D:UX-U5] (FR-DSH-008): its tile showed the minimum, mean and maximum of the degrees, which mean nothing for a direction (on staging, 161° for a day whose wind came from 18° NNE). It now shows the vector mean (none when the directions cancel out) and the most frequent of 16 compass sectors with its share of the minutes, worked out on the server from every minute of the window; its trend is dots on a scale centred on the mean, and the latest value has its compass point. Fields charted as dots are dots in their tile too. Approved from before/after screenshots of real and sample data (`docs/design/ux-013.md`, U5). No requirement ID changes |
+| 2.11 | 2026-12-21 | Product Owner (recorded by Claude) | **The data-quality checks become the usual set for automatic weather stations** [D:DQ-D1]…[D:DQ-D8], after a year of WIDN's data was checked (`docs/design/dq-checks.md`). Today's spike rule is what is commonly called a step check and gets that name; spike is now a jump away that comes back, and marks the whole stretch away. A stuck rule can name a second field that must be unchanged at the same time (a frozen ultrasonic anemometer). Spatial, new, compares WIDN's three sites with each other (FR-DQ-001, -003, -005). A slow drift between the sites is a warning on Health and in the Problems panel, never a suspect (FR-DQ-009, new; FR-DSH-010, FR-ADM-004). AWOS alarms are shown beside a suspect, and an Admin can open a flag from one (FR-DQ-004, FR-DQ-006, FR-ALM-002); an alarm never raises a suspect, because the AWOS often doesn't log its end. Missing data stays built in. Screens approved from mockups on 2026-12-21. One new requirement ID: FR-DQ-009 |
 
 ### 1.2 How to read this document
 
@@ -310,7 +311,7 @@ The MVP is **AWOS CAT.III WIDN** with everything below **[D:A1]** **[D:A3]**:
 |---|---|---|
 | Ingestion | Both CDPs; per-minute merge; re-scan; network probes; alarm and report files; historical load from 2025-12-24 | B5, B8, B2 |
 | KPIs | SLA (system availability), per-node uptime, reachability, component/site availability, OLA; UTC periods | B2–B6 |
-| Data quality | Validity rules (range, stuck, spike), suspect → confirm/reject, manual flags, DCP exempt | A3, B11, B12 |
+| Data quality | Validity rules (range, step, stuck, spike, spatial), suspect → confirm/reject, drift warnings, manual flags, DCP exempt | A3, B11, B12, DQ |
 | Registry | Systems, sites, CDPs, components, mandatory fields, station/site/sensor metadata, calibration | A3, B4a |
 | Dashboards | Overview, system dashboard, site pages, Problems panel (on-screen alerts only) | D1 |
 | Alarms | AWOS ALARM viewer, display only | D2 |
@@ -354,7 +355,7 @@ Notification channels with escalation; maintenance-window exclusions; SYNOP/ATIS
 | Registry and assets | FR-REG | Systems, sites, CDPs, components, fields, metadata, calibration | R1 / R2 |
 | Availability engine | FR-KPI | Formal KPI definitions and their computation | R1 / R2 |
 | Ingestion | FR-ING | Reading, parsing, merging and health of all data sources | R1 / R3 |
-| Data quality | FR-DQ | Validity rules, suspect review, manual flags | R2 |
+| Data quality | FR-DQ | Validity rules, suspect review, drift warnings, manual flags | R2; the checks of v2.11 after Post-MVP B's first part |
 | Dashboards | FR-DSH | Overview, system dashboard, site pages, Problems panel | R1 / R2 |
 | Alarms | FR-ALM | AWOS ALARM viewer | R3 |
 | Reports | FR-RPT | METAR/SPECI, METREPORT, TAF viewer | R3 |
@@ -715,34 +716,52 @@ The worker shall sign in to the AWS Digi server's web app over the station LAN, 
 
 ### 7.5 Data quality (FR-DQ)
 
-**FR-DQ-001 · Validity rule types** — `Must · R2 · BO-1 · [D:A3]`
-The system shall support these rules per metric field, scoped to a component type with optional per-site override:
+**FR-DQ-001 · Data-quality checks** — `Must · R2, revised in v2.11 · BO-1 · [D:A3] [D:DQ-D1]`
+SIMOLA checks the data in seven ways. Five are rules an Admin sets per metric field, scoped to a component type with optional per-site override:
 
 | Rule | Detects | Parameters |
 |---|---|---|
 | **Range** | Physically implausible values | min, max |
-| **Stuck** | Value unchanged for too long | minimum consecutive minutes, optional values to ignore (e.g. 0 for rainfall or night-time solar) |
-| **Spike** | Implausible jump between consecutive valid minutes | maximum absolute change, optional minute window |
+| **Step** (called "spike" until v2.11) [D:DQ-D2] | An implausible change between consecutive valid minutes | maximum absolute change, optional minute window |
+| **Stuck** (persistence) [D:DQ-D3] | A value unchanged for too long | minimum consecutive minutes; optional values to ignore (e.g. 0 for rainfall or night-time solar); optionally a second field of the same component that must be unchanged in the same minutes |
+| **Spike** [D:DQ-D4] | A value that jumps away and comes back | maximum absolute change from one minute to the next; the minutes within which it must be back (default 30) |
+| **Spatial** [D:DQ-D6] | A site away from the system's other sites | largest normal difference from the middle value of the sites, minimum consecutive minutes; optionally a drift limit (FR-DQ-009) |
+
+The other two are not rules:
+- **Missing** is built in [D:DQ-D5]: a missing mandatory field makes the component unavailable for that minute (FR-REG-003, §7.3).
+- **Error** is evidence [D:DQ-D7]: the AWOS's own alarms are shown beside a suspect (FR-DQ-004). They raise no suspect, because the AWOS often doesn't log when an alarm ends.
+
+How the rules work:
+- **Stuck with a second field** counts a minute only when both fields are unchanged. The values to ignore are the first field's: wind speed with wind direction, ignoring 0 kt, leaves calm out. It makes one suspect for both fields.
+- **A spike** starts at a change larger than the limit from one minute to the next. It ends at the first value back within the limit of the value before the jump. When no value is back within the set minutes, there is no spike.
+- **Spatial** works on temperature, humidity, dew point and QNH of a system with three sites or more: today, WIDN. It applies to all of them together (no per-site override). The middle value is taken minute by minute; a minute in which fewer than three sites report the field is not compared.
 
 Starting values are **proposed from the historical data** (10+ months) and instrument norms, then reviewed by the Product Owner. Rules stay **disabled** until approved [D:OPEN-08]. For AWS Digi, a range rule on the pressure differences (`pressure_diff_*`) is proposed for the values of about −1008 mb seen in its files; like every rule it starts disabled, and it touches no mandatory field [D:DIGI-P3].
-1. Missing values never trigger a rule, and a missing minute breaks stuck and spike sequences.
+1. Missing values never trigger a rule. A missing minute breaks a step, stuck or spatial sequence. Inside a spike it does not: on 12 July 2026 Middle's dew point went blank in the middle of a fault that began and ended with a jump, and the whole stretch is one spike.
 2. Each rule type has unit tests for its boundary values.
+3. The QNH jump of 2.5 to 3.4 hPa at all three sites on 28 December 2025 at 05:51 UTC, which never came back, is a step and not a spike.
+4. A night of steady 1 kt wind with a changing direction raises nothing under the wind rule with two fields.
 
 **FR-DQ-002 · Rule management** — `Must · R2 · BO-1 · [D:A3]`
 Admins shall create, edit, enable and disable rules. Rules are versioned, and every change is audited with before/after values and triggers re-evaluation (FR-DQ-003).
 
 **FR-DQ-003 · Detection runs** — `Must · R2 · BO-1 · [P]`
 Detection shall run incrementally after each ingestion cycle on new minutes. On a rule change or a reprocess, it re-runs over the affected range (default: full history [P]). Results are merged into intervals (component, field, rule, rule version, parameter snapshot, start, end).
+
+A spatial rule reads the field at all of the system's sites, so new or changed minutes of one site re-check the others. When a field has both a step and a spike rule, one event is one suspect: the step hits at a spike's ends and inside it belong to the spike. A step suspect raised before the value came back is replaced by the spike, unless an Admin has already decided it [D:DQ-D4] [P].
 1. The same data with the same rules always produces the same detections.
+2. A 10-minute spike on a field with both rules leaves one suspect in the queue, not three.
 
 **FR-DQ-004 · Suspect review** — `Must · R2 · BO-1, BO-2 · [D:B11]`
 New detections are **Suspect** and have no effect on figures. Admins review a queue (filterable by system, site, component, rule and date) with chart context. They **confirm** or **reject**, singly or in bulk, with an optional note.
 - A rejected detection is not raised again for the same interval and rule version.
 - An Admin can reverse a decision; this is audited.
+- A suspect shows the AWOS alarms of the same sensor raised from one hour before it until its end, as reported [D:DQ-D7].
+- A spatial suspect's chart shows all of the system's sites; a suspect of two fields shows both.
 1. Confirming a detection updates the figures (FR-KPI-008). Rejecting one leaves them unchanged.
 
 **FR-DQ-005 · Effect of confirmed detections** — `Must · R2 · BO-1 · [D:B11] [D:B12]`
-A confirmed detection on a **mandatory** field invalidates the component for its interval. A confirmed detection on an **optional** field marks the field only, with no KPI effect [P]. DCP is never affected. For AWS Digi, minutes confirmed as bad are also left out of the daily values (FR-DSH-014) [D:DIGI-D11].
+A confirmed detection on a **mandatory** field invalidates the component for its interval. A confirmed detection on an **optional** field marks the field only, with no KPI effect [P]. DCP is never affected. Which fields a detection marks: a stuck rule with a second field marks both; a spatial rule marks the field at the site that is away from the others; every other rule marks its own field. For AWS Digi, minutes confirmed as bad are also left out of the daily values (FR-DSH-014) [D:DIGI-D11].
 
 **FR-DQ-006 · Manual flags** — `Must · R2 · BO-1 · [D:A3] [D:B12]`
 Admins shall create flags on one or more components for a UTC time range (minute precision). Each flag has a reason category (sensor fault, maintenance, calibration, environmental, other [P]) and a note.
@@ -750,6 +769,7 @@ Admins shall create flags on one or more components for a UTC time range (minute
 - Flags are editable and removable (soft delete) and audited.
 - Flags take effect through FR-KPI-008.
 - DCP cannot be flagged.
+- From an alarm in the history (FR-ALM-002), an Admin can open a new flag with the alarm's sensor and time filled in as component and start. The end stays empty for the Admin to set, because the AWOS often doesn't log it [D:DQ-D7].
 1. Removing a flag restores the previous figures and leaves an audit entry.
 
 **FR-DQ-007 · Overlays** — `Must · R2 · BO-1, BO-2 · [P]`
@@ -757,6 +777,14 @@ Confirmed flags and detections shall be drawn as shaded intervals on sensor char
 
 **FR-DQ-008 · Data-quality summary** — `Should · R3 · BO-1, BO-5 · [P]`
 For a period, show minutes and counts of confirmed detections and flags by component and reason, plus the number of pending suspects. Included in the monthly PDF.
+
+**FR-DQ-009 · Drift between sites** — `Must · v2.11 · BO-1, BO-2 · [D:DQ-D6]`
+Where a spatial rule has a drift limit, SIMOLA shall compare each site's daily average with the others once a UTC day is complete: the average, over the day's compared minutes, of the site's difference from the middle value of the sites. When it is beyond the limit **3 days running**, SIMOLA warns that the sensor is drifting, from the first of the 3 days. The warning ends after 3 days running back within the limit, so an offset near the limit doesn't switch it on and off [P]. It applies to temperature, humidity and QNH.
+- The warning gives the sensor, the offset, since when, and the sensor's last calibration. It appears in the Problems panel (FR-DSH-010) and on the Health page (FR-ADM-004).
+- It is never a suspect and changes no figure: confirming one would take months out of the figures, and a slowly drifting sensor still measures; it needs calibrating.
+- Minutes flagged or confirmed as bad are left out of the averages. A day with fewer than 720 compared minutes is skipped: it neither counts towards the 3 days nor interrupts them [P].
+1. With a limit of 0.3 hPa, WIDN's history gives one drift: Runway 04's QNH, from 18 July to 5 October 2026 (shown from 20 July, once the third day was complete), although 22 and 23 July were just within the limit.
+2. One day of large differences (Runway 04's barometer on 26 December 2025) gives no drift warning.
 
 ---
 
@@ -837,6 +865,7 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | Fetched CDP not producing data while it answers (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | > 6 min: "WIDB: no data since *hh:mm*, the AWOS answers"; "AWS Digi: no data since *hh:mm*, the server answers" | Critical |
 | Fetched CDP ingestion stale (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | lag > 8 min | Major |
 | Calibration overdue | any | Minor |
+| Sensor drifting (Viewer/Admin) [D:DQ-D6] | FR-DQ-009: "RWY 04 QNH drifting: *−0.42 hPa* against the other sites", since the first of the 3 days | Minor |
 
 For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes. The same holds for AWS Digi, with the same 6 and 8 minutes: one pair of limits for every fetched system [D:DIGI-D7]. While the server refuses SIMOLA's sign-in, the first item reads "AWS Digi: sign-in refused since *hh:mm*", with the same severities (E24) [D:DIGI-P7].
 
@@ -883,14 +912,14 @@ The whole alarm viewer (FR-ALM-001…003) is available to **Viewers and Admins o
 List alarms whose latest state is active. Columns: first-raised time, latest AWOS state (pending/acknowledged, shown as reported), type (warning/error), mapped site/component, reporting CDPs, and message text.
 
 **FR-ALM-002 · Alarm history** — `Must · R3 · BO-2`
-Filterable by date range, type, site/component, alarm name and active state. Paginated and sortable, with a per-day count chart [P].
+Filterable by date range, type, site/component, alarm name and active state. Paginated and sortable, with a per-day count chart [P]. For an alarm raised on a sensor, Admins have a "Flag sensor" action that opens a new flag (FR-DQ-006) [D:DQ-D7].
 1. Filtering 2026-11-03 by type "error" includes the three `DCP*_Missing` alarms raised at 10:43 UTC.
 
 **FR-ALM-003 · Alarms in context** — `Should · R3 · BO-2 · [P]`
 Site pages list active alarms for the site. Sensor charts may show alarm markers.
 
 **FR-ALM-004 · Display only** — `Must · R3 · [D:D2]`
-SIMOLA offers no acknowledge or annotate actions on alarms.
+SIMOLA offers no acknowledge or annotate actions on alarms. A flag opened from an alarm belongs to the sensor; the alarm stays as reported.
 
 ---
 
@@ -1027,6 +1056,7 @@ Admin-editable, validated and audited settings:
 For Viewers and Admins, show:
 - API, database and worker status;
 - per-source ingestion lag and share availability;
+- for a system with drift limits, each sensor's daily offset from the other sites, with the limit and the calibrations (FR-DQ-009);
 - last backup result and age;
 - database disk usage;
 - running version (git commit).
@@ -1076,8 +1106,8 @@ Times are always UTC in 24-hour format with an explicit "UTC" label. The UI uses
 | ID | Journey | Actor | Steps (happy path) | Requirements |
 |---|---|---|---|---|
 | **J1** | Daily status check | Technician, Station head | Open Overview → CAT.III dashboard → check SLA/OLA and the Problems panel → open a site → inspect a component chart | FR-DSH-001…008, 010 |
-| **J2** | Investigate a fault | Technician (Admin) | Problems item "RWY 22 ATRH mandatory field missing" → site page → ATRH chart → minute drill-down → related active alarms → (if data is wrong) create a flag | FR-DSH-009/010, FR-ALM, FR-DQ-006 |
-| **J3** | Review suspect detections | Admin | Admin → Data quality → review queue → open chart context → confirm or reject (single or bulk) → figures update | FR-DQ-003/004, FR-KPI-008 |
+| **J2** | Investigate a fault | Technician (Admin) | Problems item "RWY 22 ATRH mandatory field missing" → site page → ATRH chart → minute drill-down → related active alarms → (if data is wrong) create a flag, from the chart or from the alarm | FR-DSH-009/010, FR-ALM, FR-DQ-006 |
+| **J3** | Review suspect detections | Admin | Admin → Data quality → review queue → open chart context, with the other sites and the sensor's alarms → confirm or reject (single or bulk) → figures update | FR-DQ-003/004, FR-KPI-008 |
 | **J4** | Produce the monthly report | Viewer, Admin | Dashboard → Export → choose system, month, language → download PDF (and CSV if needed) | FR-EXP-001/002 |
 | **J5** | Record a calibration | Admin | Registry → component → add calibration record → status becomes OK; due date set | FR-REG-005 |
 | **J6** | Recover after an ingestion outage | Admin | Health page shows a gap → Jobs → reprocess the date range → monitor progress → reconciliation shows complete | FR-ING-010, FR-ADM-002 |
@@ -1314,7 +1344,7 @@ erDiagram
 | Numeric fields | Scaled per definition. Non-finite values are rejected. The range plausibility check lives in FR-DQ, not in ingestion, so raw facts are always kept |
 | Text fields | Trimmed. A missing token becomes NULL. An empty value stays empty (healthy) |
 | Flags | `start < end`. Minute-aligned. At least one component. DCP not allowed. Reason required |
-| Validity rules | Parameters validated per type (e.g. min < max, stuck minutes ≥ 2, spike threshold > 0) |
+| Validity rules | Parameters validated per type (e.g. min < max, stuck minutes ≥ 5, step, spike and spatial limits > 0, spike return 1–60 min; a second field from the same component; spatial only for a field three or more sites report) |
 | Calibration | Date not in the future. Next due date after the calibration date |
 | Users | Unique username (case-insensitive). Role ∈ {Viewer, Admin} |
 | Settings | Typed and range-checked (e.g. grace 0–30 min, thresholds 0–100 with good ≥ warning) |
@@ -1865,7 +1895,7 @@ After 30 stable days [P], and only with the Product Owner's explicit approval:
 | Parsers (1-minute, alarm, report) | Golden-file tests with real CDP files: at least 3 days, including 2026-11-03 (gaps on both CDPs) and a day with alarms. Edge cases for every token rule (FR-ING-002) |
 | Merge and data flow | Fixtures with differing per-CDP gaps; expected merged minutes and DF values (FR-ING-004/005) |
 | Availability engine | Hand-computed fixtures for every formula in §7.3.1. Property-based tests (e.g. Hypothesis [P]) for invariants: 0 ≤ value ≤ 100, valid ≤ expected, period additivity (sum of days = month) |
-| Validity rules | Boundary tests per rule type; gaps break sequences |
+| Validity rules | Boundary tests per rule type; gaps break step, stuck and spatial sequences but not a spike; step and spike on one event give one detection; drift: 3 days, a skipped day, the end |
 | Authorization policy | Policy matrix tests for every capability in §5.4 |
 | Frontend | Vitest for formatting, period construction (UTC, half-open) and status mapping |
 
@@ -2055,6 +2085,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | OPEN-05 | Improved plain-SQL migration runner (chosen on recommendation; Product Owner confirmed) |
 | OPEN-06 | A CDP record with all fields missing counts as data flow (SLA up) |
 | OPEN-07 | CDP1 preferred when both CDPs have a minute |
+| DQ | The data-quality checks: seven, of which five are rules; drift is a warning; alarms are evidence (decided 2026-12-21, D1–D8 in `docs/design/dq-checks.md`) |
 | OPEN-08 | Validity rule starting values proposed from historical data; Product Owner reviews before enabling |
 | OPEN-09 | Public repository with strict rules (NFR-SEC-010) |
 | OPEN-10 | Post-MVP order: Tambelan CAT.I first, then AWS/ARG |
@@ -2148,6 +2179,11 @@ All remaining items tagged **[P]** are approved, changed or rejected together wi
 | **Reachability** | A CDP answered a network probe in a given minute (informational) |
 | **Mandatory field** | A field that must be valid for its component's minute to count as available |
 | **Suspect / Confirmed / Rejected** | States of an automatic validity detection (§8.3) |
+| **Step** | A change between two consecutive minutes larger than the sensor can plausibly show (FR-DQ-001). Called "spike" in SIMOLA until v2.11 |
+| **Spike** | A value that jumps away and comes back within a set time (FR-DQ-001) |
+| **Stuck (persistence)** | A value, or two fields together, unchanged for longer than is plausible (FR-DQ-001) |
+| **Spatial check** | Comparing a site with the system's other sites, minute by minute (FR-DQ-001) |
+| **Drift** | A slow, growing offset of one site from the others, seen in daily averages (FR-DQ-009) |
 | **Flag** | Manual invalidation of a component's data over a time range |
 | **Coverage start** | First minute for which a system has source data. Earlier minutes are not counted |
 | **Freshness grace (G)** | Most recent minutes excluded from open-period figures because data has not arrived yet |

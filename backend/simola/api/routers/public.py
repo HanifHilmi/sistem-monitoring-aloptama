@@ -15,6 +15,7 @@ from simola.api.deps import ApiError, parse_period, system_or_404, systems
 from simola.api.security import principal
 from simola.core.db import connection
 from simola.core.timeutil import day_start
+from simola.dq import drift
 from simola.kpi import daily, definitions, engine, matrix, minutes, outages, quality, series, status
 from simola.registry import System, get_setting
 
@@ -203,6 +204,9 @@ async def get_problems(
     # Reports not sent over AFTN, and AFTN not sending at all: signed-in users only, like the alarms (R3.12).
     if signed_in and system.aftn:
         problems += await aftn.problems(conn, system, now)
+    # A sensor drifting away from the other sites: signed-in users only, like the suspects (FR-DQ-009).
+    if signed_in:
+        problems += await drift.problems(conn, system)
     # Suspect detections waiting for review are for signed-in users only (FR-DSH-010, OPEN-13).
     if user is not None and signed_in:
         from simola.api.routers.dq import pending_suspects
