@@ -290,6 +290,56 @@ def test_a_clock_that_ran_ahead_and_is_set_right() -> None:
     assert (kept["14:11"], kept["15:01"], kept["15:10"], kept["15:12"]) == (12, 62, 71, 73)
 
 
+# WIDB's file of 2025-09-23, minute by minute: right to 09:03, seven hours ahead to 20:08, one stray line, right again
+TAMBELAN_AHEAD = [
+    *_span("00:00", "08:41"),
+    *_span("08:43", "09:03"),
+    *_span("16:02", "18:46"),
+    *_span("18:49", "20:08"),
+]
+TAMBELAN_RIGHT = [*_span("13:09", "13:14"), *_span("13:18", "23:59")]
+
+
+def test_23_september_at_tambelan_leaves_out_only_the_stray_line() -> None:
+    """Between the clock running ahead and being right again, one line is dated 01:08. It alone is left out: the right
+    lines count from 13:09, and take back 16:02-20:08 from the lines written seven hours ahead."""
+    content = _file(*TAMBELAN_AHEAD, "01:08", *TAMBELAN_RIGHT)
+    res = widn.parse_text(content)
+    assert (res.wrong_clock_lines, res.duplicate_minutes, len(res.records)) == (1, 245, 1191)
+    kept, stray = _kept(content), len(TAMBELAN_AHEAD) + 1
+    assert kept["01:08"] == 69
+    assert {t: kept[t] for t in TAMBELAN_RIGHT} == {t: i for i, t in enumerate(TAMBELAN_RIGHT, stray + 1)}
+    missing = missing_minutes({r.time for r in res.records}, "2026-06-29")
+    assert missing == ["08:42", *_span("09:04", "13:08"), *_span("13:15", "13:17")]
+
+
+def test_23_september_as_the_live_reader_sees_it() -> None:
+    """The stray line changes nothing, and the first right line is read in the cycle it arrives."""
+    before = _kept(_file(*TAMBELAN_AHEAD))
+    assert _kept(_file(*TAMBELAN_AHEAD, "01:08")) == before
+    assert _kept(_file(*TAMBELAN_AHEAD, "01:08", "13:09")) == {**before, "13:09": len(TAMBELAN_AHEAD) + 2}
+
+
+def test_a_line_missing_among_the_wrong_ones_does_not_end_the_wrong_clock() -> None:
+    """13:10 was never read. The wrong clock reaches it after a gap of its own: up to 5 minutes, it is still wrong."""
+    good = [*_span("13:00", "13:09"), *_span("13:11", "14:00")]
+    for last in ("13:08", "13:05"):  # 13:09 missing, then 13:06-13:09 missing
+        wrong = [*_span("13:01", last), *_span("13:10", "13:26")]
+        content = _file(*good, *wrong, "14:27")
+        assert _kept(content) == {
+            **{t: i for i, t in enumerate(good, 1)},
+            "14:27": len(good) + len(wrong) + 1,
+        }
+        assert widn.parse_text(content).wrong_clock_lines == len(wrong)
+
+
+def test_a_long_jump_ahead_onto_a_minute_already_read_is_still_the_wrong_clock() -> None:
+    good, wrong = _span("13:00", "14:00"), [*_span("13:01", "13:05"), *_span("13:20", "13:26")]
+    content = _file(*good, *wrong, "14:27")
+    assert _kept(content) == {**{t: i for i, t in enumerate(good, 1)}, "14:27": 74}
+    assert widn.parse_text(content).wrong_clock_lines == 12
+
+
 def test_a_half_written_last_line_does_not_replace_an_earlier_minute() -> None:
     """Cut after "13 5", the 13:57 line reads as 13:05. The next cycle reads it whole."""
     whole = _file(*_span("13:00", "13:57"))

@@ -20,7 +20,8 @@ Units:
 Time rules:
 - A minute written twice keeps its later line.
 - A wrong AWOS clock (E25): when the time jumps back more than 5 minutes onto a minute already read, the lines are left
-  out until the time passes the point it jumped back from. Seen on 2026-02-16 (one line) and 2026-06-29 (26 lines).
+  out until the time passes the point it jumped back from, or jumps ahead more than 5 minutes onto a minute not read
+  yet. Seen at WIDN on 2026-02-16 (one line) and 2026-06-29 (26 lines), and at WIDB on 2025-09-23 (one line).
 """
 
 from __future__ import annotations
@@ -31,7 +32,7 @@ from datetime import UTC, datetime, timedelta
 
 HEADER_LINES = 4
 LINE_PAD = 400
-CLOCK_BACK = timedelta(minutes=5)  # a longer jump back onto minutes already read is a wrong clock (E25)
+CLOCK_JUMP = timedelta(minutes=5)  # a longer jump back onto minutes already read is a wrong clock (E25)
 
 _SLASH_RUN = re.compile(r"/+")
 _MISSING_TOKENS = frozenset({"M", "MM", "N/A", "---"})
@@ -213,9 +214,13 @@ def parse_text(content: str, stations: dict[str, tuple[FieldSlice, ...]] = STATI
     """Parse a whole file, in the order it was written.
 
     If a minute appears twice, the later line wins (it is the newer write), unless the AWOS clock was wrong (E25):
-    after a jump back of more than ``CLOCK_BACK`` onto a minute already read, no line is used until the time passes
+    after a jump back of more than ``CLOCK_JUMP`` onto a minute already read, no line is used until the time passes
     the point it jumped back from. Such a line belongs to a later minute, which stays missing: lines are never moved.
     A jump back onto a minute not read yet is a late line, or a clock that ran ahead being set right, and is used.
+
+    The clock can also go wrong while it is being set right: on 2025-09-23 WIDB's ran seven hours ahead to 20:08, wrote
+    one line dated 01:08, then went on at 13:09. So a jump ahead of more than ``CLOCK_JUMP`` onto a minute not read yet
+    ends the wrong clock too. A shorter one doesn't: it is a line missing among the wrong ones.
     """
     result = ParseResult()
     by_time: dict[datetime, MinuteRecord] = {}
@@ -229,11 +234,12 @@ def parse_text(content: str, stations: dict[str, tuple[FieldSlice, ...]] = STATI
         if ts is None:
             result.skipped_lines += 1
             continue
-        if wrong_until is not None:
-            if ts > wrong_until:
+        if previous is not None:
+            if wrong_until is None:
+                if previous - ts > CLOCK_JUMP and ts in by_time:
+                    wrong_until = previous
+            elif ts > wrong_until or (ts - previous > CLOCK_JUMP and ts not in by_time):
                 wrong_until = None
-        elif previous is not None and previous - ts > CLOCK_BACK and ts in by_time:
-            wrong_until = previous
         previous = ts
         if wrong_until is not None:
             result.wrong_clock_lines += 1

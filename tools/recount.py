@@ -90,10 +90,12 @@ def read_day(root: Path, day: datetime, prefix: str = "091") -> dict[datetime, s
         except ValueError:
             continue
         # A wrong AWOS clock (PRD E25): after a jump back of over 5 minutes onto a minute already there, nothing counts
-        # until the time is past the point it jumped back from.
-        jumped = last is not None and (last - ts).total_seconds() > 300 and ts in out
-        if back_from is None and jumped:
+        # until the time is past the point it jumped back from, or jumps ahead over 5 minutes to a minute not there yet.
+        step = (ts - last).total_seconds() if last is not None else 0
+        if back_from is None and step < -300 and ts in out:
             back_from = last
+        elif back_from is not None and step > 300 and ts not in out:
+            back_from = None
         last = ts
         if back_from is not None and ts <= back_from:
             continue

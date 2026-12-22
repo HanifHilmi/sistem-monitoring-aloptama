@@ -59,12 +59,13 @@ simola load-history          # rebuilds every day from the files; figures do not
 
 When the AWOS clock jumps back more than 5 minutes onto minutes already read, SIMOLA now keeps the first readings and
 leaves the wrongly dated lines out (PRD E25). Days read before the rule keep the wrong readings until they are
-reprocessed. In WIDN's files from 24 December 2025 to 21 December 2026 that is two days:
+reprocessed. In all files up to 22 December 2026 that is two days at WIDN and one at WIDB:
 
 | Day (UTC) | What changes | Left out |
 |---|---|---|
 | 2026-06-29 | 13:01–13:26 get their real readings back at all three sites, on both CDPs. 14:01–14:26 stay missing | 26 lines per CDP |
 | 2026-02-16 | 03:07 gets its own reading back on CDP1. CDP2's stray line repeats the same values, so nothing changes there | 1 line per CDP |
+| 2025-09-23, WIDB | 01:08 gets its own reading back. The clock ran about seven hours ahead from 09:04 to 13:08, so those minutes stay missing | 1 line |
 
 ```bash
 simola reprocess --from 2026-06-29 --to 2026-06-29 --sources minutes
@@ -74,7 +75,14 @@ simola reprocess --from 2026-06-29 --to 2026-06-29 --sources minutes
 simola reprocess --from 2026-02-16 --to 2026-02-16 --sources minutes
 ```
 
-- No availability figure changes: 29 June stays at 1,414 of 1,440 minutes (98.19 %), 16 February at 1,432 (99.44 %).
+```bash
+simola reprocess --system WIDB-CAT1 --from 2025-09-23 --to 2025-09-23 --sources minutes
+```
+
+- **WIDB's day needs PRD v2.14 or later.** The rule as first written (v2.12) left out 418 good lines of that day too:
+  1,019 minutes instead of 1,191.
+- No availability figure changes: 29 June stays at 1,414 of 1,440 minutes (98.19 %), 16 February at 1,432 (99.44 %),
+  WIDB's 23 September at 1,191 (82.71 %).
   Charts, exports and data-quality checks for those minutes do change.
 - The job's log names the lines left out, for example `CDP1:wrong-clock-lines=26`.
 - To find a later case, look for "AWOS clock wrong, lines left out" in the worker's log. Health counts the lines as
@@ -92,22 +100,15 @@ simola reprocess --from 2025-12-24 --to <today> --sources minutes
 ```
 
 ```bash
-simola reprocess --system WIDB-CAT1 --from 2025-05-01 --to 2025-09-22 --sources minutes
+simola reprocess --system WIDB-CAT1 --from 2025-05-01 --to <today> --sources minutes
 ```
 
-```bash
-simola reprocess --system WIDB-CAT1 --from 2025-09-24 --to <today> --sources minutes
-```
-
-- **Leave WIDB's 23 September 2025 out.** Its clock ran seven hours ahead that afternoon, and the wrong-clock rule
-  (E25) as released with v2.12 would leave out 418 good lines: 1,019 minutes instead of 1,191. The day had no rain, so
-  nothing is missed. Read it again once the rule handles that day.
 - **Time:** about 25 minutes for WIDN and 15 for WIDB, judged by earlier jobs. The newest days come first. Until the
   job reaches a day, its rain is still 10 times too high, so a chart over many days can show both.
 - **WIDB is read from the copies SIMOLA keeps**, so nothing is fetched from Tambelan. Don't use `load-history` for it:
   that fetches every file again.
 - **Running it twice is safe:** each run writes the file's value. Nothing is divided.
-- The WIDN run also covers 16 February and 29 June 2026, so the two commands above aren't needed as well.
+- These runs also cover the three wrong-clock days, so the commands of the section above aren't needed as well.
 - No availability figure changes. Check with the recount (Verify, above) and one hour: Runway Middle at
   2026-09-27 08:00 UTC reads **68.2 mm**.
 - **Rules:** the limits of `RA` range rules were divided by 10 by the release itself (migration 0019). Set new ones in
