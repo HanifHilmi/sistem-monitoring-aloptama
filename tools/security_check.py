@@ -63,6 +63,7 @@ WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # Viewer and Admin. Alarm messages can name the station's equipment and network: never for the public (OPEN-13).
 INTERNAL_ROUTES = (
     "/api/v1/internal/health",
+    "/api/v1/internal/systems/{code}/drift",  # each sensor's drift from the other sites (FR-DQ-009)
     "/api/v1/systems/{code}/trace",
     "/api/v1/systems/{code}/alarms/active",
     "/api/v1/systems/{code}/alarms",

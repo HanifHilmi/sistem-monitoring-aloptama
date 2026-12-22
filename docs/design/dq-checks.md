@@ -1,7 +1,7 @@
 # SIMOLA design: data-quality checks (FR-DQ revision)
 
 **Status:** D1–D8 decided by the Product Owner, 2026-12-21. PRD v2.11 and the screens approved from mockups the same day, and built that day
-(migration 0018). The rule review of §1 resumes once the checks are released.
+(migration 0018). The rule review of §1 finished on 2026-12-22: the agreed values are in §10.
 **Source:** PRD v2.10 §7.5 (FR-DQ-001…008). Facts in §2 and §3 come from read-only queries of production's database
 and from SIMOLA's own rule code run over one year of WIDN's minutes (24 Dec 2025, where the data starts, to 21 Dec 2026).
 
@@ -187,8 +187,127 @@ minutes.
 - **Q2.** Rainfall reaches 300–700 "mm" in heavy rain at all three sites. Is it a running total, since when, and is
   the unit mm or tenths of a mm?
   *Answered from the data on 22 December 2026 (PRD v2.13):* the total since the last full hour, in tenths of a mm.
-  So the 300–700 are 30–70 mm in an hour.
+  So the 300–700 are 30–70 mm in an hour (27 Sep 2026 08:00 UTC: 682 at Middle, 71.0 mm in AWS Digi's gauge).
 - **Q3.** How far is AWS Digi from WIDN's Middle site, and at what height? If close, its temperature and pressure
   could be compared with WIDN's.
 - **Q4.** Runway 04's barometer read up to 0.46 hPa low before the 8 Oct calibration. Was the drift known? It has
   been falling again since, at the same rate (−0.07 hPa against Runway 22 in the week of 21 Dec, from +0.08).
+
+## 9. Backtest of the new checks (2026-12-22)
+
+The nine rules `simola propose-rules` made on staging (all off) were run with SIMOLA's own rule code over WIDN's
+minutes from 24 Dec 2025 to 21 Dec 2026, read-only. They raised **86 hits in 26 events**, 800 field-minutes in all. Each hit
+was then judged by hand against the other two sites, the rain, the wind, the AWOS alarms and the calibration
+records. The judgement is not a measurement, and the limits come from the same year they were tested on.
+
+| Rule | Limit | Hits | Wrong reading | Weather (false alarm) | Runway 04 dry-air question | Wrong time in the file |
+|---|---|---|---|---|---|---|
+| Spike, temperature | 1.4 °C | 22 | 20 | 0 | 0 | 2 |
+| Spike, humidity | 14 points | 14 | 14 | 0 | 0 | 0 |
+| Spike, dew point | 3 °C | 17 | 15 | 1 | 1 | 0 |
+| Spike, QNH | 0.4 hPa | 8 | 4 | 1 | 0 | 3 |
+| Spike, density altitude | 200 ft | 9 | 9 | 0 | 0 | 0 |
+| Spatial, temperature | 3 °C, 15 min | 2 | 2 | 0 | 0 | 0 |
+| Spatial, humidity | 15 points, 15 min | 8 | 1 | 3 | 4 | 0 |
+| Spatial, dew point | 4 °C, 15 min | 6 | 0 | 0 | 6 | 0 |
+| Spatial, QNH | 1 hPa, 15 min | 0 | 0 | 0 | 0 | 0 |
+| **All** | | **86** | **65** | **5** | **11** | **5** |
+
+**Recommended:** six rules as proposed, three changes. *Taken by the Product Owner as the values for the rule review,
+2026-12-22.*
+- **Spike QNH 0.4 → 1 hPa:** 3 hits, all of the barometer fault of 26 Dec 2025, and more of its minutes (25 against 15).
+  The squall of 26 Feb (a real rise of 0.7 hPa) and the wrong times of 29 Jun no longer fire.
+- **Spatial humidity 15 → 18 points:** 4 hits instead of 8. Two of the three showers that reached one site first go; the
+  two Runway 04 hits lost are both on 9 Oct, which the dew point rule also flags.
+- **QNH drift 0.3 → 0.2 hPa:** Runway 04's drift would have been reported from 28 May instead of 18 Jul. The only other
+  warning is Runway 04 on 24–27 Dec 2025, before the calibration took effect. Healthy sites stay within 0.11 hPa on 99 % of days.
+
+With these: 77 hits, 64 wrong readings, 2 weather, 9 Runway 04, 2 wrong times.
+
+Also tested:
+- **Return time:** 45 or 60 minutes instead of 30 finds nothing more, except one long density altitude stretch.
+- **Speed and direction frozen together**, 15 minutes, not in calm: no hit in the year; at 5 minutes one (21 Aug).
+- **Temperature and humidity drift** at 1 °C and 8 points: no warning, nor at 0.5 °C and 6 points.
+- **Overlap:** both spatial temperature hits are also spikes. The rule is the backup for a fault that lasts longer than
+  a spike may.
+
+**What the hits show**
+- **Probably sensors being handled.** On 16 Jun, 23 Jun and 12 Jul the same fault (temperature down by up to 63 °C, humidity
+  to 9 %) moves from site to site, 7 to 48 minutes apart. The faults of 27–28 Dec 2025 fit the calibration recorded for
+  27 Dec. SIMOLA has no record for the June and July days, nor for 6 Jun and 14 Oct (Runway 04 only). (Q5)
+- **Runway 04 reads low in dry air.** When Middle reads 40–59 %, Runway 04 was 6–7 points lower and Runway 22 only 2
+  lower, up to 8 Oct. Since the calibration it agrees at 50–59 %, but at 40–49 % it was 14 lower (164 minutes only). (Q1)
+- **Wrong times in the AWOS files.** On 29 Jun 2026 both CDPs' one-minute files go from 14:00 back to 13:01, and from
+  13:26 on to 14:27. The readings of 14:01–14:26 were written as 13:01–13:26. Up to v2.11 SIMOLA kept the later line of
+  a repeated minute, so the real 13:01–13:26 were replaced. Since v2.12 the first readings stay (E25); 14:01–14:26 count
+  as missing either way, at all three sites. On 16 Feb one line
+  after 03:31 is dated 03:07. Elsewhere in the year a repeated line is one or a few single minutes: 22 days on CDP1, 19 on CDP2.
+
+- **Q5.** Were the thermohygrometers handled or cleaned on 6, 16 and 23 June, 12 July and 14 October 2026?
+
+## 10. The agreed rules for WIDN (2026-12-22)
+
+The Product Owner went through all eight sensors, one step at a time, and closed each step the same day. The values
+are for production, once this version is there. `#` is the rule's number in production; "new" comes from
+`simola propose-rules`, which must be run there after the release. **Bold** differs from the proposal.
+
+| Sensor | Field | # | Check | Agreed | Proposed |
+|---|---|---|---|---|---|
+| Anemometer | WD | 1 | Range | 0–360° | same |
+| | WD | 2 | Stuck | 60 min | same |
+| | WS | 3 | Range | **0–40 kt** | 0–21.2 |
+| | WS | 4 | Stuck | **15 min, ignoring 0, together with WD** | 60 min, ignoring 0 |
+| Temperature, humidity | TEMP | 11 | Range | **18–40 °C** | 19.5–36.4 |
+| | TEMP | 13 | Step | 1.4 °C | same |
+| | TEMP | 12 | Stuck | 60 min (on already) | same |
+| | TEMP | new | Spike | 1.4 °C, back within 30 min | same |
+| | TEMP | new | Spatial | 3 °C for 15 min, drift 1 °C | same |
+| | RH | 8 | Range | 26–100 % | same |
+| | RH | 10 | Step | 14 points | same |
+| | RH | 9 | Stuck | **360 min, ignoring 97, 98, 99, 100** | 360 min |
+| | RH | new | Spike | 14 points, back within 30 min | same |
+| | RH | new | Spatial | **18 points** for 15 min, drift 8 points | 15 points |
+| | DEWP | 5 | Range | **10–33 °C** | 14.6–32.9 |
+| | DEWP | 7 | Step | 3 °C | same |
+| | DEWP | 6 | Stuck | **120 min** | 60 min |
+| | DEWP | new | Spike | 3 °C, back within 30 min | same |
+| | DEWP | new | Spatial | 4 °C for 15 min, no drift | same |
+| Barometer | QNH | 17 | Range | **1000–1020 hPa** | 1001.9–1018.7 |
+| | QNH | 19 | Step | **1 hPa** | 0.4 |
+| | QNH | 18 | Stuck | **180 min** (on already, at 120) | 120 min |
+| | QNH | new | Spike | **1 hPa**, back within 30 min | 0.4 |
+| | QNH | new | Spatial | 1 hPa for 15 min, **drift 0.2 hPa** | drift 0.3 |
+| | DA | 14 | Range | 925–3175 ft | same |
+| | DA | 16 | Step | 200 ft | same |
+| | DA | 15 | Stuck | 810 min | same |
+| | DA | new | Spike | 200 ft, back within 30 min | same |
+| Ceilometer | LR1 | 20 | Range | 0–411 (100 ft) | same |
+| | LR1 | 21 | Stuck | **180 min**, ignoring 0 | 540 min |
+| Present weather | RA | 22 | Range | **0–100 mm** in an hour (needs v2.13) | 0–334 tenths |
+| | RA | 23 | Stuck | **120 min**, ignoring 0 | 1440 min |
+| Rain gauge | RA | 24 | Range | **0–100 mm** in an hour (needs v2.13) | 0–298 tenths |
+| | RA | 25 | Stuck | **120 min**, ignoring 0 | 1440 min |
+| Visibility sensor | RVR | 28 | Range | 0–89854 m | same |
+| | RVR | 29 | Stuck | **15 min** (on already, at 60) | 60 min |
+| | VIS | 30 | Range | 0–89697 m | same |
+| | VIS | 31 | Stuck | 60 min | same |
+| | ALS | 26 | Range | **0–50000 cd/m²** | 0–32369 |
+| | ALS | 27 | Stuck | **180 min** | 60 min |
+| Pyranometer | SOL | 32 | Range | 0–1450 W/m² | same |
+| | SOL | 33 | Stuck | **180 min, nothing ignored** | 90 min, ignoring 0 |
+
+**All 42 together** over 24 Dec 2025 to 21 Dec 2026, with SIMOLA's own rule code: **141 suspects in 28 events on 21 days**.
+96 are on temperature, humidity and dew point, 20 on the barometer, 4 on the visibility sensor and 21 on the
+pyranometer (all on 25 Dec 2025). If every one were confirmed, 871 minutes of a mandatory field would count as
+unavailable: 596 of the pyranometer, 188 of the thermohygrometers, 59 of the visibility sensors, 28 of the barometers.
+
+**Why some limits moved**
+- **RVR stuck, 15 min:** only three stretches of 10 minutes or more in the year, all faults: Runway 04 on 29 Dec 2025
+  04:45 (23 min, a cabinet door alarm 22 minutes earlier), Runway 04 on 7 Oct 2026 02:19 (17 min) and Runway 22 the same day
+  04:31 (19 min), both with visibility sensor alarms. Every other stretch is under 10 minutes.
+- **Solar stuck, nothing ignored:** at night the value moves between 0 and 2, at most 90 minutes unchanged, so a sensor
+  that is dead at 0 can be caught. The same holds for ALS (at most 71 minutes, at 4 cd/m²).
+- **Rain stuck:** the total restarts every hour, so 1440 minutes could only fire on a full day frozen; 62 minutes was the longest.
+
+**Not covered:** a ceilometer frozen at 0 looks like a clear sky (up to 1,106 minutes for real), and the two
+ceilometers disagree on cloud or no cloud in 18 % of minutes, so comparing them does not help.
