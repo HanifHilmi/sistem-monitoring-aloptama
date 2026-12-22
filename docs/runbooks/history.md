@@ -79,3 +79,40 @@ simola reprocess --from 2026-02-16 --to 2026-02-16 --sources minutes
 - The job's log names the lines left out, for example `CDP1:wrong-clock-lines=26`.
 - To find a later case, look for "AWOS clock wrong, lines left out" in the worker's log. Health counts the lines as
   parse warnings.
+
+## After the rain unit fix of 2026-12-22
+
+The AWOS writes the rain value `RA` in tenths of a millimetre. SIMOLA read it as whole millimetres, so the rain stored
+before this release is 10 times too high at WIDN and WIDB (PRD v2.13). The release reads it right from its first
+cycle, which also corrects the current day. Older days stay wrong until they are read again. Run these one after the
+other, each when the one before is `done` (`simola jobs`), with today's date after `--to`:
+
+```bash
+simola reprocess --from 2025-12-24 --to <today> --sources minutes
+```
+
+```bash
+simola reprocess --system WIDB-CAT1 --from 2025-05-01 --to 2025-09-22 --sources minutes
+```
+
+```bash
+simola reprocess --system WIDB-CAT1 --from 2025-09-24 --to <today> --sources minutes
+```
+
+- **Leave WIDB's 23 September 2025 out.** Its clock ran seven hours ahead that afternoon, and the wrong-clock rule
+  (E25) as released with v2.12 would leave out 418 good lines: 1,019 minutes instead of 1,191. The day had no rain, so
+  nothing is missed. Read it again once the rule handles that day.
+- **Time:** about 25 minutes for WIDN and 15 for WIDB, judged by earlier jobs. The newest days come first. Until the
+  job reaches a day, its rain is still 10 times too high, so a chart over many days can show both.
+- **WIDB is read from the copies SIMOLA keeps**, so nothing is fetched from Tambelan. Don't use `load-history` for it:
+  that fetches every file again.
+- **Running it twice is safe:** each run writes the file's value. Nothing is divided.
+- The WIDN run also covers 16 February and 29 June 2026, so the two commands above aren't needed as well.
+- No availability figure changes. Check with the recount (Verify, above) and one hour: Runway Middle at
+  2026-09-27 08:00 UTC reads **68.2 mm**.
+- **Rules:** the limits of `RA` range rules were divided by 10 by the release itself (migration 0019). Set new ones in
+  millimetres: 100, not 1000. The job clears the stored rule statistics, so the proposed values follow the new unit.
+- **1-minute CSV files downloaded before the fix** hold tenths under the heading `RAIN.RA (mm)` or `PWX.RA (mm)`: the
+  time each file was made is in its last column.
+- **After going back to the release before this one** and forward again, reprocess the days in between: that release
+  writes tenths.

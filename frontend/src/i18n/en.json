@@ -277,7 +277,8 @@
     "noEventWindow": "no events",
     "footnote": "* mandatory field: the component counts as available only when all its mandatory fields are valid. Select a tile for its chart.",
     "noCloud": "No cloud",
-    "noCloudShare": "No cloud detected in {p} % of the minutes (readings of 0 are left out of the dots and figures)"
+    "noCloudShare": "No cloud detected in {p} % of the minutes (readings of 0 are left out of the dots and figures)",
+    "hourTotal": "Running total: it starts again from 0 at minute 01 of every hour."
   },
   "site": {
     "notFound": "Site not found",

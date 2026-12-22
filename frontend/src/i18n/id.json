@@ -277,7 +277,8 @@
     "noEventWindow": "tidak ada kejadian",
     "footnote": "* field wajib: komponen dihitung tersedia hanya jika semua field wajibnya valid. Pilih kotak untuk melihat grafiknya.",
     "noCloud": "Tidak ada awan",
-    "noCloudShare": "Tidak ada awan terdeteksi pada {p} % menit (nilai 0 tidak dihitung dalam titik dan angka)"
+    "noCloudShare": "Tidak ada awan terdeteksi pada {p} % menit (nilai 0 tidak dihitung dalam titik dan angka)",
+    "hourTotal": "Total berjalan: mulai lagi dari 0 pada menit ke-01 setiap jam."
   },
   "site": {
     "notFound": "Lokasi tidak ditemukan",

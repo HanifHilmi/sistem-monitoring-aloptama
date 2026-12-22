@@ -71,7 +71,7 @@ def test_web_copy_parses_with_the_cat1_layout() -> None:
         "RH": 97.0,
         "QNH": pytest.approx(1009.1),
         "DA": 2000.0,
-        "RA": 9.0,
+        "RA": 0.9,  # tenths of a mm [D:RA]
         "SOL": 41.0,
     }
     assert res.records[-1].time == m(1439)

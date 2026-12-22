@@ -186,6 +186,8 @@ minutes.
   12 Oct 2026: 20 % against 44–45 % at the same temperature). Is the sensor known to do this?
 - **Q2.** Rainfall reaches 300–700 "mm" in heavy rain at all three sites. Is it a running total, since when, and is
   the unit mm or tenths of a mm?
+  *Answered from the data on 22 December 2026 (PRD v2.13):* the total since the last full hour, in tenths of a mm.
+  So the 300–700 are 30–70 mm in an hour.
 - **Q3.** How far is AWS Digi from WIDN's Middle site, and at what height? If close, its temperature and pressure
   could be compared with WIDN's.
 - **Q4.** Runway 04's barometer read up to 0.46 hPa low before the 8 Oct calibration. Was the drift known? It has

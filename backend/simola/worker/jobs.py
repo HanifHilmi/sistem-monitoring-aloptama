@@ -187,6 +187,10 @@ async def run_reprocess(ctx: JobContext, ingestor: Ingestor, params: dict[str, A
             text("DELETE FROM rollup_dirty WHERE system_id = :s AND day = ANY(:d)"),
             {"s": ingestor.system.id, "d": days},
         )
+        # The stored rule statistics describe the minutes as they were: worked out again when next asked for.
+        await conn.execute(
+            text("DELETE FROM dq_field_history WHERE system_id = :s"), {"s": ingestor.system.id}
+        )
     message = f"reprocessed {len(days)} day(s), {total_minutes} CDP-minutes; {stored} daily rollup(s) stored; {found}"
     return "; ".join([message, *notes])
 

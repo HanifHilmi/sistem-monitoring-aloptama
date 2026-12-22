@@ -13,6 +13,10 @@ Token rules:
 - unparseable numeric                                -> missing, counted as a parse warning.
 - Gust rule: if WS or WD is missing, WGS/WGD are missing; otherwise a missing gust becomes 0.
 
+Units:
+- TEMP, DEWP, QNH and RA are written in tenths. The heading calls RA ``mm``, and v2 read it so: 10 times too high.
+- RA is the rain since the last full hour: it starts again at minute 01, so minute 00 holds the whole hour's.
+
 Time rules:
 - A minute written twice keeps its later line.
 - A wrong AWOS clock (E25): when the time jumps back more than 5 minutes onto a minute already read, the lines are left
@@ -74,7 +78,7 @@ STATION_SLICES: dict[str, tuple[FieldSlice, ...]] = {
         _num("RLS", 182, 184),
         _num("LR1", 218, 222),
         _txt("SKY", 228, 258),
-        _num("RA", 288, 294),
+        _num("RA", 288, 294, 0.1),
         _txt("PW", 306, 316),  # 10 wide: "VCTS DZ" (6 cut it to "VCTS D")
     ),
     "M": (
@@ -87,7 +91,7 @@ STATION_SLICES: dict[str, tuple[FieldSlice, ...]] = {
         _num("RH", 104, 108),
         _num("QNH", 130, 136, 0.1),
         _num("DA", 148, 154),
-        _num("RA", 294, 300),
+        _num("RA", 294, 300, 0.1),
         _num("SOL", 326, 331),
         _txt("LTX", 332, LINE_PAD),  # free text to the end of the line (32 cut it)
     ),
@@ -106,7 +110,7 @@ STATION_SLICES: dict[str, tuple[FieldSlice, ...]] = {
         _num("RLS", 206, 208),
         _num("LR1", 223, 227),
         _txt("SKY", 258, 288),
-        _num("RA", 300, 306),
+        _num("RA", 300, 306, 0.1),
         _txt("PW", 316, 326),  # 10 wide, up to SOL at 326
     ),
 }
@@ -125,7 +129,7 @@ CAT1_SLICES: dict[str, tuple[FieldSlice, ...]] = {
         _num("RH", 49, 53),
         _num("QNH", 53, 60, 0.1),
         _num("DA", 60, 66),
-        _num("RA", 66, 72),
+        _num("RA", 66, 72, 0.1),
         _num("SOL", 72, 78),
     ),
 }

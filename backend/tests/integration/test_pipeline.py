@@ -149,6 +149,115 @@ async def test_the_old_sensor_details_are_dropped_only_when_carried_over(engine:
         await conn.close()
 
 
+async def test_rain_rules_keep_their_meaning_in_the_new_unit(engine: AsyncEngine) -> None:
+    """Migration 0019: an RA rule's limits get a new version with a tenth of them, on or off as before; stuck rules
+    and other fields stay, and the undecided suspects of the version before go."""
+    from simola.migrations.runner import SQL_DIR
+
+    sql = (SQL_DIR / "0019_rain_in_mm.sql").read_text()
+    conn = await asyncpg.connect(get_settings().asyncpg_dsn)
+    tr = conn.transaction()
+    await tr.start()
+    try:
+
+        async def rule(field: str, kind: str, params: str, enabled: bool) -> int:
+            rule_id = await conn.fetchval(
+                "INSERT INTO dq_rule (system_id, component_type_code, field_code, type) "
+                "SELECT id, 'RAIN', $1::text, $2::text FROM system WHERE code = 'WIDN-CAT3' RETURNING id",
+                field,
+                kind,
+            )
+            await conn.execute(
+                "INSERT INTO dq_rule_version (rule_id, version, params, enabled, created_by) "
+                "VALUES ($1, 1, $2::jsonb, $3, 'test')",
+                rule_id,
+                params,
+                enabled,
+            )
+            return int(rule_id)
+
+        both = await rule("RA", "range", '{"min": 0.0, "max": 334.0}', False)
+        top = await rule("RA", "range", '{"min": null, "max": 1000}', True)
+        step = await rule("RA", "step", '{"max_change": 25, "window": 5}', True)
+        stuck = await rule("RA", "stuck", '{"minutes": 120, "ignore": [0.0]}', True)
+        other = await rule("SOL", "range", '{"min": 0, "max": 1400}', True)
+        for status in ("suspect", "confirmed"):
+            await conn.execute(
+                "INSERT INTO dq_detection (rule_id, rule_version, component_id, field_code, type, params, "
+                "start_at, end_at, status) SELECT $1::int, 1, min(id), 'RA', 'range', '{}'::jsonb, "
+                "'2026-02-16 06:00Z'::timestamptz, '2026-02-16 06:05Z'::timestamptz, $2::text "
+                "FROM component WHERE type_code = 'RAIN'",
+                top,
+                status,
+            )
+        await conn.execute(sql)
+
+        async def versions(rule_id: int) -> list[tuple[int, dict[str, object], bool]]:
+            rows = await conn.fetch(
+                "SELECT version, params, enabled FROM dq_rule_version WHERE rule_id = $1 ORDER BY version",
+                rule_id,
+            )
+            return [(r["version"], json.loads(r["params"]), r["enabled"]) for r in rows]
+
+        assert (await versions(both))[1:] == [(2, {"min": 0, "max": 33.4}, False)]
+        assert (await versions(top))[1:] == [(2, {"min": None, "max": 100}, True)]
+        assert (await versions(step))[1:] == [(2, {"max_change": 2.5, "window": 5}, True)]
+        assert len(await versions(stuck)) == 1 and len(await versions(other)) == 1
+        left = await conn.fetch("SELECT status FROM dq_detection WHERE rule_id = $1", top)
+        assert [r["status"] for r in left] == ["confirmed"]
+        names = await conn.fetch(
+            "SELECT DISTINCT name_en, name_id FROM metric_field WHERE code = 'RA' AND system_type_code LIKE 'AWOS%'"
+        )
+        assert [tuple(r) for r in names] == [("Rain since the full hour",) * 2]
+    finally:
+        await tr.rollback()
+        await conn.close()
+
+
+async def test_reading_a_day_again_corrects_the_old_rain_unit(engine: AsyncEngine, loaded) -> None:  # type: ignore[no-untyped-def]
+    """The rain stored before v2.13 is 10 times too high. Reprocessing the day writes the file's value in both minute
+    tables, as often as it is run (PRD D:RA)."""
+    _system, ing, _ = loaded
+    day = date(2026, 2, 16)
+    span = {"a": datetime(2026, 2, 16, tzinfo=UTC), "b": datetime(2026, 2, 17, tzinfo=UTC)}
+    tables = ("awos_cat3_source_minute", "awos_cat3_minute")
+
+    async def rain() -> list[list[tuple[object, ...]]]:
+        async with engine.connect() as conn:
+            return [
+                [
+                    tuple(r)
+                    for r in await conn.execute(
+                        text(
+                            f"SELECT time, site_id, precip_mm FROM {t} WHERE time >= :a AND time < :b ORDER BY 1, 2"
+                        ),
+                        span,
+                    )
+                ]
+                for t in tables
+            ]
+
+    try:
+        await ing.reprocess_day(day, now=NOW)
+        right = await rain()
+        six = [r[2] for r in right[1] if r[0] == datetime(2026, 2, 16, 6, tzinfo=UTC)]
+        assert sorted(six) == [1.7, 2.4, 5.1]
+        async with engine.begin() as conn:
+            for t in tables:
+                await conn.execute(
+                    text(f"UPDATE {t} SET precip_mm = precip_mm * 10 WHERE time >= :a AND time < :b"), span
+                )
+        assert await rain() != right
+        for _ in range(2):
+            await ing.reprocess_day(day, now=NOW)
+            assert await rain() == right
+    finally:
+        async with engine.begin() as conn:
+            for t in (*tables, "cdp_minute_fact"):
+                await conn.execute(text(f"DELETE FROM {t} WHERE time >= :a AND time < :b"), span)
+            await conn.execute(text("DELETE FROM rollup_dirty WHERE day = :d"), {"d": day})
+
+
 async def test_reprocess_counts_match_source_files(engine: AsyncEngine, loaded) -> None:  # type: ignore[no-untyped-def]
     system, _ing, summary = loaded
     assert summary["cdps"]["CDP1"]["minutes"] == 1430
@@ -337,8 +446,17 @@ async def test_a_dead_share_does_not_stop_the_other_cdp(engine: AsyncEngine, loa
 
 
 async def test_reprocess_job_runs_end_to_end(engine: AsyncEngine, loaded) -> None:  # type: ignore[no-untyped-def]
-    """A queued job is claimed, runs, logs progress and finishes (FR-ING-010, FR-ADM-002)."""
+    """A queued job is claimed, runs, logs progress and finishes (FR-ING-010, FR-ADM-002). The rule statistics stored
+    before it describe the old minutes, and go."""
     _system, ing, _ = loaded
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("""
+            INSERT INTO dq_field_history (system_id, component_type_code, field_code, stats)
+            VALUES (:s, 'RAIN', 'RA', '{"max": 682}') ON CONFLICT DO NOTHING
+        """),
+            {"s": _system.id},
+        )
     job_id = await jobs.enqueue(
         engine, "reprocess", {"system": "WIDN-CAT3", "from": "2026-11-03", "to": "2026-11-03"}
     )
@@ -358,6 +476,11 @@ async def test_reprocess_job_runs_end_to_end(engine: AsyncEngine, loaded) -> Non
     assert row.status == "done", row.message
     assert row.progress == 1.0
     assert "2026-11-03 CDP1=1430 CDP2=1433" in row.log
+    async with engine.connect() as conn:
+        kept = await conn.scalar(
+            text("SELECT count(*) FROM dq_field_history WHERE system_id = :s"), {"s": _system.id}
+        )
+    assert kept == 0
 
 
 async def test_one_active_reprocess_job(engine: AsyncEngine) -> None:

@@ -149,6 +149,8 @@ const segments = computed(() => {
     }
   })
 })
+// The AWOS rain value adds up from the full hour (D:RA): the chart's drop to 0 every hour isn't a fault.
+const HOUR_TOTALS = new Set(['RA'])
 const noCloudShare = computed(() => {
   const z = props.field.stats.zero_minutes ?? 0
   const n = z + props.field.stats.count
@@ -187,6 +189,9 @@ const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16)
     </div>
     <p v-if="field.stats.zero_minutes !== undefined" class="num mt-1 text-[0.6875rem] text-ink-3">
       {{ t('sensor.noCloudShare', { p: noCloudShare }) }}
+    </p>
+    <p v-if="HOUR_TOTALS.has(field.code)" class="mt-1 text-[0.6875rem] text-ink-3" data-testid="hour-total">
+      {{ t('sensor.hourTotal') }}
     </p>
   </div>
   <div v-else class="flex flex-col gap-2">

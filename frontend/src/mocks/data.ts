@@ -123,7 +123,7 @@ export const SYSTEM: SystemInfo = {
         ['LR1', '100 ft', 'numeric', 'Cloud base (layer 1)', 'Cloud base (layer 1)'],
         ['SKY', null, 'text', 'Sky condition', 'Sky condition'],
         ['PW', null, 'text', 'Present weather', 'Present weather'],
-        ['RA', 'mm', 'numeric', 'Rainfall', 'Rainfall'],
+        ['RA', 'mm', 'numeric', 'Rain since the full hour', 'Rain since the full hour'],
         ['SOL', 'W/m²', 'numeric', 'Solar radiation', 'Solar radiation'],
         ['LTX', null, 'text', 'Lightning', 'Lightning'],
       ] as [string, string | null, 'numeric' | 'text', string, string][]
@@ -655,6 +655,11 @@ function noise(t: number, key: string) {
   return hash(`${key}:${Math.floor(t / 60_000)}`) - 0.5
 }
 const LOCAL = 7 // WIB, for day/night shapes only
+/** Rain of the minute that ends at ``t``, in tenths of a mm: a shower fills one two-hour block in ten. */
+function rainTenths(t: number): number {
+  if (hash(`ra:${Math.floor((t - 60_000) / 7_200_000)}`) <= 0.9) return 0
+  return Math.max(0, Math.round(hash(`r:${Math.floor(t / 60_000)}`) * 12 - 6))
+}
 
 function numeric(code: string, t: number): number | null {
   const h = ((new Date(t).getUTCHours() + LOCAL) % 24) + new Date(t).getUTCMinutes() / 60
@@ -691,8 +696,11 @@ function numeric(code: string, t: number): number | null {
         ? Math.round(15 + hash(`cb:${Math.floor(t / 600_000)}`) * 30)
         : 0
     case 'RA': {
-      const shower = hash(`ra:${Math.floor(t / 7_200_000)}`) > 0.9
-      return shower ? Math.round(hash(`r:${Math.floor(t / 60_000)}`) * 8) / 10 : 0
+      // a running total that starts again at minute 01, as the AWOS writes it
+      let tenths = 0
+      for (let m = Math.floor((t - 60_000) / 3_600_000) * 3_600_000 + 60_000; m <= t; m += 60_000)
+        tenths += rainTenths(m)
+      return tenths / 10
     }
     case 'SOL':
       return Math.round(980 * day * (0.75 + 0.25 * hash(`s:${Math.floor(t / 900_000)}`)))

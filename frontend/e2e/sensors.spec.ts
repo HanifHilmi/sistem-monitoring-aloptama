@@ -33,6 +33,14 @@ test.describe('Sensor views', () => {
     await expectNoPageScroll(page)
   })
 
+  test('rain: the total since the full hour, and why it drops to 0', async ({ page, t }) => {
+    await page.goto(site('middle'))
+    await openTile(page, 'RA')
+    await expect(page.getByTestId('field-tiles').getByText('Rain since the full hour')).toBeVisible()
+    await expect(page.getByTestId('hour-total')).toHaveText(t('sensor.hourTotal'))
+    await expectNoPageScroll(page)
+  })
+
   test('present weather ribbon', async ({ page, t }) => {
     await page.goto(site('22'))
     await openTile(page, 'PW')

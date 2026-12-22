@@ -70,7 +70,7 @@ const FIELD_INFO: [string, string | null, string][] = [
   ['WD', '°', 'Wind direction'],
   ['WGS', 'kt', 'Gust speed'],
   ['WGD', '°', 'Gust direction'],
-  ['RA', 'mm', 'Rainfall'],
+  ['RA', 'mm', 'Rain since the full hour'],
   ['SOL', 'W/m²', 'Solar radiation'],
 ]
 // The sample starts where the files do; production starts on 1 May 2025 [D:WIDB-T10].

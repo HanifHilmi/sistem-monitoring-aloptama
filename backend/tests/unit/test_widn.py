@@ -108,6 +108,26 @@ def test_golden_minute_matches_v2_production_values() -> None:
     }
 
 
+def test_rain_is_in_tenths_and_starts_again_after_the_full_hour() -> None:
+    """RA is the rain since the last full hour, in tenths of a mm: 51, 24 and 17 in the file at 06:00 (PRD v2.13)."""
+    res = _parse("cdp1_091OneMinute.20260216.dat")
+    rain = {
+        r.time: tuple(r.stations[s].values["RA"] for s in ("04", "M", "22"))
+        for r in res.records
+        if r.time.hour in (5, 6)
+    }
+    at = datetime(2026, 2, 16, 6, 0, tzinfo=UTC)
+    assert rain[at] == (5.1, 2.4, 1.7)
+    assert rain[at + timedelta(minutes=1)] == (0.1, 0.1, 0.0)
+
+
+@pytest.mark.parametrize("layout", sorted(widn.LAYOUTS))
+def test_every_station_reads_the_same_fields_in_tenths(layout: str) -> None:
+    for station, slices in widn.LAYOUTS[layout].items():
+        tenths = {fs.code for fs in slices if fs.scale == 0.1}
+        assert tenths == {"TEMP", "DEWP", "QNH", "RA"}, station
+
+
 def test_commissioning_day_starts_with_all_missing_records() -> None:
     res = _parse("cdp1_091OneMinute.20251224.dat")
     first = res.records[0]
