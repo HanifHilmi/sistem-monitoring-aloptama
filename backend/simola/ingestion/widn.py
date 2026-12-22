@@ -12,16 +12,22 @@ Token rules:
 - empty / whitespace                                 -> present and healthy: numeric 0, text "".
 - unparseable numeric                                -> missing, counted as a parse warning.
 - Gust rule: if WS or WD is missing, WGS/WGD are missing; otherwise a missing gust becomes 0.
+
+Time rules:
+- A minute written twice keeps its later line.
+- A wrong AWOS clock (E25): when the time jumps back more than 5 minutes onto a minute already read, the lines are left
+  out until the time passes the point it jumped back from. Seen on 2026-02-16 (one line) and 2026-06-29 (26 lines).
 """
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 HEADER_LINES = 4
 LINE_PAD = 400
+CLOCK_BACK = timedelta(minutes=5)  # a longer jump back onto minutes already read is a wrong clock (E25)
 
 _SLASH_RUN = re.compile(r"/+")
 _MISSING_TOKENS = frozenset({"M", "MM", "N/A", "---"})
@@ -149,6 +155,7 @@ class ParseResult:
     warnings: int = 0
     skipped_lines: int = 0
     duplicate_minutes: int = 0
+    wrong_clock_lines: int = 0
 
 
 def is_missing_token(token: str) -> bool:
@@ -199,9 +206,17 @@ def parse_timestamp(padded: str) -> datetime | None:
 
 
 def parse_text(content: str, stations: dict[str, tuple[FieldSlice, ...]] = STATION_SLICES) -> ParseResult:
-    """Parse a whole file. If a minute appears twice, the later line wins (it is the newer write)."""
+    """Parse a whole file, in the order it was written.
+
+    If a minute appears twice, the later line wins (it is the newer write), unless the AWOS clock was wrong (E25):
+    after a jump back of more than ``CLOCK_BACK`` onto a minute already read, no line is used until the time passes
+    the point it jumped back from. Such a line belongs to a later minute, which stays missing: lines are never moved.
+    A jump back onto a minute not read yet is a late line, or a clock that ran ahead being set right, and is used.
+    """
     result = ParseResult()
     by_time: dict[datetime, MinuteRecord] = {}
+    previous: datetime | None = None
+    wrong_until: datetime | None = None  # while the clock is wrong: the time it jumped back from
     for line in content.splitlines()[HEADER_LINES:]:
         if not line.strip():
             continue
@@ -209,6 +224,15 @@ def parse_text(content: str, stations: dict[str, tuple[FieldSlice, ...]] = STATI
         ts = parse_timestamp(padded)
         if ts is None:
             result.skipped_lines += 1
+            continue
+        if wrong_until is not None:
+            if ts > wrong_until:
+                wrong_until = None
+        elif previous is not None and previous - ts > CLOCK_BACK and ts in by_time:
+            wrong_until = previous
+        previous = ts
+        if wrong_until is not None:
+            result.wrong_clock_lines += 1
             continue
         record = MinuteRecord(time=ts, stations={})
         for station, slices in stations.items():

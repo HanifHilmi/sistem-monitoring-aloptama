@@ -120,6 +120,7 @@ class ParsedDay:
     minutes: list[datetime]
     warnings: int
     duplicates: int
+    wrong_clock: int  # lines left out because the AWOS clock was wrong (E25)
     sig: tuple[int, int]
 
 
@@ -176,6 +177,7 @@ class Cat3Ingestor:
         )
         self._file_sig: dict[tuple[str, date], tuple[int, int]] = {}
         self._row_sig: dict[tuple[int, int, datetime], int] = {}
+        self._wrong_clock: dict[tuple[str, date], int] = {}
         self._write_lock = asyncio.Lock()
         self._cycle_lock = asyncio.Lock()  # a fetched system is read on the timer and after each fetch
         self._oldest_checked: dict[str, datetime] = {}
@@ -228,7 +230,23 @@ class Cat3Ingestor:
         # A line dated another day than its file (a clock reset to 1970, say) is dropped and counted (E20).
         other_day = sum(1 for r in result.records if r.time.date() != day)
         warnings = result.warnings + other_day
-        return ParsedDay(cdp, day, rows, minutes, warnings, result.duplicate_minutes, sig)
+        return ParsedDay(
+            cdp, day, rows, minutes, warnings, result.duplicate_minutes, result.wrong_clock_lines, sig
+        )
+
+    def _new_wrong_clock(self, parsed: ParsedDay) -> int:
+        """Lines left out for a wrong AWOS clock (E25) and not told yet: the live cycle reads the whole file again
+        every minute, so each line is logged and counted once."""
+        key = (parsed.cdp.code, parsed.day)
+        new = parsed.wrong_clock - self._wrong_clock.get(key, 0)
+        if new <= 0:
+            return 0
+        self._wrong_clock[key] = parsed.wrong_clock
+        logger.warning(
+            "AWOS clock wrong, lines left out",
+            extra={"cdp": parsed.cdp.code, "day": parsed.day.isoformat(), "lines": parsed.wrong_clock},
+        )
+        return new
 
     # ------------------------------------------------------------------ writes
     async def _write(
@@ -312,7 +330,7 @@ class Cat3Ingestor:
                 parsed = await self.parse_day(cdp, day, not_after=not_after)
                 if parsed is None:
                     continue
-                warnings += parsed.warnings
+                warnings += parsed.warnings + self._new_wrong_clock(parsed)
                 changed = [r for r in parsed.rows if self._row_sig.get(_row_key(r)) != _row_sig(r)]
                 if changed:
                     changed_minutes = {r["time"] for r in changed}
@@ -379,6 +397,7 @@ class Cat3Ingestor:
         self._row_sig = {k: v for k, v in self._row_sig.items() if k[2] >= cutoff}
         keep_days = {now.date(), now.date() - timedelta(days=1)}
         self._file_sig = {k: v for k, v in self._file_sig.items() if k[1] in keep_days}
+        self._wrong_clock = {k: v for k, v in self._wrong_clock.items() if k[1] in keep_days}
 
     # ------------------------------------------------------------------ reprocess (FR-ING-010)
     async def reprocess_day(self, day: date, now: datetime | None = None) -> dict[str, Any]:
@@ -406,6 +425,7 @@ class Cat3Ingestor:
                 "minutes": len(set(parsed.minutes)),
                 "warnings": parsed.warnings,
                 "duplicates": parsed.duplicates,
+                "wrong_clock": parsed.wrong_clock,
             }
         async with self._write_lock, self.engine.begin() as conn:
             for parsed in parsed_days:

@@ -54,3 +54,28 @@ stored keep the cut text until their days are reprocessed:
 ```bash
 simola load-history          # rebuilds every day from the files; figures do not change
 ```
+
+## After the wrong-clock rule of 2026-12-22
+
+When the AWOS clock jumps back more than 5 minutes onto minutes already read, SIMOLA now keeps the first readings and
+leaves the wrongly dated lines out (PRD E25). Days read before the rule keep the wrong readings until they are
+reprocessed. In WIDN's files from 24 December 2025 to 21 December 2026 that is two days:
+
+| Day (UTC) | What changes | Left out |
+|---|---|---|
+| 2026-06-29 | 13:01–13:26 get their real readings back at all three sites, on both CDPs. 14:01–14:26 stay missing | 26 lines per CDP |
+| 2026-02-16 | 03:07 gets its own reading back on CDP1. CDP2's stray line repeats the same values, so nothing changes there | 1 line per CDP |
+
+```bash
+simola reprocess --from 2026-06-29 --to 2026-06-29 --sources minutes
+```
+
+```bash
+simola reprocess --from 2026-02-16 --to 2026-02-16 --sources minutes
+```
+
+- No availability figure changes: 29 June stays at 1,414 of 1,440 minutes (98.19 %), 16 February at 1,432 (99.44 %).
+  Charts, exports and data-quality checks for those minutes do change.
+- The job's log names the lines left out, for example `CDP1:wrong-clock-lines=26`.
+- To find a later case, look for "AWOS clock wrong, lines left out" in the worker's log. Health counts the lines as
+  parse warnings.

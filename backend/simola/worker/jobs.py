@@ -141,6 +141,11 @@ async def run_reprocess(ctx: JobContext, ingestor: Ingestor, params: dict[str, A
             line += [
                 f"{k}={'no-file' if not v.get('file') else v['minutes']}" for k, v in summary["cdps"].items()
             ]
+            line += [
+                f"{k}:wrong-clock-lines={v['wrong_clock']}"
+                for k, v in summary["cdps"].items()
+                if v.get("wrong_clock")
+            ]
         if "alarms" in sources and isinstance(ingestor, Cat3Ingestor):
             found_alarms = await ingestor.alarms.reprocess_day(d)
             alarm_rows += sum(v.get("new", 0) for v in found_alarms["cdps"].values())

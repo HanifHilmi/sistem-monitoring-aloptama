@@ -81,6 +81,7 @@ def read_day(root: Path, day: datetime, prefix: str = "091") -> dict[datetime, s
     if not f.exists():
         return {}
     out: dict[datetime, str] = {}
+    last = back_from = None
     for line in f.read_text(encoding="utf-8", errors="replace").splitlines()[4:]:
         if not line.strip():
             continue
@@ -88,6 +89,15 @@ def read_day(root: Path, day: datetime, prefix: str = "091") -> dict[datetime, s
             ts = datetime.strptime(f"{line[4:12]} {line[13:15]} {line[16:18]}", "%Y%m%d %H %M").replace(tzinfo=UTC)
         except ValueError:
             continue
+        # A wrong AWOS clock (PRD E25): after a jump back of over 5 minutes onto a minute already there, nothing counts
+        # until the time is past the point it jumped back from.
+        jumped = last is not None and (last - ts).total_seconds() > 300 and ts in out
+        if back_from is None and jumped:
+            back_from = last
+        last = ts
+        if back_from is not None and ts <= back_from:
+            continue
+        back_from = None
         if ts.date() == day.date():
             out[ts] = line.ljust(400)
     return out

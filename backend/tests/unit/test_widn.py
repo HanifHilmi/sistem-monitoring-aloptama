@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 
 import pytest
 
+from simola.core.config import Settings
 from simola.ingestion import widn
+from simola.ingestion.cat3 import Cat3Ingestor
+from simola.registry import Cdp, System
 from tests.conftest import fixture_text, missing_minutes
 
 
@@ -161,6 +165,138 @@ def test_duplicate_minute_later_line_wins() -> None:
     res = widn.parse_text(content)
     assert res.duplicate_minutes == 1
     assert len(res.records) == 1
+
+
+# ------------------------------------------------------------------------ a wrong AWOS clock (E25)
+def _at(day: str, hhmm: str) -> datetime:
+    return datetime.strptime(f"{day} {hhmm}", "%Y-%m-%d %H:%M").replace(tzinfo=UTC)
+
+
+def _span(first: str, last: str) -> list[str]:
+    """Every minute from first to last, as HH:MM."""
+    a, b = _at("2026-06-29", first), _at("2026-06-29", last)
+    return [f"{a + timedelta(minutes=i):%H:%M}" for i in range(int((b - a).total_seconds()) // 60 + 1)]
+
+
+def _file(*times: str) -> str:
+    """A file with these minutes in this order; each line's temperature is its place in the file, from 1."""
+    lines = [
+        f"091 20260629 {t[:2]} {t[3:]}".ljust(79) + f"{i * 10:5d}".ljust(300) for i, t in enumerate(times, 1)
+    ]
+    return "\n".join(["h1", "h2", "h3", "h4", *lines]) + "\n"
+
+
+def _kept(content: str) -> dict[str, float]:
+    """Minute -> the place in the file of the line that was kept."""
+    return {
+        f"{r.time:%H:%M}": r.stations["04"].values["TEMP"]  # type: ignore[misc]
+        for r in widn.parse_text(content).records
+    }
+
+
+def test_29_june_keeps_the_real_readings_when_the_clock_goes_back_an_hour() -> None:
+    """The file runs 14:00, then 13:01-13:26 a second time, then 14:27. The second ones are really 14:01-14:26."""
+    res = _parse("cdp1_091OneMinute.20260629.dat")
+    assert (res.wrong_clock_lines, res.duplicate_minutes, len(res.records)) == (26, 0, 1414)
+    assert missing_minutes({r.time for r in res.records}, "2026-06-29") == _span("14:01", "14:26")
+    wind = {r.time: (r.stations["04"].values["WS"], r.stations["04"].values["WD"]) for r in res.records}
+    assert wind[_at("2026-06-29", "13:01")] == (2.0, 146.0)  # not the later line's (1, 127)
+    assert wind[_at("2026-06-29", "14:27")] == (2.0, 132.0)
+
+
+def test_29_june_as_the_live_reader_sees_it() -> None:
+    """The file is read again every minute as it grows: no reading already stored may change."""
+    lines = fixture_text("cdp1_091OneMinute.20260629.dat").splitlines()
+    back = next(i for i, x in enumerate(lines) if x[13:18] == "14 00") + 1  # the second 13:01
+    before = widn.parse_text("\n".join(lines[:back])).records
+    assert f"{before[-1].time:%H:%M}" == "14:00"
+    for n in range(1, 27):
+        res = widn.parse_text("\n".join(lines[: back + n]))
+        assert res.records == before and res.wrong_clock_lines == n
+    after = widn.parse_text("\n".join(lines[: back + 27])).records
+    assert after[:-1] == before and f"{after[-1].time:%H:%M}" == "14:27"
+
+
+def test_16_february_leaves_out_one_line_and_keeps_the_small_repeats() -> None:
+    """After 03:31 one line is dated 03:07, then the clock is set ahead to 03:37. The clock was also set back a
+    minute or two twice that day (03:08 -> 03:07 and 04:10 -> 04:09): there the later lines count, as always."""
+    res = _parse("cdp1_091OneMinute.20260216.dat")
+    assert (res.wrong_clock_lines, res.duplicate_minutes) == (1, 4)
+    wind = {f"{r.time:%H:%M}": r.stations["04"].values["WD"] for r in res.records}
+    assert wind["03:07"] == 17.0  # the second of three lines: not the first (26), nor the stray one (38)
+    assert (wind["03:08"], wind["04:09"], wind["04:10"]) == (28.0, 9.0, 6.0)
+    missing = missing_minutes({r.time for r in res.records}, "2026-02-16")
+    assert len(missing) == 8 and missing[-5:] == _span("03:32", "03:36")
+
+
+def test_plain_repeats_keep_the_later_line() -> None:
+    assert _kept(_file("10:00", "10:01", "10:01", "10:02")) == {"10:00": 1, "10:01": 3, "10:02": 4}
+    # set back one minute, and five (the most that still counts as a small correction)
+    assert _kept(_file("10:00", "10:01", "10:00", "10:01", "10:02")) == {"10:00": 3, "10:01": 4, "10:02": 5}
+    content = _file(*_span("10:00", "10:05"), *_span("10:00", "10:06"))
+    assert _kept(content) == {t: i for i, t in enumerate(_span("10:00", "10:06"), 7)}
+    assert widn.parse_text(content).wrong_clock_lines == 0
+
+
+def test_six_minutes_back_is_a_wrong_clock() -> None:
+    content = _file(*_span("10:00", "10:06"), "10:00", "10:01", "10:09")
+    assert _kept(content) == {**{t: i for i, t in enumerate(_span("10:00", "10:06"), 1)}, "10:09": 10}
+    assert widn.parse_text(content).wrong_clock_lines == 2
+
+
+def test_a_clock_left_wrong_counts_again_once_past_the_minute_it_left() -> None:
+    """Nobody puts the clock right: the readings already there stay, and later minutes are read as dated."""
+    kept = _kept(_file(*_span("13:00", "14:00"), *_span("13:01", "14:03")))
+    assert [kept[t] for t in _span("13:00", "14:00")] == list(range(1, 62))
+    assert (kept["14:01"], kept["14:03"], len(kept)) == (122, 124, 64)
+
+
+def test_a_wrong_clock_does_not_fill_an_earlier_gap() -> None:
+    """13:03 was never written. A line dated 13:03 by the wrong clock is a reading of another time."""
+    content = _file("13:01", "13:02", *_span("13:04", "14:00"), *_span("13:01", "13:05"), "14:06")
+    assert "13:03" not in _kept(content)
+    assert widn.parse_text(content).wrong_clock_lines == 5
+
+
+def test_a_late_line_for_a_missing_minute_is_read() -> None:
+    """FR-ING-006: a minute that was missing and arrives late is taken, however late."""
+    kept = _kept(_file("10:00", "10:01", *_span("10:03", "11:00"), "10:02", "11:01"))
+    assert kept["10:02"] == 61 and len(kept) == 62
+
+
+def test_a_clock_that_ran_ahead_and_is_set_right() -> None:
+    """14:00, then ten minutes dated an hour ahead, then right again: the later, right lines count."""
+    kept = _kept(_file("14:00", *_span("15:01", "15:10"), *_span("14:11", "15:12")))
+    assert (kept["14:11"], kept["15:01"], kept["15:10"], kept["15:12"]) == (12, 62, 71, 73)
+
+
+def test_a_half_written_last_line_does_not_replace_an_earlier_minute() -> None:
+    """Cut after "13 5", the 13:57 line reads as 13:05. The next cycle reads it whole."""
+    whole = _file(*_span("13:00", "13:57"))
+    cut = whole[: whole.rindex("091 20260629 13 57") + len("091 20260629 13 5")]
+    assert _kept(cut) == {t: i for i, t in enumerate(_span("13:00", "13:56"), 1)}
+
+
+async def test_the_reader_reports_lines_left_out_once(tmp_path: Path) -> None:
+    """The live cycle reads the whole file every minute, so Health counts each line left out only once."""
+    folder = tmp_path / "oneminute"
+    folder.mkdir()
+    cdp = Cdp(1, "CDP1", 1)
+    start = datetime(2025, 12, 24, tzinfo=UTC)
+    system = System(1, "WIDN-CAT3", "AWOS_CAT3", "sla_ola", "WIDN", "WIDN", "WIDN", start, (cdp,), ())
+    ing = Cat3Ingestor(None, system, Settings(cdp_paths={"CDP1": str(tmp_path)}))  # type: ignore[arg-type]
+    good = _span("13:00", "14:00")
+
+    async def told(*times: str) -> int:
+        (folder / "091OneMinute.20260629.dat").write_text(_file(*times))
+        parsed = await ing.parse_day(cdp, date(2026, 6, 29), not_after=None)
+        assert parsed is not None and parsed.warnings == 0
+        return ing._new_wrong_clock(parsed)
+
+    assert await told(*good) == 0
+    assert await told(*good, "13:01") == 1
+    assert await told(*good, "13:01", "13:02", "13:03") == 2
+    assert await told(*good, "13:01", "13:02", "13:03", "14:04") == 0
 
 
 def test_present_weather_and_lightning_are_read_in_full() -> None:
