@@ -343,6 +343,8 @@ async def test_results_and_several_components_at_once(engine: AsyncEngine, recor
         ids = {k: c["id"] for k, c in (await _ids(admin)).items() if k.startswith("04:")}
         assert "04:DCP" in ids and len(ids) == 7
         assert (await count(admin))["laik"] == 0
+        # the audit log keeps the entries of the tests before this one
+        events = {a: len(await _audit(admin, f"calibration_{a}")) for a in ("added", "changed")}
         body = {
             "component_ids": list(ids.values()),
             "date": done.isoformat(),
@@ -376,7 +378,7 @@ async def test_results_and_several_components_at_once(engine: AsyncEngine, recor
         }
         twice = await admin.send("POST", "/api/v1/admin/calibrations/batch", body)
         assert (twice.status_code, twice.json()["code"]) == (409, "already_recorded")
-        assert len(await _audit(admin, "calibration_added")) == 7
+        assert len(await _audit(admin, "calibration_added")) == events["added"] + 7
 
         # The certificates: six say laik, the Ceilometer's says tidak laik.
         lines = [{"id": cal[i], "result": "tidak_laik" if k == "04:CEL" else "laik"} for k, i in ids.items()]
@@ -400,8 +402,8 @@ async def test_results_and_several_components_at_once(engine: AsyncEngine, recor
         r = await admin.send("POST", "/api/v1/admin/calibrations/results", results)
         assert (r.status_code, r.json()["code"]) == (409, "already_validated")
         changed = await _audit(admin, "calibration_changed")
-        assert len(changed) == 7
-        assert {c["after"]["result"] for c in changed} == {"laik", "tidak_laik"}
+        assert len(changed) == events["changed"] + 7
+        assert {c["after"]["result"] for c in changed[:7]} == {"laik", "tidak_laik"}  # newest first
 
         # The day before the certificates were validated, all seven counted.
         async with engine.connect() as conn:
