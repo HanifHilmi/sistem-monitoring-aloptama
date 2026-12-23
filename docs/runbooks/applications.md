@@ -46,7 +46,8 @@ The application's address for SIMOLA is `http://<SIMOLA_APPS_HOST>`. It must rea
 | 401 `invalid_key` | no key, a wrong one, or one that was turned off |
 | 403 `key_not_allowed` | the key is for the other thing |
 | 422 `future_day` | a day after today (UTC) was asked for |
-| 404 from the proxy | wrong name, called from outside Docker's range, or the labels don't match (above) |
+| 403 from the proxy, without a code | called from outside Docker's range, such as the station LAN |
+| 404 from the proxy | wrong name, or the labels don't match (above) |
 | 404 from the web server | `/api/integration/` was asked for at the public address |
 
 ## Closing the temporary access by address
