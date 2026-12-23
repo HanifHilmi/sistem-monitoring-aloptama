@@ -248,8 +248,8 @@ Also tested:
 ## 10. The agreed rules for WIDN (2026-12-22)
 
 The Product Owner went through all eight sensors, one step at a time, and closed each step the same day. The values
-are for production, once this version is there. `#` is the rule's number in production; "new" comes from
-`simola propose-rules`, which must be run there after the release. **Bold** differs from the proposal.
+are for production, which has this version since 2026-12-22. `#` is the rule's number in production; 34 to 42 were
+added there that day with `simola propose-rules`. **Bold** differs from the proposal.
 
 | Sensor | Field | # | Check | Agreed | Proposed |
 |---|---|---|---|---|---|
@@ -260,27 +260,27 @@ are for production, once this version is there. `#` is the rule's number in prod
 | Temperature, humidity | TEMP | 11 | Range | **18–40 °C** | 19.5–36.4 |
 | | TEMP | 13 | Step | 1.4 °C | same |
 | | TEMP | 12 | Stuck | 60 min (on already) | same |
-| | TEMP | new | Spike | 1.4 °C, back within 30 min | same |
-| | TEMP | new | Spatial | 3 °C for 15 min, drift 1 °C | same |
+| | TEMP | 38 | Spike | 1.4 °C, back within 30 min | same |
+| | TEMP | 39 | Spatial | 3 °C for 15 min, drift 1 °C | same |
 | | RH | 8 | Range | 26–100 % | same |
 | | RH | 10 | Step | 14 points | same |
 | | RH | 9 | Stuck | **360 min, ignoring 97, 98, 99, 100** | 360 min |
-| | RH | new | Spike | 14 points, back within 30 min | same |
-| | RH | new | Spatial | **18 points** for 15 min, drift 8 points | 15 points |
+| | RH | 36 | Spike | 14 points, back within 30 min | same |
+| | RH | 37 | Spatial | **18 points** for 15 min, drift 8 points | 15 points |
 | | DEWP | 5 | Range | **10–33 °C** | 14.6–32.9 |
 | | DEWP | 7 | Step | 3 °C | same |
 | | DEWP | 6 | Stuck | **120 min** | 60 min |
-| | DEWP | new | Spike | 3 °C, back within 30 min | same |
-| | DEWP | new | Spatial | 4 °C for 15 min, no drift | same |
+| | DEWP | 34 | Spike | 3 °C, back within 30 min | same |
+| | DEWP | 35 | Spatial | 4 °C for 15 min, no drift | same |
 | Barometer | QNH | 17 | Range | **1000–1020 hPa** | 1001.9–1018.7 |
 | | QNH | 19 | Step | **1 hPa** | 0.4 |
 | | QNH | 18 | Stuck | **180 min** (on already, at 120) | 120 min |
-| | QNH | new | Spike | **1 hPa**, back within 30 min | 0.4 |
-| | QNH | new | Spatial | 1 hPa for 15 min, **drift 0.2 hPa** | drift 0.3 |
+| | QNH | 41 | Spike | **1 hPa**, back within 30 min | 0.4 |
+| | QNH | 42 | Spatial | 1 hPa for 15 min, **drift 0.2 hPa** | drift 0.3 |
 | | DA | 14 | Range | 925–3175 ft | same |
 | | DA | 16 | Step | 200 ft | same |
 | | DA | 15 | Stuck | 810 min | same |
-| | DA | new | Spike | 200 ft, back within 30 min | same |
+| | DA | 40 | Spike | 200 ft, back within 30 min | same |
 | Ceilometer | LR1 | 20 | Range | 0–411 (100 ft) | same |
 | | LR1 | 21 | Stuck | **180 min**, ignoring 0 | 540 min |
 | Present weather | RA | 22 | Range | **0–100 mm** in an hour (needs v2.13) | 0–334 tenths |
