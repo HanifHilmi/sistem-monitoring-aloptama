@@ -47,6 +47,18 @@ describe('sample reports', () => {
     }
   }, 20_000)
 
+  it("always have two of yesterday's METARs under the SPECI heading, on the messages and on the reports", () => {
+    const wrongDays: string[] = []
+    for (let i = 0; i < 90; i++) {
+      const now = start + i * 24 * HOUR + 5 * HOUR
+      const y = new Date(now - 24 * HOUR).toISOString().slice(0, 10)
+      const messages = aftnDay(now, y).messages.filter((m) => m.wrong_heading).length
+      const reports = day(now, y, 'metar', true).reports.filter((r) => r.aftn?.wrong_heading).length
+      if (messages !== 2 || reports !== 2) wrongDays.push(`${y}: ${messages} messages, ${reports} reports`)
+    }
+    expect(wrongDays).toEqual([])
+  }, 20_000)
+
   it("leave CDP2's own reports unchecked and flag what CDP2 sent (D9)", () => {
     for (const now of moments) {
       const y = new Date(now - 24 * HOUR).toISOString().slice(0, 10)

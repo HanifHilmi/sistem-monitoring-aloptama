@@ -337,7 +337,10 @@ function sendsFor(dayNum: number, todayNum: number): Send[] {
   }
   const sent = entries.filter((e) => !skip.has(e.id) && e.cdps.includes('CDP1'))
   const wrong = new Set<number>()
-  const metars = sent.filter((e) => e.kind === 'METAR')
+  // Never the METAR that goes out twice: a report shows only its first message, so the mark would be on 1 or 3 of them.
+  const metars = sent.filter(
+    (e) => e.kind === 'METAR' && !sent.some((o) => o.id !== e.id && o.kind === e.kind && o.text === e.text),
+  )
   if (dayNum === todayNum - 1) {
     for (const i of [12, 29]) if (metars[i]) wrong.add(metars[i].id)
   } else {
