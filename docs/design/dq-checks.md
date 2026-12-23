@@ -177,6 +177,8 @@ minutes.
 ## 7. Out of scope
 
 - Comparing AWS Digi with WIDN (Q3 first).
+- **Comparing WIDN with WIDB, ever.** The stations are hundreds of kilometres apart, so their numbers say nothing about each other
+  (Product Owner, 2026-12-23). Checks between sites stay within one station.
 - Checks on WIDB and AWS Digi values against forecasts or satellite data.
 - Confirming suspects automatically: every suspect still waits for an Admin (B11).
 
@@ -250,6 +252,7 @@ Also tested:
 The Product Owner went through all eight sensors, one step at a time, and closed each step the same day. The values
 are for production, which has this version since 2026-12-22. `#` is the rule's number in production; 34 to 42 were
 added there that day with `simola propose-rules`. **Bold** differs from the proposal.
+[rules/WIDN-CAT3.json](rules/WIDN-CAT3.json) holds the values for `simola import-rules`.
 
 | Sensor | Field | # | Check | Agreed | Proposed |
 |---|---|---|---|---|---|
@@ -311,3 +314,75 @@ unavailable: 596 of the pyranometer, 188 of the thermohygrometers, 59 of the vis
 
 **Not covered:** a ceilometer frozen at 0 looks like a clear sky (up to 1,106 minutes for real), and the two
 ceilometers disagree on cloud or no cloud in 18 % of minutes, so comparing them does not help.
+
+## 11. The agreed rules for WIDB, Tambelan (2026-12-23)
+
+**Status:** the Product Owner went through all five sensors, one step at a time, and closed each step on 2026-12-23 with the values
+below. They are not in SIMOLA yet: WIDB has no rules stored, on staging or production. [rules/WIDB-CAT1.json](rules/WIDB-CAT1.json) holds
+them for `simola import-rules`.
+
+**Method:** all of WIDB's minutes from 1 May 2025 to 22 Dec 2026 (about 835,000 per field, 597 days with data), read-only, run
+through SIMOLA's own rule code. Each limit rests on what Tambelan itself has measured, never on another station's numbers.
+There is one site, so no spatial check and no drift.
+
+| Step | Sensor | Field | Check | Value | Seen at Tambelan |
+|---|---|---|---|---|---|
+| 1 | Anemometer | WD | Range | 0–360° | 1–360 |
+| | | WD | Stuck | 60 min | longest 27 min, in calm |
+| | | WS | Range | 0–50 kt | highest 36; above 30 kt on 13 days |
+| | | WS | Stuck | 15 min, ignoring 0, together with WD | never 10 min |
+| 2 | Temperature, humidity | TEMP | Range | 18–40 °C | 23.2–35.6 |
+| | | TEMP | Step | 2.2 °C | largest 2.0 |
+| | | TEMP | Stuck | 60 min | longest 42 min |
+| | | TEMP | Spike | 2.2 °C, back within 30 min | none |
+| | | RH | Range | 40–100 % | lowest 52 |
+| | | RH | Step | 10 points | largest 8 |
+| | | RH | Stuck | 360 min, ignoring 97, 98, 99, 100 | longest 285 min outside those values |
+| | | RH | Spike | 10 points, back within 30 min | none |
+| | | DEWP | Range | 15–32 °C | 21.2–29.8 |
+| | | DEWP | Step | 2 °C | largest real one 1.6 |
+| | | DEWP | Stuck | 60 min | longest 36 min |
+| | | DEWP | Spike | 2 °C, back within 30 min | none |
+| 3 | Barometer | QNH | Range | 1000–1020 hPa | 1003.4–1014.6 |
+| | | QNH | Step | 1 hPa | largest 0.4 |
+| | | QNH | Stuck | 180 min | longest 115 min |
+| | | QNH | Spike | 1 hPa, back within 30 min | none |
+| | | DA | Range | 925–3175 ft | 1400–2900 |
+| | | DA | Step | 200 ft | largest 100 (the file has whole hundreds) |
+| | | DA | Stuck | 1200 min | longest 816 min, at night |
+| | | DA | Spike | 200 ft, back within 30 min | none |
+| 4 | Rain gauge | RA | Range | 0–100 mm in an hour | highest 49.4 |
+| | | RA | Stuck | 120 min, ignoring 0 | longest 86 min |
+| 5 | Pyranometer | SOL | Range | 0–1450 W/m² | highest 948, see Q7 |
+| | | SOL | Stuck | 180 min, nothing ignored | longest 87 min, at night |
+
+**All 28 together:** 2 suspects in the whole history, both a wrong dew point in the first minute after an outage (25 Nov 2025 05:31,
+28.6 °C at an air temperature of 24.9; 25 Apr 2026 10:12, 27.0 at 25.6). The step check marks the minute of the jump, which is the
+first right one. Dew point is not a mandatory field, so confirming them changes no availability.
+
+**Notes**
+- **Wind sensor failures need no rule.** Of the 35 *wind sensor* error alarms, all 33 whose rain is known came in rain. The readings
+  before them look normal, and the wind then goes missing for 1 to 44 minutes, which already counts as unavailable. In all, 406
+  minutes have no wind speed while the barometer reports.
+- **Temperature jumps are weather.** All ten changes of more than 1.4 °C in a minute go with the sun coming out or going in, or with
+  a squall.
+- **Humidity and dew point** have tight limits because the sea keeps the air humid, and with one site they are the only check.
+- **Rain:** the gauge's driest months (January, March and August 2026: 9, 3 and 20 mm) are also dry in the ERA5 model for
+  Tambelan (42, 19 and 9 mm). A blocked gauge reads 0 and looks like dry weather; no rule sees that.
+- **Darkness by day is weather, not a dead sensor.** The solar value fell to 10 W/m² or less in full daylight 107 times for 10
+  minutes or longer, up to three hours. It never dropped there suddenly, and 96 of the 107 came with rain within an hour. Two of the
+  11 dry ones were looked at closely (12 Oct 2025, 7 Jun 2026): both fit a storm passing nearby. The value never stood still for more than 32 minutes between 00:00 and
+  08:59 UTC.
+- **0 at night is normal, 0 by day is a fault** (Product Owner, 2026-12-23). The rule does both without a day and night setting: at
+  night the value keeps moving and never stood still for more than 87 minutes, so 180 minutes never mark a night. Simulated on 103
+  days: a sensor dead at 0 from 01:00 to 10:00 UTC was caught on all of them, one dead for the 4 hours around noon on 102, one
+  dead for 2 hours on none. With 0 ignored, none would be caught.
+
+**What these rules cannot see** (for the station)
+- **Q6. The barometer seems to be falling slowly.** Against the ERA5 model for Tambelan's own position, QNH went from −0.59 hPa
+  (May 2025) to −1.30 hPa (Dec 2026). The same month a year later is 0.34 to 0.43 hPa lower every time (May to December), so it is
+  not the season. A model is no reference barometer: it shows the trend, not the size of the error. SIMOLA has no calibration
+  record for Tambelan.
+- **Q7. The pyranometer reads about a third low.** In steady sun around noon it gives 55 to 73 % of the theoretical clear sky at
+  Tambelan (Haurwitz model), in every month since the first data in May 2025, and least in September and October 2026. Possible
+  causes: a wrong calibration factor, a dirty dome, a tilted sensor. The range stays at 1450, so that a repaired sensor is not marked.
