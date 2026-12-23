@@ -69,8 +69,10 @@ async def _ids(admin: Browser) -> dict[str, dict[str, Any]]:
     return {f"{c['site']}:{c['type']}": c for c in rows}
 
 
-async def _audit(admin: Browser, action: str) -> list[dict[str, Any]]:
-    return list((await admin.get(f"/api/v1/admin/audit?action={action}")).json()["events"])
+async def _audit(admin: Browser, action: str, actor: str | None = None) -> list[dict[str, Any]]:
+    """The audit log keeps the entries of every test before this one; ``actor`` leaves only one user's."""
+    events = (await admin.get(f"/api/v1/admin/audit?action={action}")).json()["events"]
+    return [e for e in events if actor in (None, e["actor"])]
 
 
 async def _asset(b: Browser, key: str) -> dict[str, Any]:
@@ -285,8 +287,8 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
                 )
             ).one()
         assert tuple(kept) == (recorder, True)
-        assert len(await _audit(admin, "calibration_added")) == 2
-        assert len(await _audit(admin, "calibration_removed")) == 1
+        assert len(await _audit(admin, "calibration_added", recorder)) == 2
+        assert len(await _audit(admin, "calibration_removed", recorder)) == 1
 
         # Refusals, with the codes the screens show.
         refusals = [
@@ -319,7 +321,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
             {**meta, "installed_on": (today + timedelta(days=1)).isoformat()},
         )
         assert (r.status_code, r.json()["code"]) == (422, "date_in_future")
-        assert len(await _audit(admin, "calibration_added")) == 2  # nothing refused was written
+        assert len(await _audit(admin, "calibration_added", recorder)) == 2  # nothing refused was written
 
         # Put everything back.
         assert (
@@ -614,6 +616,7 @@ async def test_the_import_is_checked_audited_and_repeatable(
             "result": None,
             "state": None,
             "laik": None,
+            "in_service": True,
             "id": rows["04:ATRH"]["calibration"]["id"],
         }
         assert rows["04:BARO"]["calibration"]["pending"] is True  # no validation date given
