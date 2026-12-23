@@ -1,11 +1,12 @@
 """Station, site and sensor records, sensor parts and calibration (R2.5, R3.7, FR-REG-004/005, FR-AUD-003).
 
-- Everyone sees the records, each sensor's installed parts and its calibration status; part and serial numbers,
-  part notes and who changed them are for signed-in users.
+- Everyone sees the records and each sensor's installed parts; part and serial numbers, part notes and who changed
+  them, and everything about calibrations (D:LAIK), are for signed-in users.
 - Admins add, correct, replace and remove parts. A replacement closes the old part and adds the new one, so the
   history of what was installed when is kept.
 - The figure change trace (which changes moved a component's figures in a period) is for signed-in users.
-- Admins edit the records and record, correct or remove calibrations. Every change is audited in its transaction.
+- Admins edit the records and record, correct or remove calibrations, for one component or several at once, and
+  enter the certificates' results (laik or tidak laik). Every change is audited in its transaction.
   Nothing here changes a figure, so nothing is recomputed.
 """
 
@@ -14,7 +15,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Awaitable
 from datetime import timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, field_validator
@@ -36,6 +37,8 @@ admin_router = APIRouter(
 )
 
 MAX_TRACE_SPAN = timedelta(days=366)
+MAX_AT_ONCE = 200  # components or certificates in one call
+Result = Literal["laik", "tidak_laik"]
 
 
 def _blank(v: Any) -> Any:
@@ -101,16 +104,41 @@ class ReplaceBody(RemoveBody):
     part: PartBody
 
 
-class CalibrationBody(_Body):
-    component_id: int
+class _CalibrationFields(_Body):
     date: dt.date
     performed_by: str | None = Field(None, max_length=100)  # required: checked with the screens' code
     certificate: str | None = Field(None, max_length=100)
     next_due: dt.date | None = None
     interval_months: int | None = None
     validated_on: dt.date | None = None  # empty while the certificate is pending
+    result: Result | None = None  # what the certificate says (D:LAIK); needs validated_on
     notes: str | None = Field(None, max_length=500)
+
+
+class CalibrationBody(_CalibrationFields):
+    component_id: int
     part_id: int | None = None  # R3.7: the part the certificate names; null for the sensor as a whole
+
+
+class CalibrationsBody(_CalibrationFields):
+    """One calibration of several components, with the same dates; each gets its own record."""
+
+    component_ids: list[int] = Field(min_length=1, max_length=MAX_AT_ONCE)
+
+
+class ResultLine(BaseModel):
+    id: int  # the calibration
+    result: Result
+
+
+class ResultsBody(_Body):
+    """The results of certificates validated on the same day."""
+
+    validated_on: dt.date
+    certificate: str | None = Field(
+        None, max_length=100
+    )  # one number for all of them; null keeps each one's own
+    results: list[ResultLine] = Field(min_length=1, max_length=MAX_AT_ONCE)
 
 
 def _check(fn: Any, *args: Any) -> Any:
@@ -132,8 +160,8 @@ async def _acheck[T](coro: Awaitable[T]) -> T:
 async def get_assets(
     request: Request, code: str, conn: AsyncConnection = Depends(connection)
 ) -> dict[str, Any]:
-    """The station, its sites and sensors with calibration status (FR-REG-004/005). Serial and part numbers are
-    for signed-in users (PRD §5.4)."""
+    """The station, its sites and sensors (FR-REG-004). Serial and part numbers and everything about
+    calibrations are for signed-in users (PRD §5.4, FR-REG-005)."""
     system = await system_or_404(conn, code)
     user = await principal(request)
     full = user is not None and not user.must_change_password
@@ -277,8 +305,7 @@ async def _calibration(conn: AsyncConnection, cal_id: int, *, lock: bool = False
     return row
 
 
-def _validated(body: CalibrationBody) -> dict[str, Any]:
-    d = body.model_dump()
+def _checked(d: dict[str, Any]) -> dict[str, Any]:
     d["next_due"] = _check(
         records.check_calibration,
         d["date"],
@@ -287,13 +314,21 @@ def _validated(body: CalibrationBody) -> dict[str, Any]:
         d["interval_months"],
         _today(),
         d["validated_on"],
+        d["result"],
     )
     return d
 
 
+def _distinct(ids: list[int]) -> list[int]:
+    """In a fixed order, so two calls at once wait for each other instead of blocking each other."""
+    if len(set(ids)) != len(ids):
+        raise ApiError(422, "listed_twice", "the same one is listed twice")
+    return sorted(ids)
+
+
 @admin_router.get("/components/{component_id}/calibrations")
 async def list_calibrations(component_id: int) -> list[dict[str, Any]]:
-    """A sensor's calibrations, newest first. Removed ones stay in the database and the audit log."""
+    """A component's calibrations, newest first. Removed ones stay in the database and the audit log."""
     async with get_engine().connect() as conn:
         await _component(conn, component_id)
         return await records.calibration_history(conn, component_id)
@@ -305,12 +340,69 @@ async def add_calibration(
 ) -> dict[str, Any]:
     async with get_engine().begin() as conn:
         sy, comp = await _component(conn, body.component_id, lock=True)
-        if comp.is_dcp:
-            raise ApiError(422, "dcp_not_calibrated", "a DCP is not calibrated")
         await _acheck(records.check_calibration_part(conn, comp, body.part_id, installed=True))
         return await records.add_calibration(
-            conn, sy, comp, _validated(body), actor=admin.username, source_ip=client_ip(request)
+            conn, sy, comp, _checked(body.model_dump()), actor=admin.username, source_ip=client_ip(request)
         )
+
+
+@admin_router.post("/calibrations/batch", status_code=201)
+async def add_calibrations(
+    body: CalibrationsBody, request: Request, admin: Principal = Depends(require_admin)
+) -> list[dict[str, Any]]:
+    """The same calibration for several components: all are recorded, or none. A component that already has a
+    calibration on that date is refused, so sending the form twice adds nothing."""
+    ids = _distinct(body.component_ids)
+    d = _checked(body.model_dump(exclude={"component_ids"}))
+    out = []
+    async with get_engine().begin() as conn:
+        for component_id in ids:
+            sy, comp = await _component(conn, component_id, lock=True)
+            if await records.calibrated_on(conn, comp.id, d["date"]):
+                raise ApiError(
+                    409, "already_recorded", f"{records.where(sy, comp)} has a calibration on that date"
+                )
+            out.append(
+                await records.add_calibration(
+                    conn, sy, comp, d, actor=admin.username, source_ip=client_ip(request)
+                )
+            )
+    return out
+
+
+@admin_router.post("/calibrations/results")
+async def add_results(
+    body: ResultsBody, request: Request, admin: Principal = Depends(require_admin)
+) -> list[dict[str, Any]]:
+    """What several certificates say (laik or tidak laik), with the day they were validated: all are saved, or
+    none. Only for certificates still in process; one entered before is corrected on its own component."""
+    results = {line.id: line.result for line in body.results}
+    out = []
+    async with get_engine().begin() as conn:
+        for cal_id in _distinct([line.id for line in body.results]):
+            old = await _calibration(conn, cal_id, lock=True)
+            if old["validated_on"] is not None:
+                raise ApiError(
+                    409, "already_validated", "this certificate's result was entered in the meantime"
+                )
+            sy, comp = await _component(conn, old["component_id"])
+            new = {k: old[k] for k in records.CALIBRATION_AUDIT} | {
+                "validated_on": body.validated_on,
+                "result": results[cal_id],
+                "certificate": body.certificate or old["certificate"],
+            }
+            out.append(
+                await records.save_calibration(
+                    conn,
+                    sy,
+                    comp,
+                    old,
+                    _checked(new),
+                    actor=admin.username,
+                    source_ip=client_ip(request),
+                )
+            )
+    return out
 
 
 @admin_router.patch("/calibrations/{cal_id}")
@@ -323,31 +415,11 @@ async def update_calibration(
         if body.component_id != old["component_id"]:
             raise ApiError(422, "component_mismatch", "a calibration stays on its sensor")
         sy, comp = await _component(conn, old["component_id"])
-        d = _validated(body)
+        d = _checked(body.model_dump())
         await _acheck(records.check_calibration_part(conn, comp, body.part_id, installed=False))
-        await conn.execute(
-            text("""
-            UPDATE calibration_record SET date = :date, performed_by = :performed_by, certificate = :certificate,
-                   next_due = :next_due, interval_months = :interval_months, validated_on = :validated_on,
-                   notes = :notes, part_id = :part_id, updated_by = :by, updated_at = now()
-            WHERE id = :id
-        """),
-            {**{k: d[k] for k in records.CALIBRATION_AUDIT}, "by": admin.username, "id": cal_id},
+        return await records.save_calibration(
+            conn, sy, comp, old, d, actor=admin.username, source_ip=client_ip(request)
         )
-        row = await _calibration(conn, cal_id)
-        before, after = audit.diff(records.audit_view(old), records.audit_view(row))
-        if after:
-            await audit.record(
-                conn,
-                "calibration_changed",
-                actor=admin.username,
-                entity_type="calibration",
-                entity_id=str(cal_id),
-                before={"component": records.where(sy, comp), **before},
-                after=after,
-                source_ip=client_ip(request),
-            )
-        return row
 
 
 @admin_router.delete("/calibrations/{cal_id}")

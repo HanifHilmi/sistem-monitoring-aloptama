@@ -16,7 +16,9 @@ Routes marked Public still shape their answer by role where §5.4 says so: seria
 notes and authors (assets, R3.7),
 suspect detections (detections, data-quality), and flag notes and authors are only in a signed-in user's answer.
 The Problems list holds the number of active AWOS alarms only for signed-in users: the public sees no alarm
-information at all (OPEN-13 as changed on 2026-11-13; until then the public saw the count).
+information at all (OPEN-13 as changed on 2026-11-13; until then the public saw the count). The same holds for
+everything about calibrations since PRD v2.15 (D:LAIK, 2026-12-23): the public answers of *assets* and *problems*
+hold no calibration date, status, certificate, result or overdue item. The security check fails if one does.
 
 One detail beyond §5.4: a component's **figure change trace** (FR-AUD-003) is open to Viewers, as decided in the R2
 design (§4, R2.5). It lists only the audit entries that changed that component's figures in a period; the
@@ -52,7 +54,7 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/reports` | Public |
 |  | `GET /api/v1/systems/{code}/reports/search` | Public |
 |  | `GET /api/v1/systems/{code}/aftn` | Viewer |
-| View asset metadata and calibration status (serial and part numbers only signed in) | `GET /api/v1/systems/{code}/assets` | Public |
+| View asset metadata (serial and part numbers, and calibration information, only signed in) | `GET /api/v1/systems/{code}/assets` | Public |
 | View AWOS alarm list, history and message text | `GET /api/v1/systems/{code}/alarms/active` | Viewer |
 |  | `GET /api/v1/systems/{code}/alarms` | Viewer |
 | View infrastructure details (health internals, ingestion diagnostics) | `GET /api/v1/internal/health` | Viewer |
@@ -90,6 +92,8 @@ audit log itself stays Admin-only.
 |  | `PUT /api/v1/admin/components/{component_id}/meta` | Admin |
 |  | `GET /api/v1/admin/components/{component_id}/calibrations` | Admin |
 |  | `POST /api/v1/admin/calibrations` | Admin |
+|  | `POST /api/v1/admin/calibrations/batch` | Admin |
+|  | `POST /api/v1/admin/calibrations/results` | Admin |
 |  | `PATCH /api/v1/admin/calibrations/{cal_id}` | Admin |
 |  | `DELETE /api/v1/admin/calibrations/{cal_id}` | Admin |
 |  | `GET /api/v1/admin/components/{component_id}/parts` | Admin |

@@ -711,8 +711,22 @@ export interface PartReplacement {
 export const CALIBRATION_STATUSES = ['overdue', 'due_soon', 'ok', 'unknown'] as const
 export type CalibrationStatus = (typeof CALIBRATION_STATUSES)[number]
 
-/** Derived on read from the latest record (FR-REG-005): never stored. */
-export interface CalibrationSummary {
+/** What the calibration certificate says about the component (D:LAIK) */
+export type CalibrationResult = 'laik' | 'tidak_laik'
+/** Whether a component is laik operasi today, and why; `laik` and `process` count */
+export const LAIK_STATES = ['laik', 'process', 'tidak_laik', 'overdue', 'none'] as const
+export type LaikState = (typeof LAIK_STATES)[number]
+/** What decides a component's laik operasi on a day */
+export interface CalibrationCert {
+  next_due: string | null
+  validated_on: string | null
+  result: CalibrationResult | null
+}
+
+/** Derived on read from the latest record (FR-REG-005): never stored. Signed-in users only (D:LAIK). */
+export interface CalibrationSummary extends CalibrationCert {
+  /** the latest calibration; null without a record */
+  id: number | null
   status: CalibrationStatus
   /** date of the latest calibration */
   last: string | null
@@ -723,6 +737,9 @@ export interface CalibrationSummary {
   validated_on: string | null
   /** the latest calibration was done but its certificate is not validated yet */
   pending: boolean
+  state: LaikState
+  /** counts as laik operasi today */
+  laik: boolean
 }
 
 export interface Calibration {
@@ -737,6 +754,8 @@ export interface Calibration {
   interval_months: number | null
   /** UTC date the certificate was validated; null while it is pending */
   validated_on: string | null
+  /** what the certificate says; null while it is pending, or when it was entered before results were kept */
+  result: CalibrationResult | null
   notes: string | null
   /** R3.7: the part this calibration covered, when recorded (serial number for signed-in users only) */
   part: { id: number; role: string; serial_number?: string | null } | null
@@ -756,9 +775,24 @@ export interface CalibrationDraft {
   interval_months: number | null
   /** empty while the certificate is pending */
   validated_on: string | null
+  /** needs the validation date */
+  result: CalibrationResult | null
   notes: string | null
   /** R3.7: the part calibrated, one of the sensor's installed parts; null for the sensor as a whole */
   part_id: number | null
+}
+
+/** The same calibration for several components (D:LAIK): all are recorded, or none */
+export type CalibrationsDraft = Omit<CalibrationDraft, 'component_id' | 'part_id'> & {
+  component_ids: number[]
+}
+
+/** The results of certificates validated on the same day: all are saved, or none */
+export interface ResultsDraft {
+  validated_on: string
+  /** one number for all of them; null keeps each one's own */
+  certificate: string | null
+  results: { id: number; result: CalibrationResult }[]
 }
 
 /** What the public site pages show about the station, its sites and its sensors (FR-REG-004/005). */
@@ -769,11 +803,13 @@ export interface Assets {
     site: string
     type: string
     meta: ComponentMeta
-    calibration: CalibrationSummary
+    /** signed-in users only (D:LAIK) */
+    calibration?: CalibrationSummary
     /** R3.7: installed parts (serial and part numbers for signed-in users only) */
     parts: Part[]
   }[]
-  due_soon_days: number
+  /** signed-in users only (D:LAIK) */
+  due_soon_days?: number
 }
 
 /** One change that moved a component's figures in a period (FR-AUD-003), from the audit log. */

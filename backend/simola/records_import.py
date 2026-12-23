@@ -24,7 +24,7 @@
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import text
@@ -93,6 +93,7 @@ class CalibrationEntry(_Entry):
     next_due: dt.date | None = None
     interval_months: int | None = None
     validated_on: dt.date | None = None
+    result: Literal["laik", "tidak_laik"] | None = None  # what the certificate says (D:LAIK)
     notes: str | None = Field(None, max_length=500)
     part: str | None = Field(None, max_length=60)  # an installed part's name
 
@@ -158,14 +159,11 @@ async def run_import(
         if comp is None:
             problems.append(f"{where}: unknown component")
             continue
-        if comp.is_dcp:
-            problems.append(f"{where}: dcp_not_calibrated")
-            continue
         d = ce.model_dump(exclude={"site", "type", "part"})
         d["part_role"] = ce.part
         try:
             d["next_due"] = records.check_calibration(
-                ce.date, ce.performed_by, ce.next_due, ce.interval_months, today, ce.validated_on
+                ce.date, ce.performed_by, ce.next_due, ce.interval_months, today, ce.validated_on, ce.result
             )
         except records.RecordError as exc:
             problems.append(f"{where}: {exc.code}")
@@ -219,13 +217,7 @@ async def run_import(
                     [f"calibrations {where_of(system, comp)} {d['date']}: part_not_installed"]
                 )
             d["part_id"] = match["id"]
-        exists = await conn.scalar(
-            text("""
-            SELECT 1 FROM calibration_record WHERE component_id = :c AND date = :d AND removed_at IS NULL LIMIT 1
-        """),
-            {"c": comp.id, "d": d["date"]},
-        )
-        if exists:
+        if await records.calibrated_on(conn, comp.id, d["date"]):
             out["calibrations_skipped"] += 1
             continue
         await records.add_calibration(conn, system, comp, d, actor=actor)

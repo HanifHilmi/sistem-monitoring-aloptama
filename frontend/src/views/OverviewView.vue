@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 import { formatUtc } from '@/utils/time'
 
 // Dashboard (FR-DSH-001): one panel per system (right now, the month so far, its sites), then cards that cover
-// every system (outages, calibration; alarms and last month's report for signed-in users). Only configured
+// every system (outages; calibration, alarms and last month's report for signed-in users). Only configured
 // systems are shown, never placeholders: a new system adds a panel and its share of each card.
 const { t } = useI18n()
 const auth = useAuthStore()
@@ -45,10 +45,10 @@ usePolling(() => {
 
     <template v-else>
       <SystemPanel v-for="s in loader.data.value" :key="s.code" :summary="s" :now="now" />
-      <div class="grid gap-4 md:grid-cols-2" :class="auth.canView ? 'xl:grid-cols-4' : ''">
+      <div class="grid gap-4" :class="auth.canView ? 'md:grid-cols-2 xl:grid-cols-4' : ''">
         <OutagesCard :systems="loader.data.value" />
-        <CalibrationCard :systems="loader.data.value" />
         <template v-if="auth.canView">
+          <CalibrationCard :systems="loader.data.value" />
           <AlarmsCard :systems="loader.data.value" />
           <ReportCard :systems="loader.data.value" />
         </template>

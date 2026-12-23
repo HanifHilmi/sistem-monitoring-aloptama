@@ -381,7 +381,7 @@
       "open": "Buka 7 hari ini di papan"
     },
     "calibrationCard": {
-      "next": "Jatuh tempo berikutnya {date}: {n} sensor, {days} hari lagi",
+      "next": "Jatuh tempo berikutnya {date}: {n} komponen, {days} hari lagi",
       "none": "Belum ada tanggal jatuh tempo yang tercatat.",
       "open": "Daftar kalibrasi"
     },
@@ -887,7 +887,6 @@
     "notYet": "Belum beroperasi (mulai {time})",
     "out": "Tidak beroperasi sejak {time}",
     "edit": "Ubah periode",
-    "dcp": "mengikuti situsnya",
     "dcpHint": "DCP tidak memiliki periode operasi sendiri.",
     "later": "Metadata (model, nomor seri) dan kalibrasi ditambahkan ke halaman ini pada tahap berikutnya (R2.5).",
     "explain": "Kosongkan tanggal bila tanpa batas. Waktu dalam UTC.",
@@ -1217,23 +1216,23 @@
   },
   "calibration": {
     "title": "Kalibrasi",
-    "subtitle": "Semua sensor menurut jatuh tempo kalibrasinya: yang lewat jatuh tempo dulu, lalu segera, tidak diketahui, dan OK. Status diambil dari catatan terakhir.",
+    "subtitle": "Kalibrasi terakhir setiap komponen, dan apakah komponen itu terhitung laik operasi.",
     "chip": {
       "overdue": "Lewat {n} hari",
       "dueSoon": "Jatuh tempo {n} hari lagi",
       "dueToday": "Jatuh tempo hari ini",
-      "ok": "Kalibrasi OK",
-      "unknown": "Belum ada catatan kalibrasi"
+      "ok": "Laik operasi",
+      "unknown": "Belum ada catatan kalibrasi",
+      "tidakLaik": "Tidak laik"
     },
     "status": {
       "overdue": "Lewat jatuh tempo",
       "due_soon": "Segera jatuh tempo",
-      "ok": "OK",
+      "ok": "Masih berlaku",
       "unknown": "Tidak diketahui",
       "label": "Status"
     },
     "nextDue": "Jatuh tempo {date}",
-    "dcp": "DCP tidak dikalibrasi: DCP hanya mengumpulkan data sensor.",
     "record": "Catat kalibrasi",
     "edit": "Ubah kalibrasi",
     "date": "Tanggal kalibrasi (UTC)",
@@ -1252,19 +1251,66 @@
     "remove": "Hapus",
     "filter": "Kalibrasi",
     "all": "Semua",
-    "noneWithStatus": "Tidak ada sensor dengan status kalibrasi ini.",
-    "last": "Kalibrasi terakhir",
-    "windowNote": "\"Segera jatuh tempo\" berarti dalam rentang yang diatur di Admin → Pengaturan (bawaan 30 hari).",
+    "noneWithStatus": "Tidak ada komponen dengan status kalibrasi ini.",
     "validatedOn": "Sertifikat divalidasi pada (UTC)",
     "validatedHint": "Kosongkan selama sertifikat masih dalam proses.",
     "validated": "Sertifikat divalidasi {date}",
     "pending": "Sertifikat dalam proses",
     "pendingHint": "Kalibrasi sudah dilakukan; sertifikatnya belum divalidasi.",
-    "pendingShort": "Dalam proses"
+    "pendingShort": "Dalam proses",
+    "laik": {
+      "title": "Laik operasi",
+      "today": "Laik operasi hari ini",
+      "state": {
+        "laik": "laik, sertifikat ada",
+        "process": "laik, sertifikat dalam proses",
+        "tidak_laik": "tidak laik",
+        "overdue": "lewat jatuh tempo",
+        "none": "belum ada catatan"
+      },
+      "rule": "Komponen laik operasi selama kalibrasi terakhirnya masih berlaku dan sertifikatnya tidak menyatakan tidak laik, juga selama sertifikat itu masih dalam proses.",
+      "tile": {
+        "process": "dalam proses",
+        "tidak_laik": "tidak laik",
+        "overdue": "lewat {n} hari",
+        "dueSoon": "{n} hari lagi",
+        "dueToday": "hari ini",
+        "none": "belum ada catatan"
+      },
+      "trackNote": "Garis: dari tanggal kalibrasi sampai jatuh tempo; tanda tegak adalah hari ini. Klik sebuah komponen untuk riwayat dan perubahannya.",
+      "after": "Setelah disimpan, {n} dari {total} komponen laik operasi (sekarang {before}).",
+      "same": "Setelah disimpan, {n} dari {total} komponen laik operasi (tidak berubah)."
+    },
+    "result": {
+      "label": "Hasil di sertifikat",
+      "process": "proses",
+      "laik": "laik",
+      "tidak_laik": "tidak laik",
+      "missing": "hasil belum diisi",
+      "hint": "Selama masih dalam proses, komponen tetap terhitung laik operasi. Laik dan tidak laik memerlukan tanggal validasi."
+    },
+    "results": {
+      "title": "Isi hasil sertifikat",
+      "subtitle": "Kalibrasi {date} · {n} komponen dalam proses",
+      "which": "Tanggal kalibrasi",
+      "certificate": "Nomor sertifikat (opsional)",
+      "certificateHint": "sama untuk semua yang dipilih",
+      "allLaik": "Semua laik",
+      "save": "Simpan hasil | Simpan {n} hasil | Simpan {n} hasil",
+      "none": "Tidak ada sertifikat yang masih dalam proses.",
+      "keep": "Yang tetap \"proses\" tidak berubah."
+    },
+    "batch": {
+      "subtitle": "Untuk satu komponen atau beberapa sekaligus",
+      "components": "Komponen · {n} dipilih",
+      "all": "Pilih semua {n}",
+      "clear": "Batalkan pilihan",
+      "save": "Simpan kalibrasi | Simpan {n} kalibrasi | Simpan {n} kalibrasi"
+    }
   },
   "records": {
     "title": "Registri dan metadata",
-    "subtitle": "Stasiun, lokasinya, dan setiap sensor: apa yang terpasang, kalibrasinya, dan periode operasinya. Status kalibrasi ditampilkan di halaman lokasi; nomor seri dan nomor part hanya untuk pengguna yang masuk.",
+    "subtitle": "Stasiun, lokasinya, dan setiap sensor: apa yang terpasang, kalibrasinya, dan periode operasinya. Kalibrasi, nomor seri, dan nomor part hanya untuk pengguna yang masuk.",
     "tabs": "Bagian sensor",
     "tab": {
       "details": "Rincian",
@@ -1283,7 +1329,8 @@
       "notes": "Catatan",
       "last_calibration": "Kalibrasi terakhir",
       "next_due": "Jatuh tempo kalibrasi",
-      "validated_on": "Sertifikat divalidasi"
+      "validated_on": "Sertifikat divalidasi",
+      "result": "Hasil di sertifikat"
     },
     "serialHint": "Nomor seri dan nomor part hanya ditampilkan untuk pengguna yang masuk.",
     "save": "Simpan",
@@ -1317,9 +1364,8 @@
       "invalid_number": "Gunakan angka saja, dengan titik untuk desimal.",
       "year_in_future": "Tahun tidak boleh di masa depan.",
       "invalid_wmo": "Nomor WMO terdiri dari 5 angka.",
-      "dcp_not_calibrated": "DCP tidak dikalibrasi.",
       "calibration_not_found": "Catatan ini sudah tidak ada.",
-      "component_not_found": "Sensor ini sudah tidak ada.",
+      "component_not_found": "Komponen ini sudah tidak ada.",
       "validated_before_date": "Tanggal validasi tidak boleh sebelum tanggal kalibrasi.",
       "role_required": "Isi nama part.",
       "role_too_long": "Nama part lebih dari 60 karakter.",
@@ -1327,7 +1373,11 @@
       "installed_before_removed": "Part baru tidak bisa dipasang sebelum part lama dilepas.",
       "part_already_removed": "Part ini sudah dilepas.",
       "part_not_installed": "Part itu tidak terpasang di sensor ini.",
-      "part_not_found": "Part ini sudah tidak ada."
+      "part_not_found": "Part ini sudah tidak ada.",
+      "validated_on_required": "Isi tanggal validasi sertifikat untuk laik atau tidak laik.",
+      "result_required": "Pilih laik atau tidak laik, atau kosongkan tanggal validasinya.",
+      "already_recorded": "Salah satu komponen sudah punya kalibrasi pada tanggal itu. Tidak ada yang disimpan.",
+      "already_validated": "Hasil salah satu sertifikat sudah diisi. Muat ulang halaman ini; tidak ada yang disimpan."
     },
     "pn": "P/N {pn}"
   },

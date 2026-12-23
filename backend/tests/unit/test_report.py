@@ -110,7 +110,10 @@ SAME_AS_DASHBOARD = {
     "by_rule": "quality.byRule",
     "quality_none": "quality.none",
     "quality_note": "quality.note",
-    "dcp_note": "calibration.dcp",
+    "laik": "calibration.laik.title",
+    "laik_note": "calibration.laik.rule",
+    "result_laik": "calibration.result.laik",
+    "result_tidak_laik": "calibration.result.tidak_laik",
     "s_definitions": "definitions.title",
     "reach": "definitions.kpi.reach.name",
     "name_uptime": "definitions.kpi.uptime.name",
@@ -332,8 +335,18 @@ def _inputs(lang: str = "en") -> ReportInputs:
         ],
     }
 
-    def cal(status: str, left: int | None, last: str | None, validated: str | None) -> dict[str, Any]:
+    def cal(
+        status: str,
+        left: int | None,
+        last: str | None,
+        validated: str | None,
+        state: str,
+        result: str | None = None,
+    ) -> dict[str, Any]:
         return {
+            "state": state,
+            "laik": state in ("laik", "process"),
+            "result": result,
             "status": status,
             "days_left": left,
             "last": last,
@@ -344,11 +357,24 @@ def _inputs(lang: str = "en") -> ReportInputs:
     calibration = {
         "as_of": date(2026, 11, 10),
         "due_soon_days": 30,
+        "laik": {"laik": 2, "total": 4},
         "components": [
-            {"site": "04", "type": "DCP", "calibration": cal("unknown", None, None, None)},
-            {"site": "04", "type": "ATRH", "calibration": cal("overdue", -3, "2025-11-07", "2025-11-09")},
-            {"site": "middle", "type": "DCP", "calibration": cal("unknown", None, None, None)},
-            {"site": "middle", "type": "BARO", "calibration": cal("due_soon", 12, "2025-11-22", None)},
+            {
+                "site": "04",
+                "type": "DCP",
+                "calibration": cal("ok", 90, "2026-02-08", "2026-02-20", "laik", "laik"),
+            },
+            {
+                "site": "04",
+                "type": "ATRH",
+                "calibration": cal("overdue", -3, "2025-11-07", "2025-11-09", "overdue"),
+            },
+            {"site": "middle", "type": "DCP", "calibration": cal("unknown", None, None, None, "none")},
+            {
+                "site": "middle",
+                "type": "BARO",
+                "calibration": cal("due_soon", 12, "2025-11-22", None, "process"),
+            },
         ],
     }
     return ReportInputs(
@@ -423,17 +449,22 @@ def test_outages_say_where_and_why() -> None:
     assert (rows[3]["end"], rows[3]["detail"]) == ("still running", "Stuck · QNH")
 
 
-def test_alarms_most_raised_first_and_calibration_without_the_dcp() -> None:
+def test_alarms_most_raised_first_and_every_component_with_its_calibration() -> None:
     ctx = context(_inputs())
     assert [r["raised"] for r in ctx["alarms"]["rows"]] == ["3", "2"]
     assert ctx["alarms"]["rows"][0]["place"] == "Runway 04 · DCP"
     assert ctx["alarms"]["rows"][1]["place"] == "Station"
     cal = ctx["calibration"]
-    assert [(r["type"], r["days"], r["certificate"]) for r in cal["rows"]] == [
-        ("ATRH", "−3", "validated 2025-11-09"),
-        ("BARO", "12", "pending"),
+    # the DCPs too (D:LAIK), and which components are laik operasi: one in process counts, an overdue one does not
+    assert [(r["type"], r["days"], r["certificate"], r["laik_label"]) for r in cal["rows"]] == [
+        ("DCP", "90", "fit, validated 2026-02-20", "✓ yes"),
+        ("ATRH", "−3", "validated 2025-11-09", "– no"),
+        ("DCP", "—", "—", "– no"),
+        ("BARO", "12", "pending", "✓ yes"),
     ]
-    assert dict((k, n) for k, _, n in cal["counts"]) == {"overdue": 1, "due_soon": 1, "unknown": 0, "ok": 0}
+    assert dict((k, n) for k, _, n in cal["counts"]) == {"overdue": 1, "due_soon": 1, "unknown": 1, "ok": 1}
+    assert cal["laik"] == "2 of 4 components fit for operation"
+    assert context(_inputs("id"))["calibration"]["laik"] == "2 dari 4 komponen laik operasi"
     q = ctx["quality"]
     assert [r["share"] for r in q["rows"]] == ["0.28", "0.09"]
     assert q["suspects"] == "2"

@@ -18,6 +18,8 @@ from simola.records import (
     check_place,
     check_removal,
     check_replacement,
+    laik_count,
+    laik_state,
     public_part,
     same_part_name,
 )
@@ -62,6 +64,9 @@ def test_status_follows_the_due_date_and_window() -> None:
         "days_left": None,
         "validated_on": None,
         "pending": False,
+        "result": None,
+        "state": "none",
+        "laik": False,
     }
     assert status(TODAY - timedelta(days=1)) == "overdue"  # overdue starts the day after the due date
     assert status(TODAY) == "due_soon"
@@ -76,9 +81,57 @@ def test_status_follows_the_due_date_and_window() -> None:
         "days_left": -4,
         "validated_on": None,
         "pending": True,  # done, certificate not validated yet
+        "result": None,
+        "state": "overdue",
+        "laik": False,
     }
     validated = calibration_status(TODAY + timedelta(days=90), last, TODAY, 30, last + timedelta(days=4))
     assert validated["status"] == "ok" and validated["pending"] is False
+
+
+def test_a_component_is_laik_operasi_as_agreed() -> None:
+    """FR-REG-005 [D:LAIK]: the latest calibration in date, and a certificate that does not say tidak laik."""
+    due, validated = date(2027, 10, 8), date(2027, 1, 12)
+    before, after = validated - timedelta(days=1), validated + timedelta(days=1)
+
+    assert laik_state(None, TODAY, None, None) == "none"
+    # from the calibration day on, while the certificate is in process
+    assert laik_state(due, date(2026, 10, 8), None, None) == "process"
+    assert laik_state(due, before, validated, "laik") == "process"
+    # the certificate counts from the day it was validated
+    assert laik_state(due, validated, validated, "laik") == "laik"
+    assert laik_state(due, before, validated, "tidak_laik") == "process"
+    assert laik_state(due, validated, validated, "tidak_laik") == "tidak_laik"
+    assert laik_state(due, due + timedelta(days=1), validated, "tidak_laik") == "tidak_laik"
+    # a certificate entered before v2.15 has no result: it does not say tidak laik
+    assert laik_state(due, after, validated, None) == "laik"
+    # the due day still counts, the day after does not
+    assert laik_state(due, due, validated, "laik") == "laik"
+    assert laik_state(due, due + timedelta(days=1), validated, "laik") == "overdue"
+    assert laik_state(due, due + timedelta(days=1), None, None) == "overdue"
+
+    states = [
+        calibration_status(due, date(2026, 10, 8), after, 30, v, r)
+        for v, r in (
+            (validated, "laik"),
+            (None, None),
+            (validated, "tidak_laik"),
+        )
+    ]
+    states += [
+        calibration_status(None, None, after, 30),
+        calibration_status(before, date(2026, 1, 1), after, 30),
+    ]
+    assert [s["laik"] for s in states] == [True, True, False, False, False]
+    assert laik_count(states) == {
+        "laik": 2,
+        "total": 5,
+        "n_laik": 1,
+        "n_process": 1,
+        "n_tidak_laik": 1,
+        "n_overdue": 1,
+        "n_none": 1,
+    }
 
 
 def _code(fn: Callable[..., object], *args: object) -> str | None:
@@ -106,6 +159,10 @@ def test_calibration_checks_as_the_prd_says() -> None:
     assert check_calibration(d, "Lab", None, 12, TODAY, d) == date(2027, 10, 1)  # validated the same day
     assert _code(check_calibration, d, "Lab", None, 12, TODAY, date(2026, 9, 30)) == "validated_before_date"
     assert _code(check_calibration, d, "Lab", None, 12, TODAY, TODAY + timedelta(days=1)) == "date_in_future"
+    # what the certificate says needs the day it was validated (D:LAIK)
+    assert check_calibration(d, "Lab", None, 12, TODAY, d, "tidak_laik") == date(2027, 10, 1)
+    assert _code(check_calibration, d, "Lab", None, 12, TODAY, None, "laik") == "validated_on_required"
+    assert _code(check_calibration, d, "Lab", None, 12, TODAY, d, "ok") == "invalid_result"
     assert _code(check_installed, TODAY + timedelta(days=1), TODAY) == "date_in_future"
     assert _code(check_installed, TODAY, TODAY) is None and _code(check_installed, None, TODAY) is None
 

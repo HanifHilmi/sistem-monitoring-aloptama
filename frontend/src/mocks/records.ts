@@ -4,14 +4,18 @@
 import type {
   Calibration,
   CalibrationDraft,
+  CalibrationResult,
+  CalibrationsDraft,
   CalibrationSummary,
   ComponentMeta,
   Part,
   PartDraft,
+  ResultsDraft,
   SiteMeta,
   StationMeta,
 } from '@/api/types'
 import { SYSTEM } from './data'
+import { counted, laikState } from '@/utils/calibration'
 import { addMonths } from '@/utils/time'
 import { usualParts } from '@/utils/parts'
 
@@ -81,8 +85,11 @@ const REPLACED: Record<string, { on: string; note: string }> = {
   '22:CEL:Blower': { on: '2025-09-02', note: 'Fan bearing noise.' },
 }
 
-/** days relative to today of [last calibration, next due]; absent: no record (unknown) */
-const CAL: Record<string, [number, number][]> = {
+/** days relative to today of [last calibration, next due], and a certificate that says something else than laik;
+ * absent: no record (unknown) */
+const CAL: Record<string, [number, number, (CalibrationResult | null)?][]> = {
+  '04:DCP': [[-60, 305]],
+  '22:DCP': [[-120, 245]],
   '04:ATRH': [
     [-358, 7],
     [-723, -358],
@@ -90,7 +97,7 @@ const CAL: Record<string, [number, number][]> = {
   'middle:ATRH': [[-200, 165]],
   '22:ATRH': [[-400, -35]],
   '04:BARO': [[-90, 275]],
-  'middle:BARO': [[-150, 215]],
+  'middle:BARO': [[-150, 215, 'tidak_laik']],
   '22:BARO': [[-344, 21]],
   '04:ANEM': [[-60, 305]],
   '22:ANEM': [[-61, 304]],
@@ -99,7 +106,7 @@ const CAL: Record<string, [number, number][]> = {
     [-369, -4],
     [-734, -369],
   ],
-  '04:PWX': [[-100, 265]],
+  '04:PWX': [[-100, 265, null]], // entered before the results were kept
   '22:PWX': [[-101, 264]],
   'middle:RAIN': [[-30, 335]],
   'middle:SOLR': [[-353, 12]],
@@ -163,7 +170,7 @@ function seed(now: number): State {
     const [site, type] = key.split(':') as [string, string]
     const comp = SYSTEM.sites.flatMap((x) => x.components.map((c) => ({ x, c })))
     const index = comp.findIndex(({ x, c }) => x.slug === site && c.type === type)
-    for (const [last, next] of [...list].reverse()) {
+    for (const [last, next, result = 'laik'] of [...list].reverse()) {
       const at = today + last * DAY
       calibrations.push({
         id: ++id,
@@ -180,6 +187,7 @@ function seed(now: number): State {
         interval_months: Math.round((next - last) / 30.4) === 12 ? 12 : null,
         // calibrations of the last two months still wait for their certificate
         validated_on: last >= -61 ? null : day(at + 4 * DAY),
+        result: last >= -61 ? null : result,
         notes: null,
         created_by: id % 3 ? 'andi' : 'budi',
         created_at: new Date(at + 6 * 3_600_000).toISOString(),
@@ -421,22 +429,31 @@ export function summary(site: string, type: string, now: number, window: number)
   const latest = calibrations(site, type)[0]
   if (!latest)
     return {
+      id: null,
       status: 'unknown',
       last: null,
       next_due: null,
       days_left: null,
       validated_on: null,
       pending: false,
+      result: null,
+      state: 'none',
+      laik: false,
     }
   const today = Math.floor(now / DAY) * DAY
+  const state = laikState(latest, day(now))
   const left = Math.round((Date.parse(`${latest.next_due}T00:00:00Z`) - today) / DAY)
   return {
+    id: latest.id,
     status: left < 0 ? 'overdue' : left <= window ? 'due_soon' : 'ok',
     last: latest.date,
     next_due: latest.next_due,
     days_left: left,
     validated_on: latest.validated_on,
     pending: latest.validated_on === null,
+    result: latest.result,
+    state,
+    laik: counted(state),
   }
 }
 
@@ -456,7 +473,47 @@ export function checkCalibration(d: CalibrationDraft, now: number): string | nul
     if (d.validated_on > day(now)) return 'date_in_future'
     if (d.validated_on < d.date) return 'validated_before_date'
   }
+  if (d.result && !d.validated_on) return 'validated_on_required'
   return null
+}
+
+/** One calibration of several components: a refusal code, or the records (POST /admin/calibrations/batch). */
+export function addCalibrations(
+  comps: { id: number; site: string; type: string }[],
+  d: CalibrationsDraft,
+  by: string,
+  now: number,
+): string | Calibration[] {
+  const one = { ...d, component_id: 0, part_id: null }
+  const code = checkCalibration(one, now)
+  if (code) return code
+  if (comps.some((c) => calibrations(c.site, c.type).some((x) => x.date === d.date)))
+    return 'already_recorded'
+  return comps.map((c) => addCalibration(c.site, c.type, { ...one, component_id: c.id }, by, now))
+}
+
+/** What several certificates say: a refusal code, or the records (POST /admin/calibrations/results). */
+export function addResults(d: ResultsDraft, by: string, now: number): string | Calibration[] {
+  const found = d.results.map((r) => ({ r, c: calibrationById(r.id) }))
+  for (const { c } of found) {
+    if (!c) return 'calibration_not_found'
+    if (c.validated_on) return 'already_validated'
+    if (d.validated_on > day(now)) return 'date_in_future'
+    if (d.validated_on < c.date) return 'validated_before_date'
+  }
+  return found.map(({ r, c }) =>
+    updateCalibration(
+      c!.id,
+      {
+        ...c!,
+        validated_on: d.validated_on,
+        result: r.result,
+        certificate: d.certificate || c!.certificate,
+      },
+      by,
+      now,
+    )!,
+  )
 }
 
 export function addCalibration(site: string, type: string, d: CalibrationDraft, by: string, now: number) {
@@ -472,6 +529,7 @@ export function addCalibration(site: string, type: string, d: CalibrationDraft, 
     next_due: d.next_due!,
     interval_months: d.interval_months ?? null,
     validated_on: d.validated_on || null,
+    result: d.result || null,
     notes: d.notes?.trim() || null,
     part_id: d.part_id ?? null,
     created_by: by,
@@ -493,6 +551,7 @@ export function updateCalibration(id: number, d: CalibrationDraft, by: string, n
     next_due: d.next_due!,
     interval_months: d.interval_months ?? null,
     validated_on: d.validated_on || null,
+    result: d.result || null,
     notes: d.notes?.trim() || null,
     part_id: d.part_id ?? null,
     updated_by: by,

@@ -63,7 +63,6 @@ const SAME_IN_BOTH = new Set([
   'jobs.log',
   'rules.form.min',
   'review.statusLabel',
-  'calibration.status.ok',
   'calibration.status.label',
   'records.meta.model',
   'records.sn',

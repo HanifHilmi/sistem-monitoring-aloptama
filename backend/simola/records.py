@@ -1,14 +1,16 @@
 """Station, site and sensor records, sensor parts, calibration status and the figure change trace (R2.5, R3.7).
 
 PRD FR-REG-004 (records; a sensor's parts with their own part and serial numbers, hidden from the public),
-FR-REG-005 (calibration history and a status derived on read: OK, due soon, overdue, unknown), FR-AUD-003 (which
-changes moved a component's figures). Parts never change a figure.
+FR-REG-005 (calibration history and, derived on read, a status: OK, due soon, overdue, unknown, and whether the
+component counts as laik operasi; for signed-in users only, D:LAIK), FR-AUD-003 (which changes moved a component's
+figures). Neither parts nor calibrations change a figure.
 """
 
 from __future__ import annotations
 
 import calendar
 import json
+from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -65,7 +67,7 @@ MAIN_PART = {
 DEFAULT_DUE_SOON_DAYS = 30
 CALIBRATION_COLUMNS = (
     "cr.id, cr.component_id, cr.date, cr.performed_by, cr.certificate, cr.next_due, cr.interval_months, "
-    "cr.validated_on, cr.notes, cr.part_id, cr.created_by, cr.created_at, cr.updated_by, cr.updated_at, "
+    "cr.validated_on, cr.result, cr.notes, cr.part_id, cr.created_by, cr.created_at, cr.updated_by, cr.updated_at, "
     "cp.role AS part_role, cp.serial_number AS part_serial"
 )
 CALIBRATION_FROM = "calibration_record cr LEFT JOIN component_part cp ON cp.id = cr.part_id"
@@ -76,9 +78,17 @@ CALIBRATION_AUDIT = (
     "next_due",
     "interval_months",
     "validated_on",
+    "result",
     "notes",
     "part_id",
 )
+# What the certificate says about the component (D:LAIK)
+LAIK = "laik"
+TIDAK_LAIK = "tidak_laik"
+RESULTS = (LAIK, TIDAK_LAIK)
+# The states of a component on a day; the first two count as laik operasi
+LAIK_STATES = ("laik", "process", "tidak_laik", "overdue", "none")
+COUNTED = ("laik", "process")
 
 
 class RecordError(ValueError):
@@ -95,12 +105,32 @@ def add_months(d: date, months: int) -> date:
     return date(year, month, min(d.day, calendar.monthrange(year, month)[1]))
 
 
+def laik_state(next_due: date | None, day: date, validated_on: date | None, result: str | None) -> str:
+    """Whether a component is laik operasi on ``day``, from its latest calibration up to that day (FR-REG-005,
+    D:LAIK). Its certificate counts from the day it was validated: tidak laik stops the count from then on, and
+    until then the calibration counts while its certificate is in process."""
+    if next_due is None:
+        return "none"
+    known = validated_on is not None and validated_on <= day
+    if known and result == TIDAK_LAIK:
+        return "tidak_laik"
+    if day > next_due:
+        return "overdue"
+    return "laik" if known else "process"
+
+
 def calibration_status(
-    next_due: date | None, last: date | None, today: date, window: int, validated_on: date | None = None
+    next_due: date | None,
+    last: date | None,
+    today: date,
+    window: int,
+    validated_on: date | None = None,
+    result: str | None = None,
 ) -> dict[str, Any]:
     """FR-REG-005: overdue once the due date has passed, due soon within ``window`` days, otherwise OK; unknown
     without a record. Dates are UTC. ``pending``: the latest calibration was done but its certificate is not
-    validated yet (it does not change the status)."""
+    validated yet (it does not change the status). ``state`` and ``laik``: see ``laik_state``."""
+    state = laik_state(next_due, today, validated_on, result)
     if next_due is None:
         return {
             "status": "unknown",
@@ -109,6 +139,9 @@ def calibration_status(
             "days_left": None,
             "validated_on": None,
             "pending": False,
+            "result": None,
+            "state": state,
+            "laik": False,
         }
     left = (next_due - today).days
     status = "overdue" if left < 0 else "due_soon" if left <= window else "ok"
@@ -119,6 +152,19 @@ def calibration_status(
         "days_left": left,
         "validated_on": validated_on,
         "pending": validated_on is None,
+        "result": result,
+        "state": state,
+        "laik": state in COUNTED,
+    }
+
+
+def laik_count(calibrations: Iterable[dict[str, Any]]) -> dict[str, int]:
+    """How many components count as laik operasi, of how many, and how many are in each state."""
+    states = [c["state"] for c in calibrations]
+    return {
+        "laik": sum(s in COUNTED for s in states),
+        "total": len(states),
+        **{f"n_{s}": states.count(s) for s in LAIK_STATES},
     }
 
 
@@ -129,9 +175,11 @@ def check_calibration(
     interval_months: int | None,
     today: date,
     validated_on: date | None = None,
+    result: str | None = None,
 ) -> date:
     """The next due date (from the interval when given), or RecordError with the screens' code (PRD §9.5). The
-    certificate's validation date is optional (pending), but not before the calibration or in the future."""
+    certificate's validation date is optional (pending), but not before the calibration or in the future. Its
+    result (laik or tidak laik) needs that date."""
     if when > today:
         raise RecordError("date_in_future")
     if not (performed_by or "").strip():
@@ -149,6 +197,11 @@ def check_calibration(
             raise RecordError("date_in_future")
         if validated_on < when:
             raise RecordError("validated_before_date")
+    if result is not None:
+        if result not in RESULTS:
+            raise RecordError("invalid_result")
+        if validated_on is None:
+            raise RecordError("validated_on_required")
     return next_due
 
 
@@ -207,25 +260,24 @@ async def summaries(
     """Calibration status of each component from its latest record that was not removed.
 
     ``as_at``: the status as it stood on ``today`` (the monthly report, for a past month): only records dated on
-    or before that day count, and a certificate validated later was still pending then.
+    or before that day count, and a certificate validated later was still pending then, its result unknown.
     """
     rows = await conn.execute(
         text(f"""
         SELECT DISTINCT ON (component_id) component_id, date, next_due,
-               CASE WHEN :as_at AND validated_on > :today THEN NULL ELSE validated_on END
+               CASE WHEN :as_at AND validated_on > :today THEN NULL ELSE validated_on END,
+               CASE WHEN :as_at AND validated_on > :today THEN NULL ELSE result END, id
         FROM calibration_record
         WHERE removed_at IS NULL AND component_id = ANY(:ids) {"AND date <= :today" if as_at else ""}
         ORDER BY component_id, date DESC, id DESC
     """),
         {"ids": component_ids, "as_at": as_at, "today": today},
     )
-    latest = {int(r[0]): (r[1], r[2], r[3]) for r in rows}
-    return {
-        cid: calibration_status(latest[cid][1], latest[cid][0], today, window, latest[cid][2])
-        if cid in latest
-        else calibration_status(None, None, today, window)
-        for cid in component_ids
+    latest = {
+        int(r[0]): calibration_status(r[2], r[1], today, window, r[3], r[4]) | {"id": int(r[5])} for r in rows
     }
+    none = calibration_status(None, None, today, window) | {"id": None}
+    return {cid: latest.get(cid) or dict(none) for cid in component_ids}
 
 
 async def component_meta(conn: AsyncConnection, component_ids: list[int]) -> dict[int, dict[str, Any]]:
@@ -303,14 +355,15 @@ async def part_row(conn: AsyncConnection, part_id: int, *, lock: bool = False) -
 
 
 async def assets(conn: AsyncConnection, system: System, *, full: bool, today: date) -> dict[str, Any]:
-    """What the site pages show: the station, sites and sensors with their installed parts and calibration
-    status (FR-REG-004/005). Part and serial numbers are for signed-in users."""
+    """What the site pages show: the station, sites and sensors with their installed parts (FR-REG-004). For
+    signed-in users (``full``) also part and serial numbers and all calibration information: the public answer
+    holds nothing about calibrations, not even that there is something to see (FR-REG-005, D:LAIK)."""
     comps = [(s, c) for s in system.sites for c in s.components]
     ids = [c.id for _, c in comps]
-    window = await due_soon_days(conn)
     metas = await component_meta(conn, ids)
     parts = await parts_of(conn, ids)
-    cal = await summaries(conn, ids, today, window)
+    window = await due_soon_days(conn) if full else 0
+    cal = await summaries(conn, ids, today, window) if full else {}
     sites = await site_meta(conn, system)
     return {
         "station": await station_meta(conn, system),
@@ -320,30 +373,32 @@ async def assets(conn: AsyncConnection, system: System, *, full: bool, today: da
                 "site": s.slug,
                 "type": c.type_code,
                 "meta": metas.get(c.id, {}),
-                "calibration": cal[c.id],
                 "parts": [public_part(p, full=full) for p in parts[c.id]],
             }
+            | ({"calibration": cal[c.id]} if full else {})
             for s, c in comps
         ],
-        "due_soon_days": window,
-    }
+    } | ({"due_soon_days": window} if full else {})
 
 
 async def calibration_on(conn: AsyncConnection, system: System, day: date) -> dict[str, Any]:
-    """Every sensor's calibration status on ``day`` (UTC), for the monthly report (FR-EXP-001 item 8)."""
+    """Every component's calibration status and laik operasi on ``day`` (UTC), with the count, for the monthly
+    report (FR-EXP-001 item 8)."""
     comps = [(s, c) for s in system.sites for c in s.components]
     window = await due_soon_days(conn)
     cal = await summaries(conn, [c.id for _, c in comps], day, window, as_at=True)
     return {
         "as_of": day,
         "due_soon_days": window,
+        "laik": laik_count(cal.values()),
         "components": [{"site": s.slug, "type": c.type_code, "calibration": cal[c.id]} for s, c in comps],
     }
 
 
 async def overdue_problems(conn: AsyncConnection, system: System, today: date) -> list[dict[str, Any]]:
-    """Problems panel: one minor item per sensor whose calibration is overdue (FR-DSH-010)."""
-    comps = [(s, c) for s in system.sites for c in s.components if not c.is_dcp]
+    """Problems panel, signed-in users only: one minor item per component whose calibration is overdue
+    (FR-DSH-010, D:LAIK)."""
+    comps = [(s, c) for s in system.sites for c in s.components]
     cal = await summaries(conn, [c.id for _, c in comps], today, await due_soon_days(conn))
     return [
         {
@@ -469,9 +524,9 @@ async def add_calibration(
         await conn.execute(
             text("""
         INSERT INTO calibration_record (component_id, date, performed_by, certificate, next_due, interval_months,
-                                        validated_on, notes, part_id, created_by)
-        VALUES (:c, :date, :performed_by, :certificate, :next_due, :interval_months, :validated_on, :notes,
-                :part_id, :by)
+                                        validated_on, result, notes, part_id, created_by)
+        VALUES (:c, :date, :performed_by, :certificate, :next_due, :interval_months, :validated_on, :result,
+                :notes, :part_id, :by)
         RETURNING id
     """),
             {**{k: d.get(k) for k in CALIBRATION_AUDIT}, "c": comp.id, "by": actor},
@@ -488,6 +543,54 @@ async def add_calibration(
         after={"component": where(system, comp), **audit_view(row)},
         source_ip=source_ip,
     )
+    return row
+
+
+async def calibrated_on(conn: AsyncConnection, component_id: int, day: date) -> bool:
+    """The component already has a calibration on that date."""
+    found = await conn.scalar(
+        text("""
+        SELECT 1 FROM calibration_record WHERE component_id = :c AND date = :d AND removed_at IS NULL LIMIT 1
+    """),
+        {"c": component_id, "d": day},
+    )
+    return found is not None
+
+
+async def save_calibration(
+    conn: AsyncConnection,
+    system: System,
+    comp: Component,
+    old: dict[str, Any],
+    d: dict[str, Any],
+    *,
+    actor: str,
+    source_ip: str | None = None,
+) -> dict[str, Any]:
+    """Replaces a calibration already checked with ``check_calibration``; audited when anything changed."""
+    await conn.execute(
+        text("""
+        UPDATE calibration_record SET date = :date, performed_by = :performed_by, certificate = :certificate,
+               next_due = :next_due, interval_months = :interval_months, validated_on = :validated_on,
+               result = :result, notes = :notes, part_id = :part_id, updated_by = :by, updated_at = now()
+        WHERE id = :id
+    """),
+        {**{k: d[k] for k in CALIBRATION_AUDIT}, "by": actor, "id": old["id"]},
+    )
+    row = await calibration_row(conn, old["id"])
+    assert row is not None
+    before, after = audit.diff(audit_view(old), audit_view(row))
+    if after:
+        await audit.record(
+            conn,
+            "calibration_changed",
+            actor=actor,
+            entity_type="calibration",
+            entity_id=str(old["id"]),
+            before={"component": where(system, comp), **before},
+            after=after,
+            source_ip=source_ip,
+        )
     return row
 
 

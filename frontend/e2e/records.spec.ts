@@ -7,29 +7,33 @@ test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: never changes records
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-async function overdueCount(page: Page, t: (key: string) => string): Promise<number> {
-  const button = page
-    .getByRole('group', { name: t('calibration.filter') })
-    .getByRole('button', { name: new RegExp(`^${escape(t('calibration.status.overdue'))}`) })
-  return Number((await button.textContent())?.match(/\d+/)?.[0])
-}
+/** The components on the calibration board in a state (D:LAIK): laik, process, tidak_laik, overdue or none. */
+const tiles = (page: Page, state?: string) =>
+  page.locator(`[data-testid="calibration-tile"]${state ? `[data-state="${state}"]` : ''}`)
+const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+/** How many count as laik operasi: "13/21" → 13 */
+const laik = async (page: Page) => Number((await page.getByTestId('laik-count').innerText()).split('/')[0])
 
 test.describe('Records and calibration', () => {
-  test('an Admin records a calibration and the sensor is no longer overdue', async ({ page, t }) => {
+  test('the board counts what is laik operasi, DCPs included', async ({ page, t }) => {
     await page.goto('/login?next=/admin/calibration')
     await signIn(page, t)
-    const rows = page.getByTestId('calibration-row')
-    await expect(rows.first()).toBeVisible()
-    await expect(rows.first().getByTestId('calibration-chip')).toContainText(/\d/) // overdue first
-    const name = (await rows.first().locator('span').first().innerText()).split('\n')[0]!.trim()
-    const before = await overdueCount(page, t)
-    expect(before).toBeGreaterThan(0)
+    await expect(tiles(page)).toHaveCount(21)
+    await expect(page.getByTestId('laik-count')).toHaveText(/\/21$/)
+    expect(await laik(page)).toBe(
+      (await tiles(page, 'laik').count()) + (await tiles(page, 'process').count()),
+    )
+    await expect(tiles(page, 'tidak_laik').first()).toContainText(t('calibration.laik.tile.tidak_laik'))
     await expectNoPageScroll(page)
+  })
 
-    await rows
-      .first()
-      .getByRole('button', { name: t('calibration.record') })
-      .click()
+  test('an Admin records a calibration and the sensor counts again', async ({ page, t }) => {
+    await page.goto('/login?next=/admin/calibration')
+    await signIn(page, t)
+    await expect(tiles(page, 'overdue').first()).toBeVisible()
+    const overdue = await tiles(page, 'overdue').count()
+    const before = await laik(page)
+    await tiles(page, 'overdue').first().click()
     const d = page.getByRole('dialog')
     await expect(d.getByTestId('calibration-history')).toBeVisible()
     await d.getByRole('button', { name: t('calibration.record') }).click()
@@ -39,27 +43,68 @@ test.describe('Records and calibration', () => {
     await d.getByRole('button', { name: t('calibration.save') }).click()
     await expect(d.getByTestId('calibration-history')).toContainText('CAL/2026/0412')
     await page.keyboard.press('Escape')
-    await expect.poll(() => overdueCount(page, t)).toBe(before - 1)
-    await expect(rows.filter({ hasText: name }).getByTestId('calibration-chip')).toContainText(
-      t('calibration.chip.ok'),
-    )
+    await expect(tiles(page, 'overdue')).toHaveCount(overdue - 1)
+    expect(await laik(page)).toBe(before + 1)
   })
 
-  test('a calibration is marked "certificate pending" until its validation date is entered', async ({
+  test('one calibration of a whole site is recorded at once', async ({ page, t }) => {
+    await page.goto('/login?next=/admin/calibration')
+    await signIn(page, t)
+    await page.getByRole('button', { name: t('calibration.record') }).click()
+    const d = page.getByRole('dialog')
+    const save = d.locator('button[type="submit"]')
+    await expect(save).toBeDisabled() // nothing chosen
+    const middle = d.getByRole('group', { name: 'Runway Middle' })
+    await middle.getByRole('button').first().click() // choose all 7
+    await expect(middle.locator('[aria-pressed="true"]')).toHaveCount(7)
+    await d.getByLabel(t('calibration.performedBy')).fill('BMKG')
+    await expect(d.getByTestId('laik-after')).toBeVisible()
+    await expect(save).toContainText('7')
+    await save.click()
+    await expect(d).toHaveCount(0)
+    const site = page.getByRole('region', { name: 'Runway Middle' })
+    await expect(site.locator('[data-state="process"]')).toHaveCount(7) // in process: they all count
+    await expect(site).toContainText('7/7')
+  })
+
+  test('the results of certificates are entered together; tidak laik stops the count', async ({
     page,
     t,
   }) => {
     await page.goto('/login?next=/admin/calibration')
     await signIn(page, t)
-    const pending = page
-      .getByTestId('calibration-row')
-      .filter({ has: page.getByTestId('certificate-pending') })
-    await expect(pending.first()).toBeVisible()
-    const before = await pending.count()
-    await pending
-      .first()
-      .getByRole('button', { name: t('calibration.record') })
+    await expect(tiles(page, 'process').first()).toBeVisible()
+    const before = { laik: await laik(page), process: await tiles(page, 'process').count() }
+    const unfit = await tiles(page, 'tidak_laik').count()
+    await page.getByRole('button', { name: new RegExp(escape(t('calibration.results.title'))) }).click()
+    const d = page.getByRole('dialog')
+    const lines = d.getByTestId('result-line')
+    const n = await lines.count()
+    expect(n).toBeGreaterThan(1)
+    await d.getByRole('button', { name: new RegExp(escape(t('calibration.results.allLaik'))) }).click()
+    await lines
+      .last()
+      .getByRole('button', { name: new RegExp(escape(t('calibration.result.tidak_laik'))) })
       .click()
+    const save = d.locator('button[type="submit"]')
+    await expect(d.getByText(t('records.error.validated_on_required'))).toBeVisible()
+    await expect(save).toBeDisabled()
+    const validated = d.getByLabel(t('calibration.validatedOn'))
+    await validated.fill('2000-01-01') // before the calibration: refused
+    await expect(d.getByText(t('records.error.validated_before_date'))).toBeVisible()
+    await validated.fill(day(0))
+    await expect(d.getByTestId('laik-after')).toContainText(String(before.laik - 1))
+    await save.click()
+    await expect(d).toHaveCount(0)
+    await expect(tiles(page, 'process')).toHaveCount(before.process - n)
+    await expect(tiles(page, 'tidak_laik')).toHaveCount(unfit + 1)
+    expect(await laik(page)).toBe(before.laik - 1)
+  })
+
+  test('a certificate in process gets its result on the component too', async ({ page, t }) => {
+    await page.goto('/login?next=/admin/calibration')
+    await signIn(page, t)
+    await tiles(page, 'process').first().click()
     const d = page.getByRole('dialog')
     const history = d.getByTestId('calibration-history')
     await expect(history).toContainText(t('calibration.pending'))
@@ -67,32 +112,50 @@ test.describe('Records and calibration', () => {
       .getByRole('button', { name: t('flags.edit') })
       .first()
       .click()
+    const save = d.getByRole('button', { name: t('calibration.save') })
     const field = d.getByLabel(t('calibration.validatedOn'))
     const calibrated = (await field.getAttribute('min'))!
-    await field.fill('2000-01-01') // before the calibration: refused
-    await expect(d.getByText(t('records.error.validated_before_date'))).toBeVisible()
     await field.fill(calibrated)
-    await d.getByRole('button', { name: t('calibration.save') }).click()
+    await expect(d.getByText(t('records.error.result_required'))).toBeVisible()
+    await expect(save).toBeDisabled()
+    await d
+      .getByRole('group', { name: t('calibration.result.label') })
+      .getByRole('button', { name: new RegExp(`${escape(t('calibration.result.laik'))}$`) })
+      .first()
+      .click()
+    await save.click()
     await expect(history).toContainText(t('calibration.validated').replace('{date}', calibrated))
-    await page.keyboard.press('Escape')
-    await expect(pending).toHaveCount(before - 1)
+    await expect(d.getByTestId('calibration-result').first()).toContainText(t('calibration.result.laik'))
   })
 
   test('a calibration in the future is refused before it is sent', async ({ page, t }) => {
     await page.goto('/login?next=/admin/calibration')
     await signIn(page, t)
-    await page
-      .getByTestId('calibration-row')
-      .first()
-      .getByRole('button', { name: t('calibration.record') })
-      .click()
+    await tiles(page).first().click()
     const d = page.getByRole('dialog')
     await d.getByRole('button', { name: t('calibration.record') }).click()
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)
-    await d.getByLabel(t('calibration.date')).fill(tomorrow)
+    await d.getByLabel(t('calibration.date')).fill(day(1))
     await d.getByLabel(t('calibration.performedBy')).fill('Calibration lab')
     await expect(d.getByText(t('records.error.date_in_future'))).toBeVisible()
     await expect(d.getByRole('button', { name: t('calibration.save') })).toBeDisabled()
+  })
+
+  test('the public sees nothing about calibrations (D:LAIK)', async ({ page, t, lang }) => {
+    const words = lang === 'id' ? /kalibrasi|laik operasi/i : /calibrat|fit for operation/i
+    for (const path of ['/', BOARD, site('22')]) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await expect(page.locator('.animate-pulse')).toHaveCount(0)
+      await expect(page.locator('main')).not.toContainText(words)
+    }
+    const cel = page.getByRole('region', { name: 'Ceilometer' })
+    await cel.getByRole('button', { name: t('records.details') }).click()
+    await expect(cel.getByTestId('sensor-details')).toBeVisible()
+    await expect(cel).not.toContainText(words)
+    const problems = page.getByRole('button', { name: t('problems.open') }).first()
+    await problems.click()
+    await expect(page.getByRole('dialog')).toBeVisible()
+    await expect(page.getByRole('dialog')).not.toContainText(words)
   })
 
   test('the public sees a sensor’s parts without their serial numbers; signed-in users see them', async ({
@@ -102,7 +165,7 @@ test.describe('Records and calibration', () => {
     const sn = t('records.sn').split('{')[0]!.trim()
     await page.goto(site('22'))
     let cel = page.getByRole('region', { name: 'Ceilometer' })
-    await expect(cel.getByTestId('calibration-chip')).toBeVisible()
+    await expect(cel.getByTestId('calibration-chip')).toHaveCount(0) // signed-in users only (D:LAIK)
     await cel.getByRole('button', { name: t('records.details') }).click()
     await expect(cel.getByTestId('sensor-details')).toBeVisible()
     await expect(cel.getByTestId('sensor-parts')).toContainText('CL31')
@@ -113,12 +176,14 @@ test.describe('Records and calibration', () => {
     await page.goto(`/login?next=${encodeURIComponent(site('22'))}`)
     await signIn(page, t)
     cel = page.getByRole('region', { name: 'Ceilometer' })
+    await expect(cel.getByTestId('calibration-chip')).toBeVisible()
     await cel.getByRole('button', { name: t('records.details') }).click()
     await expect(cel.getByTestId('sensor-parts')).toContainText(sn)
   })
 
-  test('an overdue calibration is a Problems item for everyone', async ({ page, t }) => {
-    await page.goto(BOARD)
+  test('an overdue calibration is a Problems item for signed-in users', async ({ page, t }) => {
+    await page.goto(`/login?next=${encodeURIComponent(BOARD)}`)
+    await signIn(page, t, 'siti')
     await page
       .getByRole('button', { name: t('problems.open') })
       .first()

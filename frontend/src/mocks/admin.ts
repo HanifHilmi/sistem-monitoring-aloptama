@@ -6,6 +6,7 @@ import type {
   Assets,
   Availability,
   CalibrationDraft,
+  CalibrationsDraft,
   ComponentMeta,
   PartDraft,
   PartReplacement,
@@ -15,6 +16,7 @@ import type {
   MandatoryPreview,
   MandatoryType,
   Problem,
+  ResultsDraft,
   SiteMeta,
   TraceEvent,
 } from '@/api/types'
@@ -483,12 +485,24 @@ export function adminRoute(
     const d = { ...(b as unknown as CalibrationDraft) }
     const c = components(window, now).find((x) => x.id === d.component_id)
     if (!c) return problem(404, 'component_not_found')
-    if (c.is_dcp) return problem(422, 'dcp_not_calibrated')
     if (d.part_id != null && !c.parts.some((x) => x.id === d.part_id))
       return problem(422, 'part_not_installed')
     const code = rec.checkCalibration(d, now)
     if (code) return problem(422, code)
     return done(json(rec.addCalibration(c.site, c.type, d, user, now), 201))
+  }
+  if (path === '/admin/calibrations/batch' && method === 'POST') {
+    const d = { ...(b as unknown as CalibrationsDraft) }
+    const comps = components(window, now).filter((x) => d.component_ids.includes(x.id))
+    if (!comps.length || comps.length !== d.component_ids.length) return problem(404, 'component_not_found')
+    const saved = rec.addCalibrations(comps, d, user, now)
+    if (typeof saved === 'string') return problem(saved === 'already_recorded' ? 409 : 422, saved)
+    return done(json(saved, 201))
+  }
+  if (path === '/admin/calibrations/results' && method === 'POST') {
+    const saved = rec.addResults(b as unknown as ResultsDraft, user, now)
+    if (typeof saved === 'string') return problem(saved === 'already_validated' ? 409 : 422, saved)
+    return done(json(saved))
   }
   const calm = path.match(/^\/admin\/calibrations\/(\d+)$/)
   if (calm) {
@@ -540,7 +554,8 @@ export function adminRoute(
 // ------------------------------------------------------------------------------- R2.5: public records and trace
 const calibrationWindow = (now: number) => load(now).settings.calibration_due_soon_days ?? 30
 
-/** GET /systems/{code}/assets: serial and part numbers only for signed-in users (OPEN-13). */
+/** GET /systems/{code}/assets: serial and part numbers (OPEN-13) and calibrations (D:LAIK) only for signed-in
+ * users. */
 export function assets(full: boolean, now: number): Assets {
   const window = calibrationWindow(now)
   return {
@@ -551,20 +566,20 @@ export function assets(full: boolean, now: number): Assets {
         site: x.slug,
         type: c.type,
         meta: rec.componentMeta(x.slug, c.type),
-        calibration: rec.summary(x.slug, c.type, now, window),
+        ...(full && { calibration: rec.summary(x.slug, c.type, now, window) }),
         parts: rec.parts(x.slug, c.type, full),
       })),
     ),
-    due_soon_days: window,
+    ...(full && { due_soon_days: window }),
   }
 }
 
-/** Problems: one minor item per sensor whose calibration is overdue (FR-DSH-010). */
-export function calibrationProblems(now: number): Problem[] {
+/** Problems: one minor item per component whose calibration is overdue, for signed-in users (FR-DSH-010, D:LAIK). */
+export function calibrationProblems(now: number, signedIn: boolean): Problem[] {
+  if (!signedIn) return []
   const window = calibrationWindow(now)
   return SYSTEM.sites.flatMap((x) =>
     x.components
-      .filter((c) => !c.is_dcp)
       .map((c) => ({ x, c, cal: rec.summary(x.slug, c.type, now, window) }))
       .filter(({ cal }) => cal.status === 'overdue')
       .map(({ x, c, cal }) => ({

@@ -87,6 +87,10 @@ describe('calibrationCounts', () => {
     days_left,
     validated_on: null,
     pending: false,
+    id: null,
+    result: null,
+    state: 'none' as const,
+    laik: false,
   })
   const assets = {
     components: [
@@ -97,17 +101,21 @@ describe('calibrationCounts', () => {
       { site: 'b', type: 'RAIN', calibration: cal('overdue', '2026-10-01', -39) },
     ],
   } as unknown as Assets
-  it('counts sensors by status, leaves DCPs out and finds the next due date still ahead', () => {
-    expect(calibrationCounts(assets, INFO)).toEqual({
+  it('counts every component by status, DCPs included, and finds the next due date still ahead', () => {
+    expect(calibrationCounts(assets)).toEqual({
       overdue: 1,
       due_soon: 1,
       ok: 1,
-      unknown: 0,
+      unknown: 2,
       next: { date: '2026-11-20', days: 11, sensors: 1 },
     })
   })
+  it('counts nothing in the public answer, which has no calibrations', () => {
+    const pub = { components: [{ site: 'a', type: 'ATRH' }] } as unknown as Assets
+    expect(calibrationCounts(pub)).toEqual({ overdue: 0, due_soon: 0, ok: 0, unknown: 0, next: null })
+  })
   it('adds two systems together, joining sensors due on the same day', () => {
-    const a = calibrationCounts(assets, INFO)
+    const a = calibrationCounts(assets)
     const b = {
       overdue: 0,
       due_soon: 2,
@@ -119,7 +127,7 @@ describe('calibrationCounts', () => {
       overdue: 1,
       due_soon: 3,
       ok: 6,
-      unknown: 1,
+      unknown: 3,
       next: { date: '2026-11-20', days: 11, sensors: 3 },
     })
     expect(addCounts(b, { ...b, next: null }).next).toEqual(b.next)

@@ -22,7 +22,8 @@ Requirements: [`PRD.md`](PRD.md) (approved; v1.9). Decisions: [`QUESTIONS.md`](Q
   sensor that slowly drifts from the other sites is a warning. Confirmed detections and flags take minutes out of the figures, and
   every change is recomputed and audited.
 - **Records.** Station, site and sensor records; each sensor's parts with their own part and serial numbers and
-  replacement history; in-service periods; calibrations with due dates.
+  replacement history; in-service periods; calibrations with due dates and certificate results, and how many
+  components are laik operasi (signed-in users only).
 - **Screens.** Dashboard, a board per system (month by day), site pages, sensor charts, a minute drill-down,
   outage breakdowns, the Problems panel, a health page, alarms, reports, data quality and the definitions of every
   figure. Indonesian and English; system, site, sensor and parameter names and aviation weather terms stay in
@@ -34,8 +35,8 @@ Requirements: [`PRD.md`](PRD.md) (approved; v1.9). Decisions: [`QUESTIONS.md`](Q
 
 | Role | Sees |
 |---|---|
-| Public (no account) | Dashboards, figures, sensor charts, METAR / MET REPORT / TAF, definitions, data-quality summary. No AWOS alarms (not even their count), addresses, serial numbers or suspect detections |
-| Viewer (station head) | Also AWOS alarms, the health page, serial and part numbers, suspect detections, CSV exports and the monthly PDF |
+| Public (no account) | Dashboards, figures, sensor charts, METAR / MET REPORT / TAF, definitions, data-quality summary. No AWOS alarms (not even their count), addresses, serial numbers, calibration information or suspect detections |
+| Viewer (station head) | Also AWOS alarms, the health page, serial and part numbers, calibrations and laik operasi, suspect detections, CSV exports and the monthly PDF |
 | Admin (technicians) | Also the Admin area: users, audit log, jobs, settings, mandatory fields, records, sensor parts and calibration, flags, validity rules, review queue, alarm mapping. A chooser at the top of the Admin menu names the system being changed (only AWOS CAT. III so far) |
 
 The server checks the role on every request; the full route list is in

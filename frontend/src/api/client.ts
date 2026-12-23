@@ -16,6 +16,7 @@ import type {
   Assets,
   Calibration,
   CalibrationDraft,
+  CalibrationsDraft,
   ComponentMeta,
   Part,
   PartDraft,
@@ -40,6 +41,7 @@ import type {
   JobDetail,
   Rule,
   RuleChange,
+  ResultsDraft,
   RuleDraft,
   RuleDryRun,
   RuleVersion,
@@ -179,7 +181,7 @@ export const api = {
   /** Detections touching a scope in a period: confirmed for everyone, suspect and rejected for signed-in users. */
   detections: (code: string, from: Date, to: Date, scope?: string) =>
     get<Detection[]>(`/systems/${encodeURIComponent(code)}/detections`, { ...period(from, to), scope }),
-  /** Station, site and sensor records with calibration status (serial and part numbers for signed-in users). */
+  /** Station, site and sensor records (serial and part numbers and calibrations for signed-in users only). */
   assets: (code: string) => get<Assets>(`/systems/${encodeURIComponent(code)}/assets`),
   /** Changes that moved a scope's figures in a period (signed-in users). */
   trace: (code: string, scope: string, from: Date, to: Date) =>
@@ -321,6 +323,10 @@ export const api = {
     send<ComponentMeta>('PUT', `/admin/components/${id}/meta`, meta),
   calibrations: (componentId: number) => get<Calibration[]>(`/admin/components/${componentId}/calibrations`),
   addCalibration: (draft: CalibrationDraft) => send<Calibration>('POST', '/admin/calibrations', draft),
+  /** the same calibration for several components, and what several certificates say: all are saved, or none */
+  addCalibrations: (draft: CalibrationsDraft) =>
+    send<Calibration[]>('POST', '/admin/calibrations/batch', draft),
+  addResults: (draft: ResultsDraft) => send<Calibration[]>('POST', '/admin/calibrations/results', draft),
   updateCalibration: (id: number, draft: CalibrationDraft) =>
     send<Calibration>('PATCH', `/admin/calibrations/${id}`, draft),
   removeCalibration: (id: number) => send<{ removed: number }>('DELETE', `/admin/calibrations/${id}`),

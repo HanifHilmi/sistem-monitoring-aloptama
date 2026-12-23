@@ -120,31 +120,46 @@ On 2026-11-20 (migration 0012) each sensor's existing details became its first p
 Lightning detector). An RVR's record described the whole visibility sensor, so it became "Visibility sensor":
 rename it (*Edit*) to the unit that carries that serial number, and add the others.
 
-## Calibration (Admin → Calibration, or a sensor's Calibration tab)
+## Calibration and laik operasi (Admin → Calibration, or a component's Calibration tab)
 
-Each sensor's calibrations: date (UTC, not in the future), performed by, certificate number, the date the
-certificate was validated, notes, and the next due date, given as a date or as an interval of 1–120 months
-(31 January + 1 month = 28 or 29 February). The status comes from the **latest** record and is worked out when a
-page is opened, so it moves on by itself:
+Everything on this page is for signed-in users: the public sees no calibration date, status, certificate, count
+or overdue item (PRD v2.15, D:LAIK).
 
-| Status | When |
-|---|---|
-| OK | due later than the "due soon" window |
-| Due soon | due within the window (Settings), the due day included |
-| Overdue | from the day after the due date; also a **minor** Problems item, which everyone sees |
-| Unknown | no record yet |
+Every component is calibrated, DCPs and loggers included. A record holds the date (UTC, not in the future),
+performed by, certificate number, the date the certificate was validated, **the result written on the certificate
+(laik or tidak laik)**, notes, and the next due date, given as a date or as an interval of 1–120 months
+(31 January + 1 month = 28 or 29 February).
 
-**Certificate pending:** leave the validation date empty while the certificate is still being validated. The
-sensor then shows "certificate pending" next to its status (calibration list, registry, site pages); enter the
-date when the document is validated. It cannot be before the calibration date. The next due date still counts
-from the calibration date.
+**Laik operasi** is worked out from the **latest** record, for any day:
+
+| Shown as | When | Counts as laik operasi |
+|---|---|---|
+| laik, certificate validated | in date, the certificate is validated and does not say tidak laik | yes |
+| laik, certificate in process | in date, the certificate is not validated yet | yes |
+| tidak laik | the certificate says so, from the day it was validated | no |
+| overdue | from the day after the due date; also a **minor** Problems item for signed-in users | no |
+| no record yet | never calibrated | no |
+
+A certificate validated before the results were kept (before v2.15) has no result; it counts as laik. "Due soon"
+(the window is in Settings, the due day included) is only a warning: the component still counts.
+
+The page shows the count of the system chosen in the Admin menu, then every component per site with a line from
+its calibration to its due date and a mark for today. Click a component for its history.
+
+- **Record a calibration** (*Catat kalibrasi*): choose one component, several, or a whole site. The same date,
+  due date, performed by and certificate go to each of them, and nothing is saved if one is refused. A component
+  that already has a calibration on that date is refused, so pressing twice adds nothing.
+- **Enter certificate results** (*Isi hasil sertifikat*): for calibrations still in process, grouped by date.
+  Enter the validation date and, per component, laik or tidak laik as the certificate says; *all laik* fills
+  them at once. What stays "in process" is not changed.
+- Both forms say what the count becomes before you save.
 
 **Part calibrated** (R3.7): a calibration can name the part its certificate covers (one of the sensor's installed
-parts; a new calibration offers the last calibration's part). The status stays per sensor. Calibrations recorded
-before 2026-11-20 name no part.
+parts; a new calibration offers the last calibration's part). The status stays per component. Calibrations
+recorded before 2026-11-20 name no part, and neither do those recorded for several components at once.
 
-DCPs are not calibrated. Records can be corrected or removed; a removed record leaves the history (the status falls
-back to the one before it) but stays in the database and the audit log (PRD §9.6).
+Records can be corrected or removed; a removed record leaves the history (the status falls back to the one before
+it) but stays in the database and the audit log (PRD §9.6). Every change is in the audit log.
 
 Signed-in users also see, in the board's component panel and the day view, **what changed this component's
 figures** in the period: flags on it, decisions on its detections, mandatory-field and in-service changes, and
@@ -160,8 +175,8 @@ parts and calibrations from a JSON file, for example what the station already kn
                    "parts": [{"role": "Thermohygrometer", "model": "…", "serial_number": "…"},
                              {"role": "MARS", "serial_number": "…"}]}],
  "calibrations": [{"site": "04", "type": "ATRH", "date": "2025-12-27", "performed_by": "…",
-                   "interval_months": 12, "validated_on": "2025-12-31", "notes": "…",
-                   "part": "Thermohygrometer"}]}
+                   "interval_months": 12, "validated_on": "2025-12-31", "result": "laik",
+                   "notes": "…", "part": "Thermohygrometer"}]}
 ```
 
 - Every entry is checked with the same rules as the screens first; one refusal stops the import and nothing is
@@ -169,7 +184,8 @@ parts and calibrations from a JSON file, for example what the station already kn
 - A component entry changes only the fields it names. A part entry updates the installed part of that name, or
   adds it; replacements are made in the screens. The older form, with `manufacturer`, `model`, `part_number`,
   `serial_number` and `firmware` on the component, fills the sensor's main part.
-- A calibration's `part` names an installed part. A calibration is skipped when the sensor already has one on
+- A calibration's `part` names an installed part; its `result` (`laik` or `tidak_laik`) needs `validated_on`, and
+  is left out when the certificate is in process. A calibration is skipped when the component already has one on
   that date, so running the same file twice adds nothing.
 - Every change is in the audit log under `--actor`, like a change made in the screens. Records never change a
   figure, so nothing is recomputed.
@@ -356,8 +372,8 @@ itself (FR-ING-010): after the R3.2 deploy, start one reprocess job with only *r
 - Eight pages: the cover with the month's headline figures and a sign-off box, the KPI summary, sites and
   sensors, the month day by day (chart, table and the colour grid), the longest outages, alarms, data quality,
   calibration, and how the figures are calculated. Every figure is the dashboard's for the same month.
-- Calibration is shown as it stood on the month's last day, so making a past month's report again gives the same
-  pages. A month that is still running says up to when it counts; days before the data starts say "no data
+- Calibration is shown as it stood on the month's last day, with how many components were laik operasi on that
+  day, so making a past month's report again gives the same pages unless a record was added or corrected since. A month that is still running says up to when it counts; days before the data starts say "no data
   coverage".
 - Only one report is drawn at a time on the whole server: a second request in the same seconds is told to try
   again in a minute. Reports and CSV files together count toward the ten files a minute.

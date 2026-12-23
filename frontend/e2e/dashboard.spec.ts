@@ -13,9 +13,9 @@ test.describe('Dashboard and system menu', () => {
     await expect(month.getByText(/\d{1,3}[.,]\d{2}/).first()).toBeVisible()
     await expect(month.getByTestId('strip-sla').first()).toBeVisible()
     await expect(panel.getByTestId('site-card')).toHaveCount(3)
-    // public cards only: alarms and the monthly report are for signed-in users
+    // public cards only: calibration, alarms and the monthly report are for signed-in users
     await expect(page.getByTestId('card-outages')).toBeVisible()
-    await expect(page.getByTestId('card-calibration')).toBeVisible()
+    await expect(page.getByTestId('card-calibration')).toHaveCount(0)
     await expect(page.getByTestId('card-alarms')).toHaveCount(0)
     await expect(page.getByTestId('card-report')).toHaveCount(0)
     await expectNoPageScroll(page)
@@ -41,11 +41,15 @@ test.describe('Dashboard and system menu', () => {
     await expect(page).toHaveURL(new RegExp(`${site('22')}(\\?.*)?$`))
   })
 
-  test('signed-in users also see the AWOS alarms and last month’s report', async ({ page, t }) => {
+  test('signed-in users also see calibration, the AWOS alarms and last month’s report', async ({
+    page,
+    t,
+  }) => {
     test.skip(!hasAccount(), 'needs SIMOLA_E2E_USER and SIMOLA_E2E_PASSWORD on a deployed site')
     await page.goto('/login')
     await signIn(page, t, 'siti')
     await page.waitForURL((u) => u.pathname === '/')
+    await expect(page.getByTestId('card-laik').getByRole('listitem').first()).toContainText(/\d+\/\d+/)
     const alarms = page.getByTestId('card-alarms')
     await expect(alarms).toContainText(t('alarms.title'))
     // one link per system: WIDN's first, then WIDB's (Post-MVP A)

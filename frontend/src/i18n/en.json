@@ -381,7 +381,7 @@
       "open": "Open these 7 days on the board"
     },
     "calibrationCard": {
-      "next": "Next due {date}: {n} sensor, in {days} days | Next due {date}: {n} sensors, in {days} days",
+      "next": "Next due {date}: {n} component, in {days} days | Next due {date}: {n} components, in {days} days",
       "none": "No due date on record yet.",
       "open": "Calibration list"
     },
@@ -887,7 +887,6 @@
     "notYet": "Not yet in service (from {time})",
     "out": "Out of service since {time}",
     "edit": "Edit period",
-    "dcp": "follows its site",
     "dcpHint": "The DCP has no in-service period of its own.",
     "later": "Metadata (models, serial numbers) and calibration are added to this page in a later phase (R2.5).",
     "explain": "Leave a date empty for no limit. Times are UTC.",
@@ -1217,23 +1216,23 @@
   },
   "calibration": {
     "title": "Calibration",
-    "subtitle": "Every sensor by when its calibration falls due: overdue first, then due soon, unknown and OK. The status comes from the latest record.",
+    "subtitle": "Every component's latest calibration, and whether the component counts as fit for operation (laik operasi).",
     "chip": {
       "overdue": "Overdue by {n} day | Overdue by {n} days",
       "dueSoon": "Due in {n} day | Due in {n} days",
       "dueToday": "Due today",
-      "ok": "Calibration OK",
-      "unknown": "No calibration on record"
+      "ok": "Fit for operation",
+      "unknown": "No calibration on record",
+      "tidakLaik": "Not fit"
     },
     "status": {
       "overdue": "Overdue",
       "due_soon": "Due soon",
-      "ok": "OK",
+      "ok": "In date",
       "unknown": "Unknown",
       "label": "Status"
     },
     "nextDue": "Next due {date}",
-    "dcp": "A DCP is not calibrated: it only collects the sensors' data.",
     "record": "Record a calibration",
     "edit": "Edit calibration",
     "date": "Calibration date (UTC)",
@@ -1252,19 +1251,66 @@
     "remove": "Remove",
     "filter": "Calibration",
     "all": "All",
-    "noneWithStatus": "No sensors with this calibration status.",
-    "last": "Last calibration",
-    "windowNote": "\"Due soon\" means within the window set in Admin → Settings (30 days by default).",
+    "noneWithStatus": "No components with this calibration status.",
     "validatedOn": "Certificate validated on (UTC)",
     "validatedHint": "Leave empty while the certificate is pending.",
     "validated": "Certificate validated {date}",
     "pending": "Certificate pending",
     "pendingHint": "The calibration was done; its certificate is not validated yet.",
-    "pendingShort": "Pending"
+    "pendingShort": "Pending",
+    "laik": {
+      "title": "Fit for operation",
+      "today": "Fit for operation today",
+      "state": {
+        "laik": "fit, certificate validated",
+        "process": "fit, certificate in process",
+        "tidak_laik": "not fit",
+        "overdue": "overdue",
+        "none": "no record yet"
+      },
+      "rule": "A component is fit for operation while its latest calibration is in date and its certificate does not say otherwise, also while that certificate is still in process.",
+      "tile": {
+        "process": "in process",
+        "tidak_laik": "not fit",
+        "overdue": "overdue by {n} day | overdue by {n} days",
+        "dueSoon": "{n} day left | {n} days left",
+        "dueToday": "due today",
+        "none": "no record yet"
+      },
+      "trackNote": "Line: from the calibration date to the due date; the upright mark is today. Click a component for its history and changes.",
+      "after": "After saving, {n} of {total} components are fit for operation (now {before}).",
+      "same": "After saving, {n} of {total} components are fit for operation (no change)."
+    },
+    "result": {
+      "label": "Result on the certificate",
+      "process": "in process",
+      "laik": "fit",
+      "tidak_laik": "not fit",
+      "missing": "result not entered",
+      "hint": "While the certificate is in process, the component still counts as fit for operation. Fit and not fit need the validation date."
+    },
+    "results": {
+      "title": "Enter certificate results",
+      "subtitle": "Calibration {date} · {n} component in process | Calibration {date} · {n} components in process",
+      "which": "Calibration date",
+      "certificate": "Certificate number (optional)",
+      "certificateHint": "the same for all that are chosen",
+      "allLaik": "All fit",
+      "save": "Save results | Save {n} result | Save {n} results",
+      "none": "No certificate is still in process.",
+      "keep": "Those left \"in process\" do not change."
+    },
+    "batch": {
+      "subtitle": "For one component or several at once",
+      "components": "Components · {n} chosen",
+      "all": "Choose all {n}",
+      "clear": "Clear the choice",
+      "save": "Save calibrations | Save {n} calibration | Save {n} calibrations"
+    }
   },
   "records": {
     "title": "Registry and records",
-    "subtitle": "The station, its sites and each sensor: what is installed, its calibration and its in-service period. Calibration status is shown on the site pages; serial and part numbers only to signed-in users.",
+    "subtitle": "The station, its sites and each sensor: what is installed, its calibration and its in-service period. Calibrations, serial numbers and part numbers are for signed-in users only.",
     "tabs": "Sensor sections",
     "tab": {
       "details": "Details",
@@ -1283,7 +1329,8 @@
       "notes": "Notes",
       "last_calibration": "Last calibration",
       "next_due": "Calibration due",
-      "validated_on": "Certificate validated"
+      "validated_on": "Certificate validated",
+      "result": "Result on the certificate"
     },
     "serialHint": "Serial and part numbers are shown to signed-in users only.",
     "save": "Save",
@@ -1317,9 +1364,8 @@
       "invalid_number": "Use numbers only, with a dot for decimals.",
       "year_in_future": "The year cannot be in the future.",
       "invalid_wmo": "A WMO number is 5 digits.",
-      "dcp_not_calibrated": "A DCP is not calibrated.",
       "calibration_not_found": "This record no longer exists.",
-      "component_not_found": "This sensor no longer exists.",
+      "component_not_found": "This component no longer exists.",
       "validated_before_date": "The validation date cannot be before the calibration date.",
       "role_required": "Name the part.",
       "role_too_long": "The part's name is longer than 60 characters.",
@@ -1327,7 +1373,11 @@
       "installed_before_removed": "The new part cannot be installed before the old one was removed.",
       "part_already_removed": "This part was already removed.",
       "part_not_installed": "That part is not installed on this sensor.",
-      "part_not_found": "This part no longer exists."
+      "part_not_found": "This part no longer exists.",
+      "validated_on_required": "Give the date the certificate was validated for fit or not fit.",
+      "result_required": "Choose fit or not fit, or clear the validation date.",
+      "already_recorded": "One of the components already has a calibration on that date. Nothing was saved.",
+      "already_validated": "The result of one of the certificates was already entered. Reload this page; nothing was saved."
     },
     "pn": "P/N {pn}"
   },

@@ -219,7 +219,7 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         # 7 calibration
         "s_calibration": "Calibration",
         "calibration_intro": (
-            "Status on {date} (UTC), from each sensor's latest record up to that day. "
+            "Status on {date} (UTC), from each component's latest record up to that day. "
             '"Due soon" means within {n} days.'
         ),
         "site": "Site",
@@ -229,12 +229,22 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "certificate": "Certificate",
         "cal_overdue": "Overdue",
         "cal_due_soon": "Due soon",
-        "cal_ok": "OK",
+        "cal_ok": "In date",
         "cal_unknown": "Unknown",
         "days_left": "Days left",
         "validated": "validated {date}",
         "pending": "pending",
-        "dcp_note": "A DCP is not calibrated: it only collects the sensors' data.",
+        "component": "Component",
+        "laik": "Fit for operation",
+        "laik_count": "{n} of {total} components fit for operation",
+        "laik_yes": "✓ yes",
+        "laik_no": "– no",
+        "laik_note": (
+            "A component is fit for operation while its latest calibration is in date and its certificate does not "
+            "say otherwise, also while that certificate is still in process."
+        ),
+        "result_laik": "fit",
+        "result_tidak_laik": "not fit",
         # 8 definitions and sign-off
         "s_definitions": "How the figures are calculated",
         "definitions_version": "Definitions version {v}, in force from {date}, written down in {source}.",
@@ -417,7 +427,7 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "rule_spatial": "Antar-lokasi",
         "s_calibration": "Kalibrasi",
         "calibration_intro": (
-            "Status pada {date} (UTC), dari catatan terakhir setiap sensor sampai hari itu. "
+            "Status pada {date} (UTC), dari catatan terakhir setiap komponen sampai hari itu. "
             '"Segera jatuh tempo" berarti dalam {n} hari.'
         ),
         "site": "Lokasi",
@@ -427,12 +437,22 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "certificate": "Sertifikat",
         "cal_overdue": "Lewat jatuh tempo",
         "cal_due_soon": "Segera jatuh tempo",
-        "cal_ok": "OK",
+        "cal_ok": "Masih berlaku",
         "cal_unknown": "Tidak diketahui",
         "days_left": "Sisa hari",
         "validated": "divalidasi {date}",
         "pending": "dalam proses",
-        "dcp_note": "DCP tidak dikalibrasi: DCP hanya mengumpulkan data sensor.",
+        "component": "Komponen",
+        "laik": "Laik operasi",
+        "laik_count": "{n} dari {total} komponen laik operasi",
+        "laik_yes": "✓ ya",
+        "laik_no": "– tidak",
+        "laik_note": (
+            "Komponen laik operasi selama kalibrasi terakhirnya masih berlaku dan sertifikatnya tidak menyatakan "
+            "tidak laik, juga selama sertifikat itu masih dalam proses."
+        ),
+        "result_laik": "laik",
+        "result_tidak_laik": "tidak laik",
         "s_definitions": "Cara angka dihitung",
         "definitions_version": "Definisi versi {v}, berlaku sejak {date}, tertulis di {source}.",
         "def_sla": "menit dengan data dari CDP mana pun ÷ menit yang diharapkan × 100",

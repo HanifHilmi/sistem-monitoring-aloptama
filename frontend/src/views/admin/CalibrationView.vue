@@ -1,43 +1,70 @@
 <script setup lang="ts">
-import { partsSummary, sortParts, usualParts } from '@/utils/parts'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api } from '@/api/client'
-import { CALIBRATION_STATUSES, type CalibrationStatus, type ComponentRow } from '@/api/types'
+import { LAIK_STATES, type ComponentRow } from '@/api/types'
+import CalibrationBatch from '@/components/records/CalibrationBatch.vue'
+import CalibrationTile from '@/components/records/CalibrationTile.vue'
+import CertificateResults from '@/components/records/CertificateResults.vue'
 import ComponentPanel from '@/components/records/ComponentPanel.vue'
-import CalibrationChip from '@/components/records/CalibrationChip.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { useAdminSystem } from '@/stores/admin'
+import { laikCounts } from '@/utils/calibration'
+import { int } from '@/utils/format'
 
-// Calibration (FR-REG-005, J5): every sensor by when it falls due: overdue first, then due soon, unknown, OK.
-// Recording a calibration opens the sensor's calibration tab.
+// Calibration (FR-REG-005, J5, D:LAIK; approved from mockups on 2026-12-23): how many components are laik operasi
+// today, and every component of each site with its latest calibration. A component opens its history; one calibration
+// of several components and the results of many certificates are entered at once.
 const { t, locale } = useI18n()
 const systemCode = useAdminSystem()
 const lc = computed(() => locale.value as Locale)
 const loader = useLoader<ComponentRow[]>(() => api.components(systemCode))
 void loader.load()
+const today = new Date().toISOString().slice(0, 10)
 
-const ORDER: Record<CalibrationStatus, number> = { overdue: 0, due_soon: 1, unknown: 2, ok: 3 }
-const filter = ref<CalibrationStatus | ''>('')
-const rows = computed(() =>
-  (loader.data.value ?? [])
-    .filter((c) => !c.is_dcp && (!filter.value || c.calibration.status === filter.value))
-    .sort(
-      (a, b) =>
-        ORDER[a.calibration.status] - ORDER[b.calibration.status] ||
-        (a.calibration.next_due ?? '9999').localeCompare(b.calibration.next_due ?? '9999') ||
-        a.id - b.id,
-    ),
-)
-const counts = computed(() => {
-  const out = Object.fromEntries(CALIBRATION_STATUSES.map((s) => [s, 0])) as Record<CalibrationStatus, number>
-  for (const c of loader.data.value ?? []) if (!c.is_dcp) out[c.calibration.status]++
-  return out
+const rows = computed(() => loader.data.value ?? [])
+const count = computed(() => laikCounts(rows.value.map((c) => c.calibration)))
+const pending = computed(() => rows.value.filter((c) => c.calibration.pending).length)
+const sites = computed(() => {
+  const out = new Map<string, ComponentRow[]>()
+  for (const c of rows.value) out.set(c.site, [...(out.get(c.site) ?? []), c])
+  return [...out.values()].map((list) => ({
+    slug: list[0]!.site,
+    name: list[0]!.site_name,
+    list,
+    count: laikCounts(list.map((c) => c.calibration)),
+  }))
 })
-const open = ref<number | null>(null)
-const openRow = computed(() => loader.data.value?.find((c) => c.id === open.value) ?? null)
+const BAR = {
+  laik: 'bg-ok',
+  process: 'laik-process',
+  tidak_laik: 'bg-bad',
+  overdue: 'laik-overdue',
+  none: 'border border-line-strong bg-empty',
+}
+const bar = computed(() => LAIK_STATES.flatMap((s) => Array.from({ length: count.value.by[s] }, () => s)))
+
+type Panel = { kind: 'component'; id: number } | { kind: 'results' } | { kind: 'record' }
+const panel = ref<Panel | null>(null)
+const openRow = computed(() => {
+  const p = panel.value
+  return p?.kind === 'component' ? (rows.value.find((c) => c.id === p.id) ?? null) : null
+})
+const title = computed(() => {
+  if (panel.value?.kind === 'results') return t('calibration.results.title')
+  if (panel.value?.kind === 'record') return t('calibration.record')
+  return openRow.value?.name[lc.value] ?? ''
+})
+const subtitle = computed(() => {
+  if (panel.value?.kind === 'record') return t('calibration.batch.subtitle')
+  return openRow.value ? `${openRow.value.site_name[lc.value]} · ${openRow.value.type}` : undefined
+})
+async function saved() {
+  panel.value = null
+  await loader.load({ silent: true })
+}
 </script>
 
 <template>
@@ -47,76 +74,87 @@ const openRow = computed(() => loader.data.value?.find((c) => c.id === open.valu
       <p class="text-sm text-ink-2">{{ t('calibration.subtitle') }}</p>
     </header>
 
-    <div class="seg self-start" role="group" :aria-label="t('calibration.filter')">
-      <button type="button" :aria-pressed="filter === ''" @click="filter = ''">
-        {{ t('calibration.all') }}
-      </button>
-      <button
-        v-for="s in CALIBRATION_STATUSES"
-        :key="s"
-        type="button"
-        :aria-pressed="filter === s"
-        @click="filter = s"
-      >
-        {{ t(`calibration.status.${s}`) }} <span class="num text-ink-3">{{ counts[s] }}</span>
-      </button>
-    </div>
-
-    <p v-if="loader.error.value" class="text-sm text-warn" role="alert">{{ t('common.error') }}</p>
+    <p v-if="loader.error.value && !loader.data.value" class="text-sm text-warn" role="alert">
+      {{ t('common.error') }}
+      <button type="button" class="icon-btn" @click="loader.load()">{{ t('common.retry') }}</button>
+    </p>
     <div v-else-if="!loader.data.value" class="h-60 animate-pulse rounded-lg bg-sunken" aria-busy="true" />
-    <section
-      v-else
-      class="overflow-hidden rounded-lg border border-line bg-surface"
-      :aria-label="t('calibration.title')"
-    >
-      <div
-        class="hidden grid-cols-[minmax(0,1.6fr)_7rem_9rem_minmax(0,1fr)_auto] gap-3 border-b border-line bg-sunken/60 px-4 py-2 text-xs text-ink-3 md:grid"
+    <template v-else>
+      <section
+        class="flex flex-wrap items-center gap-x-7 gap-y-4 rounded-lg border border-line bg-surface p-4"
+        :aria-label="t('calibration.laik.title')"
       >
-        <span>{{ t('review.component') }}</span>
-        <span>{{ t('calibration.last') }}</span>
-        <span>{{ t('calibration.nextDueLabel') }}</span>
-        <span>{{ t('calibration.status.label') }}</span>
-        <span />
-      </div>
-      <ul>
-        <li
-          v-for="c in rows"
-          :key="c.id"
-          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2.5 last:border-0 md:grid-cols-[minmax(0,1.6fr)_7rem_9rem_minmax(0,1fr)_auto]"
-          data-testid="calibration-row"
-        >
-          <span class="min-w-0 text-sm">
-            {{ c.site_name[lc] }} · {{ c.name[lc] }}
-            <span class="num block text-xs text-ink-3">{{
-              partsSummary(sortParts(c.parts, usualParts(c.type))).model
-            }}</span>
-          </span>
-          <span class="num text-xs text-ink-2 max-md:hidden">{{ c.calibration.last ?? '—' }}</span>
-          <span
-            class="num text-xs max-md:hidden"
-            :class="c.calibration.status === 'overdue' ? 'text-bad' : ''"
-            >{{ c.calibration.next_due ?? '—' }}</span
+        <p class="flex flex-col gap-1">
+          <span class="text-xs text-ink-2">{{ t('calibration.laik.today') }}</span>
+          <span class="num text-4xl leading-none font-semibold" data-testid="laik-count"
+            >{{ int(count.laik, lc)
+            }}<span class="text-[1.375rem] text-ink-3">/{{ int(count.total, lc) }}</span></span
           >
-          <span class="max-md:col-start-1 max-md:row-start-2"
-            ><CalibrationChip :calibration="c.calibration"
-          /></span>
+        </p>
+        <div class="flex min-w-0 flex-[1_1_20rem] flex-col gap-2">
+          <div class="flex h-5.5 gap-[3px]" aria-hidden="true">
+            <span v-for="(s, i) in bar" :key="i" class="min-w-0 flex-1 rounded-sm" :class="BAR[s]" />
+          </div>
+          <ul class="flex flex-wrap gap-x-4 gap-y-1 text-[0.6875rem] text-ink-2" data-testid="laik-legend">
+            <li v-for="s in LAIK_STATES" :key="s" class="flex items-center gap-1.5">
+              <span class="h-2.5 w-3.5 rounded-sm" :class="BAR[s]" aria-hidden="true" />
+              {{ t(`calibration.laik.state.${s}`) }}
+              <strong class="num font-semibold text-ink">{{ int(count.by[s], lc) }}</strong>
+            </li>
+          </ul>
+        </div>
+        <div class="flex gap-2 max-sm:w-full max-sm:flex-wrap max-sm:*:flex-1">
           <button
+            v-if="pending"
             type="button"
-            class="btn py-1 text-xs max-md:col-start-2 max-md:row-span-2 max-md:row-start-1"
-            @click="open = c.id"
+            class="btn whitespace-nowrap"
+            @click="panel = { kind: 'results' }"
           >
+            {{ t('calibration.results.title') }} · <span class="num">{{ int(pending, lc) }}</span>
+          </button>
+          <button type="button" class="btn-primary whitespace-nowrap" @click="panel = { kind: 'record' }">
             {{ t('calibration.record') }}
           </button>
-        </li>
-      </ul>
-    </section>
-    <p class="text-xs text-ink-3">{{ t('calibration.windowNote') }}</p>
+        </div>
+      </section>
+
+      <div class="grid items-start gap-3.5" :class="sites.length > 1 ? 'xl:grid-cols-3' : ''">
+        <section
+          v-for="s in sites"
+          :key="s.slug"
+          class="flex flex-col gap-2.5 rounded-lg border border-line bg-surface p-3.5"
+          :aria-label="s.name[lc]"
+        >
+          <header class="flex items-baseline justify-between gap-3">
+            <h3 class="text-sm font-semibold">{{ s.name[lc] }}</h3>
+            <span class="num text-sm text-ink-2" :title="t('calibration.laik.title')"
+              >{{ int(s.count.laik, lc) }}/{{ int(s.count.total, lc) }}</span
+            >
+          </header>
+          <div
+            class="grid gap-1.5"
+            :class="sites.length > 1 ? 'md:max-xl:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'"
+          >
+            <CalibrationTile
+              v-for="c in s.list"
+              :key="c.id"
+              :component="c"
+              :today="today"
+              @click="panel = { kind: 'component', id: c.id }"
+            />
+          </div>
+        </section>
+      </div>
+      <p class="max-w-3xl text-xs text-ink-3">
+        {{ t('calibration.laik.rule') }} {{ t('calibration.laik.trackNote') }}
+      </p>
+    </template>
 
     <SidePanel
-      :open="openRow !== null"
-      :title="openRow ? openRow.name[lc] : ''"
-      :subtitle="openRow ? `${openRow.site_name[lc]} · ${openRow.type}` : undefined"
-      @close="open = null"
+      :open="panel !== null && (panel.kind !== 'component' || openRow !== null)"
+      :title="title"
+      :subtitle="subtitle"
+      @close="panel = null"
     >
       <ComponentPanel
         v-if="openRow"
@@ -125,6 +163,38 @@ const openRow = computed(() => loader.data.value?.find((c) => c.id === open.valu
         tab="calibration"
         @changed="loader.load({ silent: true })"
       />
+      <CertificateResults
+        v-else-if="panel?.kind === 'results'"
+        :rows="rows"
+        :today="today"
+        @saved="saved"
+        @cancel="panel = null"
+      />
+      <CalibrationBatch
+        v-else-if="panel?.kind === 'record'"
+        :rows="rows"
+        :today="today"
+        @saved="saved"
+        @cancel="panel = null"
+      />
     </SidePanel>
   </div>
 </template>
+
+<style scoped>
+/* counts, but its certificate is not there yet: the same green, hatched */
+.laik-process {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--s-ok) 0 3px,
+    color-mix(in srgb, var(--s-ok) 35%, transparent) 3px 7px
+  );
+}
+.laik-overdue {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--s-bad) 0 3px,
+    color-mix(in srgb, var(--s-bad) 35%, transparent) 3px 7px
+  );
+}
+</style>

@@ -36,13 +36,13 @@ const filter = ref<CalibrationStatus | ''>(
 )
 const counts = computed(() => {
   const out = Object.fromEntries(CALIBRATION_STATUSES.map((s) => [s, 0])) as Record<CalibrationStatus, number>
-  for (const c of loader.data.value ?? []) if (!c.is_dcp) out[c.calibration.status]++
+  for (const c of loader.data.value ?? []) out[c.calibration.status]++
   return out
 })
 const sites = computed(() => {
   const by = new Map<string, { site: string; name: ComponentRow['site_name']; rows: ComponentRow[] }>()
   for (const c of loader.data.value ?? []) {
-    if (filter.value && (c.is_dcp || c.calibration.status !== filter.value)) continue
+    if (filter.value && c.calibration.status !== filter.value) continue
     const g = by.get(c.site) ?? { site: c.site, name: c.site_name, rows: [] }
     g.rows.push(c)
     by.set(c.site, g)
@@ -194,10 +194,7 @@ const placeTitle = computed(() => {
               serviceText(c).text
             }}</span>
           </span>
-          <CalibrationChip v-if="!c.is_dcp" :calibration="c.calibration" />
-          <span v-else class="text-xs text-ink-3" :title="t('components.dcpHint')">{{
-            t('components.dcp')
-          }}</span>
+          <CalibrationChip :calibration="c.calibration" />
           <button type="button" class="btn py-1 text-xs" @click="open = { id: c.id, tab: 'details' }">
             {{ t('records.open') }}
           </button>

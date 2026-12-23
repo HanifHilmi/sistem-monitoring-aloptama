@@ -572,8 +572,6 @@ class _Builder:
         rows = []
         counts = dict.fromkeys(CAL_ORDER, 0)
         for x in c["components"]:
-            if x["type"] == "DCP":
-                continue
             cal = x["calibration"]
             status = cal["status"]
             counts[status] += 1
@@ -581,6 +579,11 @@ class _Builder:
             validated = as_date(cal.get("validated_on"))
             last = as_date(cal.get("last"))
             next_due = as_date(cal.get("next_due"))
+            certificate = (
+                w("validated", date=w.iso_day(validated)) if validated else w("pending") if last else "—"
+            )
+            if validated and cal.get("result"):
+                certificate = f"{w('result_' + cal['result'])}, {certificate}"
             rows.append(
                 {
                     "site": self.site_name(x["site"]),
@@ -591,15 +594,14 @@ class _Builder:
                     "status": status,
                     "status_label": w(f"cal_{status}"),
                     "days": w.integer(left) if left is not None else "—",
-                    "certificate": w("validated", date=w.iso_day(validated))
-                    if validated
-                    else w("pending")
-                    if last
-                    else "—",
+                    "laik": cal["laik"],
+                    "laik_label": w("laik_yes") if cal["laik"] else w("laik_no"),
+                    "certificate": certificate,
                 }
             )
         return {
             "intro": w("calibration_intro", date=w.day_long(as_of), n=w.integer(int(c["due_soon_days"]))),
+            "laik": w("laik_count", n=w.integer(c["laik"]["laik"]), total=w.integer(c["laik"]["total"])),
             "counts": [(s, w(f"cal_{s}"), counts[s]) for s in CAL_ORDER],
             "rows": rows,
         }

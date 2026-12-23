@@ -728,7 +728,6 @@ export const assets = (): Assets => ({
   },
   sites: [],
   components: [],
-  due_soon_days: 30,
 })
 export const noAlarms = (): ActiveAlarms => ({ window_hours: 24, active: [], not_cleared: [] })
 export const noAlarmHistory = (): AlarmPage => ({ total: 0, events: [], per_day: [] })

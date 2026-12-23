@@ -29,7 +29,7 @@ const info = ref<SystemInfo | null>(null)
 onMounted(async () => (info.value = await display.system(props.code)))
 
 const site = computed(() => info.value?.sites.find((s) => s.slug === props.slug) ?? null)
-// Records and calibration status (R2.5): serial and part numbers only reach signed-in users.
+// Records (R2.5): serial and part numbers and calibrations (D:LAIK) only reach signed-in users.
 const assets = ref<Assets | null>(null)
 onMounted(async () => {
   try {

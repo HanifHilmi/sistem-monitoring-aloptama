@@ -129,6 +129,7 @@ async def test_calibration_is_shown_as_it_stood_at_the_end_of_the_month(
             "next_due": "2021-01-10",
             "interval_months": None,
             "validated_on": "2020-02-01",
+            "result": "tidak_laik",
             "notes": "report test",
         }
         r = await admin.send("POST", "/api/v1/admin/calibrations", body)
@@ -155,8 +156,24 @@ async def test_calibration_is_shown_as_it_stood_at_the_end_of_the_month(
                 "days_left": (date(2021, 1, 10) - date(2020, 1, 31)).days,
                 "validated_on": None,
                 "pending": True,
+                "result": None,  # nobody knew it yet
+                "state": "process",
+                "laik": True,
+                "id": cal_id,
             }
             assert solr(february)["validated_on"] == date(2020, 2, 1)
+            # tidak laik stops the count from the day the certificate was validated (D:LAIK)
+            assert solr(february)["state"] == "tidak_laik" and solr(february)["laik"] is False
+            assert january["laik"] == {
+                "laik": 1,
+                "total": 21,
+                "n_laik": 0,
+                "n_process": 1,
+                "n_tidak_laik": 0,
+                "n_overdue": 0,
+                "n_none": 20,
+            }
+            assert february["laik"]["laik"] == 0 and february["laik"]["n_tidak_laik"] == 1
             assert january["as_of"] == date(2020, 1, 31) and january["due_soon_days"] >= 0
         finally:
             await admin.send("DELETE", f"/api/v1/admin/calibrations/{cal_id}")

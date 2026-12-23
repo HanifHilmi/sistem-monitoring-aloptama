@@ -106,20 +106,21 @@ const fieldDetections = (code: string) =>
 const suspects = computed(() => detections.value.filter((d) => d.status === 'suspect').length)
 const confirmed = computed(() => detections.value.filter((d) => d.status === 'confirmed').length)
 
-// ---- sensor details (R2.5): what is on record; serial and part numbers only for signed-in users ----
+// ---- sensor details (R2.5): what is on record; serial and part numbers and calibrations only for signed-in users
 const detailRows = computed(() => {
   const r = props.record
   if (!r) return []
   const m = r.meta
+  const cal = r.calibration
   const rows: { key: string; value: string }[] = [
     { key: 'sensor_type', value: m.sensor_type ?? '—' },
     { key: 'installed_on', value: m.installed_on ?? '—' },
-    { key: 'last_calibration', value: r.calibration.last ?? '—' },
-    ...(r.calibration.last
-      ? [{ key: 'validated_on', value: r.calibration.validated_on ?? t('calibration.pendingShort') }]
-      : []),
-    { key: 'next_due', value: r.calibration.next_due ?? '—' },
   ]
+  if (!cal) return rows
+  rows.push({ key: 'last_calibration', value: cal.last ?? '—' })
+  if (cal.last) rows.push({ key: 'validated_on', value: cal.validated_on ?? t('calibration.pendingShort') })
+  if (cal.result) rows.push({ key: 'result', value: t(`calibration.result.${cal.result}`) })
+  rows.push({ key: 'next_due', value: cal.next_due ?? '—' })
   return rows
 })
 // R3.7: the sensor's parts, in the usual order; numbers only for signed-in users (the public answer has none)
@@ -227,7 +228,7 @@ function stateShares(f: SeriesField) {
         data-testid="detection-chip"
         >{{ t('detections.chipConfirmed', { n: confirmed }, confirmed) }}</span
       >
-      <CalibrationChip v-if="record" :calibration="record.calibration" compact />
+      <CalibrationChip v-if="record?.calibration" :calibration="record.calibration" />
       <button
         v-if="record"
         type="button"

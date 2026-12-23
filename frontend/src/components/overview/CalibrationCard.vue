@@ -8,25 +8,27 @@ import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
 import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
-import { useDisplayStore } from '@/stores/display'
+import { laikCounts } from '@/utils/calibration'
 import { int } from '@/utils/format'
 import { addCounts, calibrationCounts, type CalibrationCounts } from '@/utils/overview'
 
-// Every sensor by its calibration status (FR-REG-005), as the site pages show it, and the next date one falls due.
+// How many components of each system are laik operasi today (D:LAIK), every component by its calibration status
+// (FR-REG-005), and the next date one falls due. Signed-in users only.
 const props = defineProps<{ systems: SystemSummary[] }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
-const display = useDisplayStore()
 const auth = useAuthStore()
 
 const data = useLoader(async () => {
   const each = await Promise.all(
     props.systems.map(async (s) => {
-      const [assets, info] = await Promise.all([api.assets(s.code), display.system(s.code).catch(() => null)])
-      return calibrationCounts(assets, info)
+      const assets = await api.assets(s.code)
+      const laik = laikCounts(assets.components.flatMap((c) => c.calibration ?? []))
+      return { code: s.code, name: s.name, laik, counts: calibrationCounts(assets) }
     }),
   )
-  return each.reduce<CalibrationCounts>(addCounts, { overdue: 0, due_soon: 0, ok: 0, unknown: 0, next: null })
+  const none: CalibrationCounts = { overdue: 0, due_soon: 0, ok: 0, unknown: 0, next: null }
+  return { ...each.map((x) => x.counts).reduce(addCounts, none), systems: each.filter((x) => x.laik.total) }
 })
 usePolling(() => data.load({ silent: !!data.data.value }), 3_600_000)
 
@@ -63,6 +65,26 @@ const dateFmt = computed(
     </p>
     <div v-else-if="!data.data.value" class="h-24 animate-pulse rounded bg-sunken" aria-busy="true" />
     <template v-else>
+      <ul class="flex flex-col gap-1.5" :aria-label="t('calibration.laik.title')" data-testid="card-laik">
+        <li v-for="s in data.data.value.systems" :key="s.code" class="flex flex-col gap-1 text-[0.8125rem]">
+          <span class="flex justify-between gap-3">
+            <span class="min-w-0 truncate text-ink-2">{{ s.name[lc] }}</span>
+            <span class="num shrink-0"
+              >{{ t('calibration.laik.title') }}
+              <strong class="font-semibold"
+                >{{ int(s.laik.laik, lc) }}/{{ int(s.laik.total, lc) }}</strong
+              ></span
+            >
+          </span>
+          <span v-if="s.laik.by.tidak_laik" class="text-xs text-bad"
+            ><span aria-hidden="true">✕</span> {{ t('calibration.laik.state.tidak_laik') }}
+            <strong class="num">{{ int(s.laik.by.tidak_laik, lc) }}</strong></span
+          >
+          <span class="h-1.5 overflow-hidden rounded-full bg-empty" aria-hidden="true">
+            <span class="block h-full bg-ok" :style="{ width: `${(100 * s.laik.laik) / s.laik.total}%` }" />
+          </span>
+        </li>
+      </ul>
       <div class="grid grid-cols-4 gap-1.5">
         <p v-for="x in tiles" :key="x.key" class="flex flex-col rounded-md bg-sunken px-2 py-1.5">
           <span class="num text-lg font-semibold" :class="x.tone">{{ int(x.n, lc) }}</span>
@@ -85,7 +107,6 @@ const dateFmt = computed(
         }}
       </p>
       <p v-else class="text-[0.8125rem] text-ink-3">{{ t('overview.calibrationCard.none') }}</p>
-      <p class="text-[0.6875rem] text-ink-3">{{ t('calibration.dcp') }}</p>
       <RouterLink
         v-if="auth.isAdmin"
         to="/admin/calibration"

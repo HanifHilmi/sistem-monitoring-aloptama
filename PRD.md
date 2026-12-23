@@ -6,9 +6,9 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.14 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22) |
-| **Date** | 2026-12-22 |
+| **Version** | 2.15 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23) |
+| **Date** | 2026-12-23 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
 | **Related documents** | `ASSESSMENT.md` (existing-system assessment; private, not in the public repository) · [`QUESTIONS.md`](QUESTIONS.md) (Stage 3 decisions) |
@@ -44,6 +44,7 @@
 | 2.12 | 2026-12-22 | Product Owner (recorded by Claude) | **Lines written while the AWOS clock was wrong are left out** [D:CLK] (FR-ING-002, FR-ING-013, new E25). On 29 June 2026 both CDPs' clocks went back an hour at 14:00 for 26 minutes, so 14:01–14:26 were written as a second 13:01–13:26. The later line of a repeated minute counted, so they replaced the real 13:01–13:26. Now the first readings stay when the time jumps back more than 5 minutes onto minutes already read. The minutes the lines belong to stay missing: SIMOLA never changes a time in the file. Repeats of up to 5 minutes keep their later line, as before. In the year of files to 21 December 2026 it changes two days, 16 February and 29 June, and none of their figures. No requirement ID changes |
 | 2.13 | 2026-12-22 | Product Owner (recorded by Claude) | **The AWOS rain value `RA` is in tenths of a millimetre** [D:RA] (FR-REG-002, FR-ING-002, FR-DSH-008). SIMOLA read it as whole millimetres, as v2 did, so rain showed 10 times too high at WIDN and WIDB, on the sensor tiles and charts, in the 1-minute export and in the rule limits. Over 8,650 hours AWS Digi's rain gauge measured a ninth to a twelfth of WIDN's numbers (27 September 2026, 08:00 UTC, Middle: 682 against 71.0 mm), and the AWOS's own hourly and daily files write every value in tenths. WIDB has no second gauge to compare with; read as millimetres its year would be 18,011 mm. `RA` is also a running total that starts again at minute 01, so its name changes from "Rainfall" to "Rain since the full hour". The stored history is corrected by reading the CDP files again, not by dividing what is stored. The limits of the `RA` range rules are divided by 10. A reread of the minutes now also clears the stored rule statistics (FR-ING-010). No availability figure changes: they count whether a value is present. No requirement ID changes |
 | 2.14 | 2026-12-22 | Product Owner (recorded by Claude) | **A wrong AWOS clock no longer costs good lines once it is set right** [D:CLK] (FR-ING-002, E25). On 23 September 2025 WIDB's clock ran about seven hours ahead: 09:04–13:08 were written as 16:02–20:08. Then came one line dated 01:08, and from 13:09 the times were right again. v2.12's rule waited for the time to pass 20:08, so with the stray line it also left out 418 good lines and kept the wrong readings of 16:02–20:08 (1,019 minutes instead of 1,191). Now the wrong clock also ends when the time jumps ahead more than 5 minutes onto a minute not read yet. A shorter jump doesn't end it, because a line can be missing among the wrong ones. That day now loses only the stray line. Checked on every file up to 22 December 2026 (364 days of each WIDN CDP, 597 of WIDB): no other day changes. Unchanged: the first readings stay and no line is moved. v2.12 was never released. No requirement ID changes |
+| 2.15 | 2026-12-23 | Product Owner (recorded by Claude) | **Laik operasi: whether each component is fit for operation** [D:LAIK] (FR-REG-005). The calibration certificate says *laik* (fit) or *tidak laik* (not fit) for each component, so the result belongs to the calibration record and an Admin copies it from the certificate. A component counts as laik operasi while its latest calibration is in date and its certificate does not say tidak laik; it counts from the calibration day, also while the certificate is in process. **DCPs and loggers have calibrations too**, like every other component (until now SIMOLA refused them), so WIDN counts 21 components and AWS Digi 9. **All calibration information is for signed-in users only**: dates, due dates, certificates, results and counts, and the overdue items of the Problems panel, which the public saw until now. The calibration page is a board per site in place of a list; results of many certificates and calibrations of several components are entered at once; screens approved from mockups on 2026-12-23. LOGTEK will read the status with its own key (§11.7); how the two apps are connected is decided later. Changed: FR-REG-005, FR-DSH-001, FR-DSH-010, FR-EXP-001 (item 8), §5.4, §9.5, §11.7, U5. No requirement ID changes |
 
 ### 1.2 How to read this document
 
@@ -285,7 +286,8 @@ Decided roles: **Viewer** and **Admin** **[D:C3]**, plus the anonymous public **
 | View infrastructure details (IP addresses, share paths, health internals, ingestion diagnostics) | – | ✓ | ✓ |
 | View METAR / METREPORT / TAF | ✓ | ✓ | ✓ |
 | See whether each report was sent over AFTN, and a day's AFTN messages [D:AFTN-D5] | – | ✓ | ✓ |
-| View asset metadata: names, types, calibration status [P] | ✓ | ✓ | ✓ |
+| View asset metadata: names, types, parts [P] | ✓ | ✓ | ✓ |
+| View calibration information: dates, due dates, certificates, laik operasi and its count [D:LAIK] | – | ✓ | ✓ |
 | View serial and part numbers [D:OPEN-13] | – | ✓ | ✓ |
 | View suspect detections (unconfirmed) [D:OPEN-13] | – | ✓ | ✓ |
 | Export monthly PDF and CSV | – | ✓ | ✓ |
@@ -431,11 +433,26 @@ names stay in English in both languages (FR-L10N-001).
    is linked to it, and one audit entry holds both. Correcting a mistyped field is an edit, not a replacement.
    Parts never change a figure.
 
-**FR-REG-005 · Calibration records and status** — `Must · R2 · BO-2 · [D:A3]`
-Each component shall have a calibration history: date, performed by, reference/certificate number, next due date (or interval), notes, and optionally the part the certificate names (v1.5). Calibration status is derived: **OK**, **Due soon** (≤ 30 days to due, configurable [P]), **Overdue**, **Unknown** (no record).
+**FR-REG-005 · Calibration records, status and laik operasi** — `Must · R2, revised in v2.15 · BO-2 · [D:A3] [D:LAIK]`
+Each component, DCPs and loggers included, shall have a calibration history: date, performed by, reference/certificate number, next due date (or interval), the date its certificate was validated, the certificate's result, notes, and optionally the part the certificate names (v1.5). Calibration status is derived from the due date: **OK** (shown as "in date" since v2.15, because a component in date can still be tidak laik), **Due soon** (≤ 30 days to due, configurable [P]), **Overdue**, **Unknown** (no record).
+
+**Laik operasi** (fit for operation) [D:LAIK]. The calibration certificate says *laik* or *tidak laik* (not fit) for each component; an Admin copies that result, with the certificate's validation date. On a day `D`, the component's latest calibration dated on or before `D` decides:
+
+| On day `D` | Shown as | Counts as laik operasi |
+|---|---|:-:|
+| No calibration | no record | – |
+| Its certificate, validated on or before `D`, says tidak laik | tidak laik | – |
+| `D` is after its due date | overdue | – |
+| Its certificate is not validated yet | laik, certificate in process | ✓ |
+| Otherwise | laik | ✓ |
+
 1. Status is shown on site pages and in the registry list. The list can be filtered by status.
 2. Overdue components appear in the Problems panel (FR-DSH-010).
 3. Status uses UTC dates.
+4. A result needs the certificate's validation date. A validated certificate without a recorded result (those entered before v2.15) counts, because it does not say tidak laik.
+5. Tidak laik stops the count from the validation date; earlier days stay as they were. The next calibration counts again from its own day.
+6. All of this is for signed-in users only, or an app with its own key (§11.7). No public page or public API answer holds a calibration date, status, certificate, result or count.
+7. The calibration page shows how many of a system's components count today and each site's components with their dates. Results of many certificates, and one calibration of several components, can be entered at once: either all are saved or none.
 
 **FR-REG-006 · Component in-service periods** — `Must · R2 · BO-1 · [D:OPEN-17]`
 An Admin may set an in-service start and end for a component, for example when a sensor is removed, not yet installed, or being replaced. Minutes outside that window are excluded from its expected minutes, and its status shows "not in service".
@@ -803,7 +820,7 @@ Where a spatial rule has a drift limit, SIMOLA shall compare each site's daily a
 
 **FR-DSH-001 · Overview** — `Must · R1 · BO-2, BO-3 · [P]`
 The overview lists configured systems with headline status: SLA today and month-to-date, OLA month-to-date, and active problem count. It shows only configured systems, with no "coming soon" placeholders.
-Since v1.2 (dashboard approved by the Product Owner on 2026-11-09), each system has a panel with its current problems, its CDPs' data flow, the last data minute, the latest METAR, the month so far day by day (each day opens the system dashboard on that day) and every site's component status. Cards under the panels cover every system: the largest outages of the last 7 days and calibration status for everyone; active AWOS alarms and last month's report for Viewers and Admins. A new system adds a panel and its share of each card. AWS Digi's panel (v2.3) shows its two figures under the AWS names (§7.3.1), its server's data flow and contact, and its sensors' status; it has no reports or alarms [D:DIGI-D2] [D:DIGI-D10]. Its screens were approved from screenshots on 2026-12-11 (v2.5).
+Since v1.2 (dashboard approved by the Product Owner on 2026-11-09), each system has a panel with its current problems, its CDPs' data flow, the last data minute, the latest METAR, the month so far day by day (each day opens the system dashboard on that day) and every site's component status. Cards under the panels cover every system: the largest outages of the last 7 days for everyone; calibration status with the laik operasi count (v2.15) [D:LAIK], active AWOS alarms and last month's report for Viewers and Admins. A new system adds a panel and its share of each card. AWS Digi's panel (v2.3) shows its two figures under the AWS names (§7.3.1), its server's data flow and contact, and its sensors' status; it has no reports or alarms [D:DIGI-D2] [D:DIGI-D10]. Its screens were approved from screenshots on 2026-12-11 (v2.5).
 
 **FR-DSH-002 · System dashboard** — `Must · R1 · BO-1, BO-2 · [D:B3]`
 For the selected period, the dashboard shows SLA, per-node uptime, reachability (informational), OLA and pooled availability. Each figure can show its valid / expected / missing minutes. One period selector controls the whole page [P] (v2 had three independent pickers).
@@ -839,7 +856,7 @@ The site page has:
 - per-component availability for the selected period, with missing minutes;
 - sensor cards (FR-DSH-008);
 - active alarms for the site (FR-ALM-003, R3; Viewer and Admin only);
-- calibration status (R2).
+- calibration status and laik operasi (R2; Viewer and Admin only since v2.15 [D:LAIK]).
 
 **FR-DSH-008 · Sensor cards and charts** — `Must · R1 · BO-2 · [V]`
 Each component's fields are charted for a selectable window: presets from 1 h to 31 days, and custom ranges up to 31 days [P].
@@ -876,7 +893,7 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | No connection with a fetched CDP (WIDB, AWS Digi) [D:WIDB-T9] [D:DIGI-D7] | no successful fetch: "WIDB: no connection since *hh:mm*, possibly a power cut or an internet outage"; "AWS Digi: no connection since *hh:mm*, possibly a power cut at the server or a fault on the station LAN". From 15 min on, the system's screens say so (E18, E22) | Major after 1 h, Critical after 24 h |
 | Fetched CDP not producing data while it answers (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | > 6 min: "WIDB: no data since *hh:mm*, the AWOS answers"; "AWS Digi: no data since *hh:mm*, the server answers" | Critical |
 | Fetched CDP ingestion stale (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | lag > 8 min | Major |
-| Calibration overdue | any | Minor |
+| Calibration overdue (Viewer/Admin) [D:LAIK] | any | Minor |
 | Sensor drifting (Viewer/Admin) [D:DQ-D6] | FR-DQ-009: "RWY 04 QNH drifting: *−0.42 hPa* against the other sites", since the first of the 3 days | Minor |
 
 For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes. The same holds for AWS Digi, with the same 6 and 8 minutes: one pair of limits for every fetched system [D:DIGI-D7]. While the server refuses SIMOLA's sign-in, the first item reads "AWS Digi: sign-in refused since *hh:mm*", with the same severities (E24) [D:DIGI-P7].
@@ -980,7 +997,7 @@ For a system and a UTC calendar month, generate a PDF in Indonesian or English (
 5. Top outages: at least 10 longest intervals, with cause (FR-KPI-009).
 6. Alarm summary: counts by type, most frequent alarm names.
 7. Data-quality summary (FR-DQ-008).
-8. Calibration status table.
+8. Calibration status table, with each component's laik operasi and how many count [D:LAIK].
 9. AFTN, for systems that send AFTN: reports sent over AFTN, *x* of *y* (*p* %), and the longest run not sent (FR-RPT-005) [D:AFTN-D7]; messages sent from another CDP, if any [D:AFTN-D9].
 10. For a fetched CDP (WIDB, and AWS Digi's server): the periods without connection with their causes (FR-ING-017), and the minutes still waiting for data, if any [D:WIDB-P1] [D:DIGI-D6].
 
@@ -1251,7 +1268,7 @@ sequenceDiagram
 | Metric field | A measured value of a component | code, unit, type, scale, source slice per site | Confirmed [V] |
 | Mandatory-field rule | Which fields decide component validity | component type, field set, changed_by/at | Confirmed [D:B4a] |
 | Component part | A physical unit of a component (probe, transmitter, blower …), v1.5 | component, name, manufacturer, model, part number, serial number, firmware, installed on, removed on and reason, replaces | Confirmed (Product Owner, 2026-11-20) |
-| Calibration record | Calibration history | component, date, performer, reference, next due, part (optional) | Confirmed [D:A3]; fields proposed |
+| Calibration record | Calibration history | component, date, performer, reference, next due, validated on, result (laik / tidak laik), part (optional) | Confirmed [D:A3] [D:LAIK]; fields proposed |
 | CDP source record | One parsed minute from one CDP's file, per site | time, cdp, site, field values | Proposed (needed for [D:B5]) |
 | Merged minute record | The minute used for KPIs and charts | time, site, field values, source CDP, disagreement flag | Proposed |
 | CDP minute fact | Data flow and reachability per CDP per minute | time, cdp, data_flow, probes_attempted, probes_ok, rtt_min, last_error | Proposed (needed for [D:B2]) |
@@ -1358,7 +1375,7 @@ erDiagram
 | Text fields | Trimmed. A missing token becomes NULL. An empty value stays empty (healthy) |
 | Flags | `start < end`. Minute-aligned. At least one component. DCP not allowed. Reason required |
 | Validity rules | Parameters validated per type (e.g. min < max, stuck minutes ≥ 5, step, spike and spatial limits > 0, spike return 1–60 min; a second field from the same component; spatial only for a field three or more sites report) |
-| Calibration | Date not in the future. Next due date after the calibration date |
+| Calibration | Date not in the future. Next due date after the calibration date. Certificate validated between the calibration date and today. A result (laik / tidak laik) needs the validation date [D:LAIK] |
 | Users | Unique username (case-insensitive). Role ∈ {Viewer, Admin} |
 | Settings | Typed and range-checked (e.g. grace 0–30 min, thresholds 0–100 with good ≥ warning) |
 
@@ -1633,6 +1650,7 @@ Implements FR-AUTH-001…007. The mechanism [P]:
 | AWOS CAT.I Tambelan (WIDB) CDP | Read | HTTP GET from the AWOS web page, over SIMOLA's own Tailscale device (FR-ING-016) | Post-MVP A | [D:F4b] [D:WIDB-T5] |
 | AWS Digi server | Read | HTTP sign-in and GET of the day's history file from the server's web app over the station LAN, only the new bytes each minute (HTTP Range) (FR-ING-018). Not the WebSocket v1 used | Post-MVP B | [D:DIGI-D4] [D:DIGI-D5] |
 | AWS Lagoi / Pekan Arba, ARG | Subscribe | MQTT (BMKG broker, as in v1) | Post-MVP B, after AWS Digi | [O:02] |
+| LOGTEK (the technicians' checklist app) | Read by LOGTEK | HTTPS or HTTP inside the server, with LOGTEK's own key; not reachable from the internet. Always from production, never from staging (Product Owner, 2026-12-23). For a day up to today: each component's calibration date, due date, certificate result and whether it counts as laik operasi (FR-REG-005), worked out by SIMOLA. No serial or part numbers | After v2.15 | [D:LAIK]; the connection is open |
 
 ### 11.8 File and asset storage
 
@@ -1961,7 +1979,7 @@ A scripted load test (k6 or Locust [P]) against staging loaded with full history
 | U2 | Explain a dip in last month's OLA | Technician | Cause found through drill-down/outage list in ≤ 5 min [P] |
 | U3 | Review and confirm/reject suspects | Technician | Figures update; audit entry present |
 | U4 | Flag a maintenance period | Technician | Component figures reduced by exactly the flagged minutes |
-| U5 | Record calibration; see due/overdue status | Technician | Status correct |
+| U5 | Record calibration; see due/overdue status and laik operasi | Technician | Status and count correct |
 | U6 | Generate the monthly PDF (ID and EN) | Station head | Content complete and acceptable to the station head |
 | U7 | CSV exports | Technician | Opens in a spreadsheet; figures match |
 | U8 | Reprocess a day | Technician | Completes; no duplicates |

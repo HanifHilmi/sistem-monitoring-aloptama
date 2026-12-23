@@ -29,7 +29,7 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/api/v1/systems/{code}/minutes"): "public",
     ("GET", "/api/v1/systems/{code}/flags"): "public",  # note and author only for signed-in users
     ("GET", "/api/v1/systems/{code}/detections"): "public",  # suspect and rejected only for signed-in users
-    ("GET", "/api/v1/systems/{code}/assets"): "public",  # serial and part numbers only for signed-in users
+    ("GET", "/api/v1/systems/{code}/assets"): "public",  # numbers and calibrations only for signed-in users
     ("GET", "/api/v1/systems/{code}/trace"): "viewer",
     (
         "GET",
@@ -92,6 +92,8 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("PUT", "/api/v1/admin/components/{component_id}/meta"): "admin",
     ("GET", "/api/v1/admin/components/{component_id}/calibrations"): "admin",
     ("POST", "/api/v1/admin/calibrations"): "admin",
+    ("POST", "/api/v1/admin/calibrations/batch"): "admin",
+    ("POST", "/api/v1/admin/calibrations/results"): "admin",
     ("PATCH", "/api/v1/admin/calibrations/{cal_id}"): "admin",
     ("DELETE", "/api/v1/admin/calibrations/{cal_id}"): "admin",
     # R3.7: a sensor's parts (part and serial numbers, replacements)

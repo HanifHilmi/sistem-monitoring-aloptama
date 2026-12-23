@@ -17,6 +17,10 @@ describe('sample calibration status', () => {
       days_left: null,
       validated_on: null,
       pending: false,
+      id: null,
+      result: null,
+      state: 'none',
+      laik: false,
     })
   })
 
@@ -27,6 +31,7 @@ describe('sample calibration status', () => {
       certificate: null,
       notes: null,
       validated_on: null,
+      result: null,
       part_id: null,
     }
     const today = new Date(now).toISOString().slice(0, 10)
@@ -47,6 +52,7 @@ describe('sample calibration status', () => {
     expect(checkCalibration({ ...d, validated_on: '2026-01-30' }, now)).toBe('validated_before_date')
     expect(checkCalibration({ ...d, validated_on: future }, now)).toBe('date_in_future')
     expect(checkCalibration({ ...d, validated_on: '2026-02-04' }, now)).toBeNull()
+    expect(checkCalibration({ ...d, result: 'laik' }, now)).toBe('validated_on_required')
   })
 
   it('marks a calibration whose certificate is not validated yet as pending', () => {

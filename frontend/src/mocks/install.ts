@@ -224,7 +224,7 @@ function route(url: URL, method: string, body: unknown): Response {
         ...reports.aftnProblems(now, signedIn()),
         ...alarms.alarmProblems(now, signedIn()),
         ...driftProblems(now),
-        ...calibrationProblems(now),
+        ...calibrationProblems(now, signedIn()),
         // Pending suspect detections are for signed-in users only (PRD FR-DSH-010, OPEN-13).
         ...(signedIn() && pendingSuspects()
           ? [

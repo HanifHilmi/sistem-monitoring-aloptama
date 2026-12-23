@@ -5,8 +5,10 @@ import { RouterLink } from 'vue-router'
 import { api, ApiProblem } from '@/api/client'
 import type { Calibration, CalibrationDraft, ComponentMeta, ComponentRow, JobRow } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
-import { addMonths, formatUtc } from '@/utils/time'
+import { emptyForm, formBody, formIssue, type CalibrationForm } from '@/utils/calibration'
+import { formatUtc } from '@/utils/time'
 import CalibrationChip from './CalibrationChip.vue'
+import CalibrationFields from './CalibrationFields.vue'
 import PartsTab from './PartsTab.vue'
 
 // One sensor in the registry (FR-REG-004/005/006): its record, its parts (R3.7), its calibration history (status
@@ -57,39 +59,21 @@ async function saveMeta() {
 
 // ---- calibration (FR-REG-005) ------------------------------------------------------------------------
 const history = useLoader<Calibration[]>(() => api.calibrations(c.value.id))
-if (!c.value.is_dcp) void history.load()
+void history.load()
 const editing = ref<Calibration | 'new' | null>(null)
-const draft = reactive({
-  date: today,
-  performed_by: '',
-  certificate: '',
-  mode: 'interval' as 'interval' | 'date',
-  interval: 12,
-  next_due: '',
-  validated_on: '',
-  notes: '',
-  part: '' as number | '',
-})
+const draft = ref<CalibrationForm>(emptyForm(today))
 // R3.7: which installed part the certificate covers; the last calibration's part is the usual answer
+const part = ref<number | ''>('')
 const partChoices = computed(() => c.value.parts)
 function startNew() {
   const lastPart = history.data.value?.[0]?.part?.id
-  Object.assign(draft, {
-    date: today,
-    performed_by: '',
-    certificate: '',
-    mode: 'interval',
-    interval: 12,
-    next_due: '',
-    validated_on: '',
-    notes: '',
-    part: lastPart && partChoices.value.some((p) => p.id === lastPart) ? lastPart : '',
-  })
+  draft.value = emptyForm(today)
+  part.value = lastPart && partChoices.value.some((p) => p.id === lastPart) ? lastPart : ''
   editing.value = 'new'
   calError.value = null
 }
 function startEdit(r: Calibration) {
-  Object.assign(draft, {
+  draft.value = {
     date: r.date,
     performed_by: r.performed_by,
     certificate: r.certificate ?? '',
@@ -97,34 +81,22 @@ function startEdit(r: Calibration) {
     interval: r.interval_months ?? 12,
     next_due: r.next_due,
     validated_on: r.validated_on ?? '',
+    result: r.result ?? '',
     notes: r.notes ?? '',
-    part: r.part?.id ?? '',
-  })
+  }
+  part.value = r.part?.id ?? ''
   editing.value = r
   calError.value = null
 }
-const nextDue = computed(() =>
-  draft.mode === 'interval' && draft.date && Number.isInteger(draft.interval) && draft.interval > 0
-    ? addMonths(draft.date, draft.interval)
-    : draft.next_due,
+// a certificate entered before the results were kept may stay without one
+const withoutResult = computed(
+  () =>
+    editing.value !== null &&
+    editing.value !== 'new' &&
+    !!editing.value.validated_on &&
+    !editing.value.result,
 )
-const daysUntil = (date: string) =>
-  Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
-const calIssue = computed(() => {
-  if (!draft.date) return 'invalid_date'
-  if (draft.date > today) return 'date_in_future'
-  if (!draft.performed_by.trim()) return 'performed_by_required'
-  if (
-    draft.mode === 'interval' &&
-    !(Number.isInteger(draft.interval) && draft.interval >= 1 && draft.interval <= 120)
-  )
-    return 'invalid_interval'
-  if (!nextDue.value) return 'next_due_required'
-  if (nextDue.value <= draft.date) return 'next_due_before_date'
-  if (draft.validated_on && draft.validated_on > today) return 'date_in_future'
-  if (draft.validated_on && draft.validated_on < draft.date) return 'validated_before_date'
-  return null
-})
+const calIssue = computed(() => formIssue(draft.value, today, withoutResult.value))
 const calBusy = ref(false)
 const calError = ref<string | null>(null)
 const confirmRemove = ref<number | null>(null)
@@ -133,15 +105,9 @@ async function saveCal() {
   calBusy.value = true
   calError.value = null
   const body: CalibrationDraft = {
+    ...formBody(draft.value),
     component_id: c.value.id,
-    date: draft.date,
-    performed_by: draft.performed_by.trim(),
-    certificate: draft.certificate.trim() || null,
-    next_due: draft.mode === 'date' ? draft.next_due : null,
-    interval_months: draft.mode === 'interval' ? draft.interval : null,
-    validated_on: draft.validated_on || null,
-    notes: draft.notes.trim() || null,
-    part_id: draft.part === '' ? null : draft.part,
+    part_id: part.value === '' ? null : part.value,
   }
   try {
     if (editing.value === 'new') await api.addCalibration(body)
@@ -260,67 +226,38 @@ async function saveService() {
       class="flex flex-col gap-3"
       :aria-label="t('records.tab.calibration')"
     >
-      <p v-if="c.is_dcp" class="text-sm text-ink-2">{{ t('calibration.dcp') }}</p>
-      <template v-else>
-        <div class="flex flex-wrap items-center gap-2">
-          <CalibrationChip :calibration="c.calibration" />
-          <span v-if="c.calibration.next_due" class="num text-xs text-ink-2">{{
-            t('calibration.nextDue', { date: c.calibration.next_due })
-          }}</span>
-          <button
-            v-if="editing === null"
-            type="button"
-            class="btn-primary ml-auto py-1 text-xs"
-            @click="startNew"
-          >
-            {{ t('calibration.record') }}
-          </button>
-        </div>
-
-        <form
-          v-if="editing !== null"
-          class="flex flex-col gap-3 rounded-md border border-line bg-sunken/60 p-3"
-          novalidate
-          data-testid="calibration-form"
-          @submit.prevent="saveCal"
+      <div class="flex flex-wrap items-center gap-2">
+        <CalibrationChip :calibration="c.calibration" />
+        <span v-if="c.calibration.next_due" class="num text-xs text-ink-2">{{
+          t('calibration.nextDue', { date: c.calibration.next_due })
+        }}</span>
+        <button
+          v-if="editing === null"
+          type="button"
+          class="btn-primary ml-auto py-1 text-xs"
+          @click="startNew"
         >
-          <h3 class="text-sm font-semibold">
-            {{ editing === 'new' ? t('calibration.record') : t('calibration.edit') }}
-          </h3>
-          <p v-if="calError" class="rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-sm" role="alert">
-            {{ errorText(calError) }}
-          </p>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <label class="flex flex-col gap-1.5">
-              <span class="label">{{ t('calibration.date') }}</span>
-              <input v-model="draft.date" type="date" :max="today" class="input num py-1.5" />
-            </label>
-            <label class="flex flex-col gap-1.5">
-              <span class="label">{{ t('calibration.performedBy') }}</span>
-              <input v-model="draft.performed_by" type="text" maxlength="100" class="input py-1.5" />
-            </label>
-            <label class="flex flex-col gap-1.5">
-              <span class="label">{{ t('calibration.certificate') }}</span>
-              <input v-model="draft.certificate" type="text" maxlength="100" class="input num py-1.5" />
-            </label>
-            <label class="flex flex-col gap-1.5">
-              <span class="label">{{ t('calibration.validatedOn') }}</span>
-              <input
-                v-model="draft.validated_on"
-                type="date"
-                :min="draft.date"
-                :max="today"
-                class="input num py-1.5"
-                aria-describedby="validated-hint"
-              />
-              <span id="validated-hint" class="text-[0.6875rem] text-ink-3">{{
-                t('calibration.validatedHint')
-              }}</span>
-            </label>
-          </div>
+          {{ t('calibration.record') }}
+        </button>
+      </div>
+
+      <form
+        v-if="editing !== null"
+        class="flex flex-col gap-3 rounded-md border border-line bg-sunken/60 p-3"
+        novalidate
+        data-testid="calibration-form"
+        @submit.prevent="saveCal"
+      >
+        <h3 class="text-sm font-semibold">
+          {{ editing === 'new' ? t('calibration.record') : t('calibration.edit') }}
+        </h3>
+        <p v-if="calError" class="rounded-md border border-bad/40 bg-bad/10 px-3 py-2 text-sm" role="alert">
+          {{ errorText(calError) }}
+        </p>
+        <CalibrationFields v-model="draft" :today="today" :issue="calIssue">
           <div class="flex flex-col gap-1.5">
             <label for="cal-part" class="label">{{ t('parts.calPart') }}</label>
-            <select id="cal-part" v-model="draft.part" class="input py-1.5" aria-describedby="cal-part-hint">
+            <select id="cal-part" v-model="part" class="input py-1.5" aria-describedby="cal-part-hint">
               <option value="">{{ t('parts.calWhole') }}</option>
               <option v-for="p in partChoices" :key="p.id" :value="p.id">
                 {{ p.role }}{{ p.serial_number ? ` · ${t('records.sn', { sn: p.serial_number })}` : '' }}
@@ -328,114 +265,85 @@ async function saveService() {
             </select>
             <span id="cal-part-hint" class="text-[0.6875rem] text-ink-3">{{ t('parts.calPartHint') }}</span>
           </div>
-          <fieldset class="flex flex-col gap-2">
-            <legend class="label mb-1">{{ t('calibration.nextDueLabel') }}</legend>
-            <div class="flex flex-wrap items-center gap-3 text-sm">
-              <label class="flex items-center gap-2">
-                <input v-model="draft.mode" type="radio" value="interval" class="accent-[var(--s-accent)]" />
-                {{ t('calibration.every') }}
-                <input
-                  v-model.number="draft.interval"
-                  type="number"
-                  min="1"
-                  max="120"
-                  class="input num w-20 py-1"
-                  :disabled="draft.mode !== 'interval'"
-                  :aria-label="t('calibration.months')"
-                />
-                {{ t('calibration.months') }}
-              </label>
-              <label class="flex items-center gap-2">
-                <input v-model="draft.mode" type="radio" value="date" class="accent-[var(--s-accent)]" />
-                {{ t('calibration.onDate') }}
-                <input
-                  v-model="draft.next_due"
-                  type="date"
-                  class="input num py-1"
-                  :disabled="draft.mode !== 'date'"
-                  :aria-label="t('calibration.nextDueLabel')"
-                />
-              </label>
-            </div>
-            <p v-if="nextDue && !calIssue" class="num text-xs text-ink-2" data-testid="next-due-preview">
-              {{ t('calibration.preview', { date: nextDue, n: daysUntil(nextDue) }, daysUntil(nextDue)) }}
-            </p>
-          </fieldset>
-          <label class="flex flex-col gap-1.5">
-            <span class="label">{{ t('records.meta.notes') }}</span>
-            <textarea v-model="draft.notes" rows="2" maxlength="500" class="input" />
-          </label>
-          <p v-if="calIssue && draft.performed_by" class="text-xs text-bad">{{ errorText(calIssue) }}</p>
-          <div class="flex gap-2">
-            <button type="submit" class="btn-primary" :disabled="!!calIssue || calBusy">
-              {{ t('calibration.save') }}
-            </button>
-            <button type="button" class="btn" @click="editing = null">{{ t('flags.form.cancel') }}</button>
-          </div>
-        </form>
+        </CalibrationFields>
+        <p v-if="calIssue && draft.performed_by" class="text-xs text-bad">{{ errorText(calIssue) }}</p>
+        <div class="flex gap-2">
+          <button type="submit" class="btn-primary" :disabled="!!calIssue || calBusy">
+            {{ t('calibration.save') }}
+          </button>
+          <button type="button" class="btn" @click="editing = null">{{ t('flags.form.cancel') }}</button>
+        </div>
+      </form>
 
-        <h3 class="eyebrow mt-1">{{ t('calibration.history') }}</h3>
-        <div v-if="!history.data.value" class="h-16 animate-pulse rounded bg-sunken" aria-busy="true" />
-        <p v-else-if="!history.data.value.length" class="text-sm text-ink-3">{{ t('calibration.none') }}</p>
-        <ol v-else class="flex flex-col" data-testid="calibration-history">
-          <li
-            v-for="(r, i) in history.data.value"
-            :key="r.id"
-            class="flex gap-3 border-t border-line py-2 text-sm"
-          >
-            <span class="num w-24 shrink-0" :class="i ? 'text-ink-3' : 'font-semibold'">{{ r.date }}</span>
-            <span class="min-w-0 flex-1">
-              {{ r.performed_by }}
-              <span v-if="r.certificate" class="num text-ink-3">· {{ r.certificate }}</span>
-              <span v-if="r.part" class="num block text-xs text-ink-2" data-testid="calibration-part">
-                {{ r.part.role
-                }}{{ r.part.serial_number ? ` · ${t('records.sn', { sn: r.part.serial_number })}` : '' }}
-              </span>
-              <span class="num block text-xs" :class="r.validated_on ? 'text-ink-2' : 'font-medium text-ink'">
-                {{
-                  r.validated_on
-                    ? t('calibration.validated', { date: r.validated_on })
-                    : `… ${t('calibration.pending')}`
-                }}
-              </span>
-              <span class="num block text-xs text-ink-2">
-                {{ t('calibration.nextDue', { date: r.next_due }) }}
-                <template v-if="r.interval_months">
-                  · {{ t('calibration.interval', { n: r.interval_months }) }}</template
-                >
-              </span>
-              <span v-if="r.notes" class="block text-xs text-ink-2">{{ r.notes }}</span>
-              <span class="block text-xs text-ink-3">{{ r.created_by }} · {{ formatUtc(r.created_at) }}</span>
-              <span
-                v-if="confirmRemove === r.id"
-                class="mt-1 flex flex-wrap items-center gap-2 text-xs"
-                role="alertdialog"
-              >
-                {{ t('calibration.removeConfirm') }}
-                <button
-                  type="button"
-                  class="btn-danger py-0.5 text-xs"
-                  :disabled="calBusy"
-                  @click="removeCal(r.id)"
-                >
-                  {{ t('calibration.remove') }}
-                </button>
-                <button type="button" class="btn py-0.5 text-xs" @click="confirmRemove = null">
-                  {{ t('flags.form.keep') }}
-                </button>
-              </span>
+      <h3 class="eyebrow mt-1">{{ t('calibration.history') }}</h3>
+      <div v-if="!history.data.value" class="h-16 animate-pulse rounded bg-sunken" aria-busy="true" />
+      <p v-else-if="!history.data.value.length" class="text-sm text-ink-3">{{ t('calibration.none') }}</p>
+      <ol v-else class="flex flex-col" data-testid="calibration-history">
+        <li
+          v-for="(r, i) in history.data.value"
+          :key="r.id"
+          class="flex gap-3 border-t border-line py-2 text-sm"
+        >
+          <span class="num w-24 shrink-0" :class="i ? 'text-ink-3' : 'font-semibold'">{{ r.date }}</span>
+          <span class="min-w-0 flex-1">
+            {{ r.performed_by }}
+            <span v-if="r.certificate" class="num text-ink-3">· {{ r.certificate }}</span>
+            <span v-if="r.part" class="num block text-xs text-ink-2" data-testid="calibration-part">
+              {{ r.part.role
+              }}{{ r.part.serial_number ? ` · ${t('records.sn', { sn: r.part.serial_number })}` : '' }}
             </span>
-            <span v-if="editing === null && confirmRemove !== r.id" class="flex shrink-0 gap-2 text-xs">
-              <button type="button" class="text-accent hover:underline" @click="startEdit(r)">
-                {{ t('flags.edit') }}
-              </button>
-              <button type="button" class="text-bad hover:underline" @click="confirmRemove = r.id">
+            <span class="num block text-xs" :class="r.validated_on ? 'text-ink-2' : 'font-medium text-ink'">
+              {{
+                r.validated_on
+                  ? t('calibration.validated', { date: r.validated_on })
+                  : `… ${t('calibration.pending')}`
+              }}
+              <strong
+                v-if="r.validated_on"
+                class="font-medium"
+                :class="r.result === 'tidak_laik' ? 'text-bad' : r.result ? 'text-ok' : 'text-ink-3'"
+                data-testid="calibration-result"
+                >·
+                {{ r.result ? t(`calibration.result.${r.result}`) : t('calibration.result.missing') }}</strong
+              >
+            </span>
+            <span class="num block text-xs text-ink-2">
+              {{ t('calibration.nextDue', { date: r.next_due }) }}
+              <template v-if="r.interval_months">
+                · {{ t('calibration.interval', { n: r.interval_months }) }}</template
+              >
+            </span>
+            <span v-if="r.notes" class="block text-xs text-ink-2">{{ r.notes }}</span>
+            <span class="block text-xs text-ink-3">{{ r.created_by }} · {{ formatUtc(r.created_at) }}</span>
+            <span
+              v-if="confirmRemove === r.id"
+              class="mt-1 flex flex-wrap items-center gap-2 text-xs"
+              role="alertdialog"
+            >
+              {{ t('calibration.removeConfirm') }}
+              <button
+                type="button"
+                class="btn-danger py-0.5 text-xs"
+                :disabled="calBusy"
+                @click="removeCal(r.id)"
+              >
                 {{ t('calibration.remove') }}
               </button>
+              <button type="button" class="btn py-0.5 text-xs" @click="confirmRemove = null">
+                {{ t('flags.form.keep') }}
+              </button>
             </span>
-          </li>
-        </ol>
-      </template>
+          </span>
+          <span v-if="editing === null && confirmRemove !== r.id" class="flex shrink-0 gap-2 text-xs">
+            <button type="button" class="text-accent hover:underline" @click="startEdit(r)">
+              {{ t('flags.edit') }}
+            </button>
+            <button type="button" class="text-bad hover:underline" @click="confirmRemove = r.id">
+              {{ t('calibration.remove') }}
+            </button>
+          </span>
+        </li>
+      </ol>
     </section>
 
     <!-- in-service period -->

@@ -329,12 +329,13 @@
   <h2 id="calibration"><span class="num">7</span>{{ w('s_calibration') }}</h2>
   <p class="note">{{ calibration.intro }}</p>
   <p class="counts">
+    <span class="key"><strong>{{ calibration.laik }}</strong></span>
     {% for key, label, n in calibration.counts %}<span class="key"><span class="dot cal-{{ key }}"></span>{{ label }} <strong>{{ n }}</strong></span>{% endfor %}
   </p>
   <table class="t cal">
     <thead><tr>
-      <th>{{ w('sensor') }}</th><th>{{ w('last_calibration') }}</th>
-      <th>{{ w('next_due') }}</th><th class="n">{{ w('days_left') }}</th><th>{{ w('status') }}</th><th>{{ w('certificate') }}</th>
+      <th>{{ w('component') }}</th><th>{{ w('last_calibration') }}</th>
+      <th>{{ w('next_due') }}</th><th class="n">{{ w('days_left') }}</th><th>{{ w('status') }}</th><th>{{ w('laik') }}</th><th>{{ w('certificate') }}</th>
     </tr></thead>
     <tbody>
     {% for c in calibration.rows %}
@@ -342,12 +343,13 @@
         <td class="site">{{ c.site }} · <span class="code">{{ c.type }}</span></td>
         <td class="time">{{ c.last }}</td><td class="time">{{ c.next_due }}</td><td class="n">{{ c.days }}</td>
         <td class="st"><span class="dot cal-{{ c.status }}"></span>{{ c.status_label }}</td>
+        <td class="laik">{{ c.laik_label }}</td>
         <td class="cert">{{ c.certificate }}</td>
       </tr>
     {% endfor %}
     </tbody>
   </table>
-  <p class="note after">{{ w('dcp_note') }}</p>
+  <p class="note after">{{ w('laik_note') }}</p>
 </section>
 
 {# ---------------------------------------------------------------- 8 definitions #}

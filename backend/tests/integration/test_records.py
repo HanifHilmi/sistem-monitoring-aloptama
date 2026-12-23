@@ -1,6 +1,6 @@
 """Records, parts and calibration against a real database (R2.5, R3.7, FR-REG-004/005, FR-AUD-003, UAT U5).
 
-U5: recording a calibration gives the right status on every page that shows it; an overdue one is a Problems item;
+U5: recording a calibration gives the right status on every page that shows it, to signed-in users only (D:LAIK); an overdue one is a Problems item;
 serial and part numbers are hidden from the public; the figure trace lists a flag on the component. R3.7: a
 sensor's parts are added, corrected, replaced and removed with their history and audit entries. The tests put
 every record back as they found it.
@@ -19,7 +19,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from simola import records
 from simola.cli import _cmd_import_records
+from simola.records import laik_count
 from simola.records_import import ImportDoc, ImportRefused, run_import
 from simola.registry import load_system
 from tests.integration.browser import Browser, _add_user
@@ -88,7 +90,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         assert (await admin.login(recorder)).status_code == 200
         assert (await viewer.login("rec-viewer")).status_code == 200
         rows = await _ids(admin)
-        atrh, dcp = rows["04:ATRH"], rows["04:DCP"]
+        atrh = rows["04:ATRH"]
         assert atrh["calibration"] == {
             "status": "unknown",
             "last": None,
@@ -96,6 +98,10 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
             "days_left": None,
             "validated_on": None,
             "pending": False,
+            "result": None,
+            "state": "none",
+            "laik": False,
+            "id": None,
         }
         assert atrh["meta"] == EMPTY_META and atrh["parts"] == []
 
@@ -131,7 +137,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         assert full["serial_number"] == "SN-0001" and full["part_number"] == "PN-77"
         assert (await _ids(admin))["04:ATRH"]["parts"][0]["id"] == probe.json()["id"]
 
-        # An old calibration with a 12-month interval: overdue, and a minor Problems item for everyone.
+        # An old calibration with a 12-month interval: overdue, and a minor Problems item for signed-in users.
         old_day = today - timedelta(days=400)
         draft = {
             "component_id": atrh["id"],
@@ -161,9 +167,18 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
             "days_left": (due - today).days,
             "validated_on": None,
             "pending": True,  # no validation date: the certificate is pending
+            "result": None,
+            "state": "overdue",
+            "laik": False,
+            "id": old.json()["id"],
         }
-        assert (await _asset(visitor, "04:ATRH"))["calibration"]["status"] == "overdue"
-        assert await _overdue(visitor) == [
+        assert (await _asset(viewer, "04:ATRH"))["calibration"]["status"] == "overdue"
+        # The public answers hold nothing about calibrations, not even the setting (D:LAIK).
+        assert await _overdue(visitor) == []
+        public = (await visitor.get(f"{SYS}/assets")).json()
+        assert public.keys() == {"station", "sites", "components"}
+        assert all(c.keys() == {"site", "type", "meta", "parts"} for c in public["components"])
+        assert await _overdue(viewer) == [
             {
                 "code": "calibration_overdue",
                 "severity": "minor",
@@ -189,8 +204,8 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         )
         assert new.status_code == 201, new.text
         assert (await _ids(admin))["04:ATRH"]["calibration"]["status"] == "due_soon"
-        assert (await _asset(visitor, "04:ATRH"))["calibration"]["days_left"] == 20
-        assert await _overdue(visitor) == []
+        assert (await _asset(viewer, "04:ATRH"))["calibration"]["days_left"] == 20
+        assert await _overdue(viewer) == []
 
         # A shorter window makes it OK; the setting takes whole days from 1 to 180 only.
         for bad in (0, 181, 1.5, "10"):
@@ -199,7 +214,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         r = await admin.send("PUT", "/api/v1/admin/settings/calibration_due_soon_days", {"value": 10})
         assert r.status_code == 200 and r.json()["calibration_due_soon_days"] == 10
         assert (await _ids(admin))["04:ATRH"]["calibration"]["status"] == "ok"
-        assert (await visitor.get(f"{SYS}/assets")).json()["due_soon_days"] == 10
+        assert (await viewer.get(f"{SYS}/assets")).json()["due_soon_days"] == 10
         r = await admin.send("PUT", "/api/v1/admin/settings/calibration_due_soon_days", {"value": 30})
         assert r.status_code == 200
 
@@ -242,7 +257,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         )
         assert r.status_code == 200 and r.json()["validated_on"] == today.isoformat()
         assert (await _ids(admin))["04:ATRH"]["calibration"]["pending"] is False
-        assert (await _asset(visitor, "04:ATRH"))["calibration"]["validated_on"] == today.isoformat()
+        assert (await _asset(viewer, "04:ATRH"))["calibration"]["validated_on"] == today.isoformat()
 
         history = (await admin.get(f"/api/v1/admin/components/{atrh['id']}/calibrations")).json()
         assert [h["id"] for h in history] == [new.json()["id"], old.json()["id"]]  # newest first
@@ -279,7 +294,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
                 "next_due_before_date",
             ),
             ({**draft, "interval_months": None}, 422, "next_due_required"),
-            ({**draft, "component_id": dcp["id"]}, 422, "dcp_not_calibrated"),
+            ({**draft, "result": "laik"}, 422, "validated_on_required"),
             ({**draft, "component_id": 999999}, 404, "component_not_found"),
             ({**draft, "component_id": rows["04:BARO"]["id"]}, 422, "part_not_installed"),  # not its part
             ({**draft, "part_id": 999999}, 422, "part_not_installed"),
@@ -310,6 +325,95 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         ).status_code == 200
         await _drop_parts(engine, [atrh["id"]])
         assert (await _ids(admin))["04:ATRH"]["calibration"]["status"] == "unknown"
+
+
+async def test_results_and_several_components_at_once(engine: AsyncEngine, recorder: str) -> None:
+    """D:LAIK: one calibration of a whole site, its DCP included; then what the certificates say. All or nothing,
+    and sending a form twice changes nothing."""
+    today = _today()
+    done, validated = today - timedelta(days=20), today - timedelta(days=5)
+
+    async def count(admin: Browser) -> dict[str, int]:
+        rows = (await admin.get("/api/v1/admin/components")).json()
+        return laik_count(r["calibration"] for r in rows)
+
+    async with Browser() as admin, Browser() as viewer:
+        assert (await admin.login(recorder)).status_code == 200
+        assert (await viewer.login("rec-viewer")).status_code == 200
+        ids = {k: c["id"] for k, c in (await _ids(admin)).items() if k.startswith("04:")}
+        assert "04:DCP" in ids and len(ids) == 7
+        assert (await count(admin))["laik"] == 0
+        body = {
+            "component_ids": list(ids.values()),
+            "date": done.isoformat(),
+            "performed_by": "BMKG",
+            "interval_months": 12,
+        }
+
+        # One unknown component, or one listed twice: nothing is recorded.
+        for bad, status, code in (
+            ([*ids.values(), 999999], 404, "component_not_found"),
+            ([*ids.values(), ids["04:DCP"]], 422, "listed_twice"),
+            ([], 422, "validation_error"),
+        ):
+            r = await admin.send("POST", "/api/v1/admin/calibrations/batch", {**body, "component_ids": bad})
+            assert r.status_code == status, r.text
+            if bad:
+                assert r.json()["code"] == code
+        assert (await count(admin))["n_none"] == 21
+        refused = await viewer.send("POST", "/api/v1/admin/calibrations/batch", body)
+        assert refused.status_code == 403
+
+        saved = await admin.send("POST", "/api/v1/admin/calibrations/batch", body)
+        assert saved.status_code == 201, saved.text
+        cal = {r["component_id"]: r["id"] for r in saved.json()}
+        assert cal.keys() == set(ids.values())
+        assert {k: v for k, v in (await count(admin)).items() if v} == {
+            "laik": 7,
+            "total": 21,
+            "n_process": 7,
+            "n_none": 14,
+        }
+        twice = await admin.send("POST", "/api/v1/admin/calibrations/batch", body)
+        assert (twice.status_code, twice.json()["code"]) == (409, "already_recorded")
+        assert len(await _audit(admin, "calibration_added")) == 7
+
+        # The certificates: six say laik, the Ceilometer's says tidak laik.
+        lines = [{"id": cal[i], "result": "tidak_laik" if k == "04:CEL" else "laik"} for k, i in ids.items()]
+        results = {"validated_on": validated.isoformat(), "certificate": "K-26/118", "results": lines}
+        early = {**results, "validated_on": (done - timedelta(days=1)).isoformat()}
+        r = await admin.send("POST", "/api/v1/admin/calibrations/results", early)
+        assert (r.status_code, r.json()["code"]) == (422, "validated_before_date")
+        assert (await count(admin))["n_process"] == 7  # nothing was saved
+        r = await admin.send("POST", "/api/v1/admin/calibrations/results", results)
+        assert r.status_code == 200, r.text
+        assert {x["certificate"] for x in r.json()} == {"K-26/118"}
+        assert {k: v for k, v in (await count(admin)).items() if v} == {
+            "laik": 6,
+            "total": 21,
+            "n_laik": 6,
+            "n_tidak_laik": 1,
+            "n_none": 14,
+        }
+        cel = (await _asset(viewer, "04:CEL"))["calibration"]
+        assert (cel["result"], cel["state"], cel["laik"]) == ("tidak_laik", "tidak_laik", False)
+        r = await admin.send("POST", "/api/v1/admin/calibrations/results", results)
+        assert (r.status_code, r.json()["code"]) == (409, "already_validated")
+        changed = await _audit(admin, "calibration_changed")
+        assert len(changed) == 7
+        assert {c["after"]["result"] for c in changed} == {"laik", "tidak_laik"}
+
+        # The day before the certificates were validated, all seven counted.
+        async with engine.connect() as conn:
+            system = await load_system(conn, "WIDN-CAT3")
+            assert system is not None
+            earlier = await records.calibration_on(conn, system, validated - timedelta(days=1))
+            assert earlier["laik"]["laik"] == earlier["laik"]["n_process"] == 7
+
+        for cal_id in cal.values():
+            r = await admin.send("DELETE", f"/api/v1/admin/calibrations/{cal_id}")
+            assert r.status_code == 200
+        assert (await count(admin))["n_none"] == 21
 
 
 async def _site_code(b: Browser, slug: str) -> str:
@@ -491,13 +595,18 @@ async def test_the_import_is_checked_audited_and_repeatable(
         assert (
             rows["04:ATRH"]["meta"]["installed_on"] == rows["04:DCP"]["meta"]["installed_on"] == "2025-12-23"
         )
-        assert rows["04:ATRH"]["calibration"] | {"status": None, "days_left": None} == {
+        by_day = {"status": None, "days_left": None, "state": None, "laik": None}  # overdue from 2026-12-28
+        assert rows["04:ATRH"]["calibration"] | by_day == {
             "status": None,
             "last": "2025-12-27",
             "next_due": "2026-12-27",
             "days_left": None,
             "validated_on": "2025-12-31",
             "pending": False,
+            "result": None,
+            "state": None,
+            "laik": None,
+            "id": rows["04:ATRH"]["calibration"]["id"],
         }
         assert rows["04:BARO"]["calibration"]["pending"] is True  # no validation date given
         added = [e for e in await _audit(admin, "calibration_added") if e["actor"] == "records-import"]
@@ -544,7 +653,7 @@ async def test_the_import_is_checked_audited_and_repeatable(
             ],
             "calibrations": [
                 good,
-                {**good, "type": "DCP"},
+                {**good, "type": "DCP", "result": "laik"},
                 {**good, "type": "NOPE"},
                 {**good, "type": "CEL", "validated_on": "2025-12-20"},
             ],
@@ -557,7 +666,7 @@ async def test_the_import_is_checked_audited_and_repeatable(
                 )
         assert refused.value.problems == [
             "components 04:BARO: date_in_future",
-            "calibrations 04:DCP 2025-12-27: dcp_not_calibrated",
+            "calibrations 04:DCP 2025-12-27: validated_on_required",
             "calibrations 04:NOPE 2025-12-27: unknown component",
             "calibrations 04:CEL 2025-12-27: validated_before_date",
         ]

@@ -38,25 +38,22 @@ export function monthProgress(now: Date): { day: number; days: number } {
   return { day: now.getUTCDate(), days }
 }
 
-/** Calibration status of a system's sensors, and the next date one falls due (FR-REG-005). */
+/** Calibration status of a system's components, and the next date one falls due (FR-REG-005). */
 export interface CalibrationCounts {
   overdue: number
   due_soon: number
   ok: number
   unknown: number
-  /** the earliest due date still ahead, with how many sensors fall due that day */
+  /** the earliest due date still ahead, with how many components fall due that day */
   next: { date: string; days: number; sensors: number } | null
 }
 
-/** Counts every sensor by its calibration status. DCPs are left out: a data logger is not calibrated. */
-export function calibrationCounts(a: Assets, info: SystemInfo | null): CalibrationCounts {
-  const isDcp = (site: string, type: string) =>
-    info?.sites.find((s) => s.slug === site)?.components.find((c) => c.type === type)?.is_dcp ??
-    type === 'DCP'
+/** Counts every component by its calibration status, DCPs and loggers included (D:LAIK). */
+export function calibrationCounts(a: Assets): CalibrationCounts {
   const out: CalibrationCounts = { overdue: 0, due_soon: 0, ok: 0, unknown: 0, next: null }
   for (const c of a.components) {
-    if (isDcp(c.site, c.type)) continue
     const cal = c.calibration
+    if (!cal) continue // the public answer has none
     out[cal.status] += 1
     if (cal.status === 'overdue' || !cal.next_due || cal.days_left === null) continue
     if (!out.next || cal.next_due < out.next.date)
