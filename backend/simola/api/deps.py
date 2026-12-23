@@ -10,6 +10,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from simola.core.db import get_engine
 from simola.core.timeutil import ensure_utc, floor_minute
 from simola.registry import System, load_systems
 
@@ -41,12 +42,30 @@ class ApiError(HTTPException):
         self.code = code
 
 
+def _cached_systems() -> list[System] | None:
+    if _CACHE is None or time.monotonic() - _CACHE[0] > CACHE_TTL_S:
+        return None
+    return _CACHE[1]
+
+
 async def systems(conn: AsyncConnection) -> list[System]:
     global _CACHE
-    now = time.monotonic()
-    if _CACHE is None or now - _CACHE[0] > CACHE_TTL_S:
-        _CACHE = (now, await load_systems(conn))
-    return _CACHE[1]
+    found = _cached_systems()
+    if found is None:
+        now = time.monotonic()
+        found = await load_systems(conn)
+        _CACHE = (now, found)
+    return found
+
+
+async def registry() -> list[System]:
+    """Every system, for a route that needs nothing else. It takes a database connection only when the cache is too
+    old, so it doesn't wait for one behind requests that work out figures."""
+    found = _cached_systems()
+    if found is None:
+        async with get_engine().connect() as conn:
+            found = await systems(conn)
+    return found
 
 
 def clear_registry_cache() -> None:

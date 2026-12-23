@@ -14,6 +14,7 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/health"): "public",
     ("GET", "/ready"): "public",
     ("GET", "/api/v1/settings/display"): "public",
+    ("GET", "/api/v1/registry"): "public",  # every system without figures, for the menus
     ("GET", "/api/v1/systems"): "public",
     ("GET", "/api/v1/systems/{code}"): "public",
     ("GET", "/api/v1/systems/{code}/kpis"): "public",

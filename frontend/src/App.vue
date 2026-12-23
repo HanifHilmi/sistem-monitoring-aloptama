@@ -2,7 +2,6 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { api } from '@/api/client'
 import LiveStrip from '@/components/LiveStrip.vue'
 import ProblemsDrawer from '@/components/ProblemsDrawer.vue'
 import SimolaMark from '@/components/SimolaMark.vue'
@@ -18,7 +17,6 @@ import { useAdminStore } from '@/stores/admin'
 import { boardPath, sitePath } from '@/utils/paths'
 import { shortName, upcoming as stillToCome } from '@/utils/systems'
 import { applyTheme, savedTheme, type ThemeChoice } from '@/utils/theme'
-import type { SystemInfo } from '@/api/types'
 
 const { t, locale } = useI18n()
 const route = useRoute()
@@ -28,18 +26,12 @@ const live = useLiveStore()
 const admin = useAdminStore()
 const problemsOpen = ref(false)
 const menuOpen = ref(false)
-const systems = ref<SystemInfo[]>([])
 
 onMounted(async () => {
   void display.loadSettings()
-  try {
-    const codes = (await api.systems()).map((s) => s.code)
-    systems.value = await Promise.all(codes.map((c) => display.system(c)))
-    live.setSystems(codes) // every system's menu shows its own live state
-    void live.refresh()
-  } catch {
-    /* shown by views */
-  }
+  const systems = await display.loadRegistry()
+  live.setSystems(systems.map((s) => s.code)) // every system's menu shows its own live state
+  void live.refresh()
 })
 // Live status follows the system on screen: the one in the address, the one being changed in Admin, or the default
 // system's on the Dashboard and wall screen.
@@ -74,7 +66,7 @@ function cycleTheme() {
 const otherLocale = computed<Locale>(() => (locale.value === 'id' ? 'en' : 'id'))
 const lc = computed(() => locale.value as Locale)
 const menus = computed(() =>
-  systems.value.map((s) => ({
+  (display.registry ?? []).map((s) => ({
     code: s.code,
     label: shortName(s, lc.value),
     items: [
@@ -94,9 +86,10 @@ const menus = computed(() =>
     later: [] as string[],
   })),
 )
-// Systems SIMOLA will monitor later: greyed out in the menu, with a "coming soon" note.
+// Systems SIMOLA will monitor later: greyed out in the menu, with a "coming soon" note. None until the registry has
+// been read: a system in SIMOLA must never look as if it were still to come.
 const upcoming = computed(() =>
-  stillToCome(systems.value).map((u) => ({ code: u.code, label: t(`nav.upcoming.${u.key}`) })),
+  stillToCome(display.registry).map((u) => ({ code: u.code, label: t(`nav.upcoming.${u.key}`) })),
 )
 </script>
 
@@ -207,7 +200,7 @@ const upcoming = computed(() =>
             {{ l }} <span class="text-[0.625rem]">· {{ t('nav.later') }}</span>
           </p>
         </div>
-        <div class="border-t border-line py-1">
+        <div v-if="upcoming.length" class="border-t border-line py-1">
           <p
             v-for="u in upcoming"
             :key="u.code"

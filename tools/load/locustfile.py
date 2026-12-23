@@ -26,6 +26,7 @@ from locust import HttpUser, between, events, task
 
 PERF_001 = {
     "display",
+    "registry",
     "systems",
     "system",
     "status",
@@ -82,6 +83,7 @@ class DailyCheck(HttpUser):
         now = datetime.now(UTC).replace(second=0, microsecond=0)
         _, start, nxt = month_bounds(now)
         self.client.get("/api/v1/settings/display", name="display")
+        self.client.get("/api/v1/registry", name="registry")
         self.client.get("/api/v1/systems", name="systems")
         self.api("system", "")
         self.api("status", "/status")
@@ -110,6 +112,7 @@ class DailyCheck(HttpUser):
     @task(5)
     def board_month(self) -> None:
         self.client.get("/api/v1/settings/display", name="display")
+        self.client.get("/api/v1/registry", name="registry")
         self.api("system", "")
         self.api("status", "/status")
         self.api("problems", "/problems")

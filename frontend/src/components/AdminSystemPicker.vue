@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { api } from '@/api/client'
-import type { SystemInfo } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { useAdminStore } from '@/stores/admin'
 import { useDisplayStore } from '@/stores/display'
@@ -17,17 +15,9 @@ const admin = useAdminStore()
 const display = useDisplayStore()
 const live = useLiveStore()
 const open = ref(false)
-const systems = ref<SystemInfo[]>([])
 const lc = computed(() => locale.value as Locale)
 
-onMounted(async () => {
-  try {
-    const codes = (await api.systems()).map((s) => s.code)
-    systems.value = await Promise.all(codes.map((c) => display.system(c)))
-  } catch {
-    /* the code is shown instead of the name */
-  }
-})
+void display.loadRegistry() // until it has been read, the code is shown instead of the name
 const name = (code: string) => display.systems[code]?.name[lc.value] ?? code
 const TONE = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' } as const
 const tone = computed(() => live.toneFor(admin.system))
@@ -67,7 +57,7 @@ function choose(code: string, close: () => void) {
     </template>
     <template #default="{ close }">
       <button
-        v-for="s in systems"
+        v-for="s in display.registry"
         :key="s.code"
         type="button"
         role="menuitemradio"
@@ -80,7 +70,7 @@ function choose(code: string, close: () => void) {
         <span v-if="s.code === admin.system" class="text-accent" aria-hidden="true">✓</span>
       </button>
       <div
-        v-for="u in upcoming(systems)"
+        v-for="u in upcoming(display.registry)"
         :key="u.code"
         role="menuitem"
         aria-disabled="true"

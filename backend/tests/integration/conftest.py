@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simola.core.config import get_settings
-from simola.core.db import make_engine, set_engine
+from simola.core.db import API_SETTINGS, make_engine, set_engine
 from simola.migrations.runner import migrate
 
 TEST_URL = os.environ.get("SIMOLA_TEST_DATABASE_URL")
@@ -64,7 +64,7 @@ async def engine(share_root: Path) -> AsyncIterator[AsyncEngine]:
         await conn.execute(text("CREATE SCHEMA public"))
     await eng.dispose()
     await migrate(get_settings().asyncpg_dsn)
-    eng = make_engine(TEST_URL)
+    eng = make_engine(TEST_URL, settings=API_SETTINGS)
     set_engine(eng)
     yield eng
     set_engine(None)

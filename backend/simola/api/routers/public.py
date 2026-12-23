@@ -11,10 +11,9 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from simola import aftn, alarms, contact, records
-from simola.api.deps import ApiError, parse_period, system_or_404, systems
+from simola.api.deps import ApiError, parse_period, registry, system_or_404, systems
 from simola.api.security import principal
 from simola.core.db import connection
-from simola.core.timeutil import day_start
 from simola.dq import drift
 from simola.kpi import daily, definitions, engine, matrix, minutes, outages, quality, series, status
 from simola.registry import System, get_setting
@@ -100,16 +99,21 @@ async def display_settings(conn: AsyncConnection = Depends(connection)) -> dict[
     return await display_view(conn)
 
 
+@router.get("/registry")
+async def get_registry() -> list[dict[str, Any]]:
+    """Every system as GET /systems/{code} gives it, without figures: what the menus need on every page."""
+    return [registry_view(s) for s in await registry()]
+
+
 @router.get("/systems")
 async def list_systems(conn: AsyncConnection = Depends(connection)) -> list[dict[str, Any]]:
+    """The Dashboard's figures of every system. Worked out on every call: an answer kept in this process could not
+    know of a reprocess in the worker or an edit made through another API process."""
     now = _now()
     out = []
     for system in await systems(conn):
-        today = day_start(now.date())
-        month = today.replace(day=1)
         fnow = await figures_now(conn, system, now)
-        today_counts, *_ = await engine.period_counts(conn, system, today, now, fnow)
-        month_counts, *_ = await engine.period_counts(conn, system, month, now, fnow)
+        today_counts, month_counts = await engine.today_and_month(conn, system, now, fnow)
         st = await status.system_status(conn, system, now)
         out.append(
             {

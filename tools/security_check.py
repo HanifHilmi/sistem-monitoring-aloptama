@@ -218,6 +218,7 @@ def public_routes(web: str) -> list[tuple[str, str, dict[str, Any]]]:
     ids = {"code": code, "slug": site["slug"], "component": component}
     templates: list[tuple[str, dict[str, Any]]] = [
         ("/api/v1/settings/display", {}),
+        ("/api/v1/registry", {}),
         ("/api/v1/systems", {}),
         ("/api/v1/systems/{code}", {}),
         ("/api/v1/systems/{code}/kpis", {"from": iso(month), "to": iso(next_month)}),

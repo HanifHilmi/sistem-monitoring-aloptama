@@ -8,9 +8,12 @@ export const UPCOMING_SYSTEMS = [
   { code: 'soon-aws-arg', key: 'awsArg', type: 'AWS_ARG' },
 ] as const
 
-/** The systems still to come: one leaves the list once a system of its type is in SIMOLA (WIDB, AWOS CAT.I; AWS Digi, AWS). */
-export const upcoming = (present: { type: string }[]) =>
-  UPCOMING_SYSTEMS.filter((u) => !present.some((s) => s.type === u.type))
+/**
+ * The systems still to come: one leaves the list once a system of its type is in SIMOLA (WIDB, AWOS CAT.I; AWS Digi,
+ * AWS). None while the systems in SIMOLA are not known yet (null): they would all look as if they were still to come.
+ */
+export const upcoming = (present: { type: string }[] | null) =>
+  present ? UPCOMING_SYSTEMS.filter((u) => !present.some((s) => s.type === u.type)) : []
 
 /** "AWOS CAT. III WIDN" -> "AWOS CAT. III": the airport is the same for every system. */
 export const shortName = (s: SystemInfo, lc: Locale): string =>

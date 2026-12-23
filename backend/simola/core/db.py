@@ -20,20 +20,34 @@ API_POOL_SIZE = 4
 POOL_OVERFLOW = 1
 
 
-def make_engine(url: str, *, pool_size: int = API_POOL_SIZE, application_name: str = "simola") -> AsyncEngine:
+def make_engine(
+    url: str,
+    *,
+    pool_size: int = API_POOL_SIZE,
+    application_name: str = "simola",
+    settings: dict[str, str] | None = None,
+) -> AsyncEngine:
+    server_settings = {"TimeZone": "UTC", "application_name": application_name, **(settings or {})}
     return create_async_engine(
         url,
         pool_size=pool_size,
         max_overflow=POOL_OVERFLOW,
         pool_pre_ping=True,
-        connect_args={"server_settings": {"TimeZone": "UTC", "application_name": application_name}},
+        connect_args={"server_settings": server_settings},
     )
+
+
+# PostgreSQL plans a repeated query for its own values five times; the sixth time it also builds one general plan, to
+# compare. A general plan can't leave out any chunk of the minute tables (one per day), so building it took 0.3-1.0 s
+# (staging, 2026-12-22), once per query and connection, only to be thrown away. The API's reads always plan for their
+# own values instead. Not for the worker: its many small inserts do gain from general plans.
+API_SETTINGS = {"plan_cache_mode": "force_custom_plan"}
 
 
 def get_engine() -> AsyncEngine:
     global _engine
     if _engine is None:
-        _engine = make_engine(get_settings().database_url)
+        _engine = make_engine(get_settings().database_url, settings=API_SETTINGS)
     return _engine
 
 

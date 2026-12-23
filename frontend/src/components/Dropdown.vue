@@ -64,9 +64,13 @@ watch(open, async (v) => {
   await nextTick()
   place()
 })
+// Moving to another page closes it. The first page arriving (null before) is not a move: the top bar and its menus
+// are on screen before that page has loaded.
 watch(
-  () => route.fullPath,
-  () => close(),
+  () => (route.matched.length ? route.fullPath : null),
+  (_now, before) => {
+    if (before !== null) close()
+  },
 )
 onUnmounted(() => listen(false))
 

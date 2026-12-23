@@ -163,6 +163,7 @@ function route(url: URL, method: string, body: unknown): Response {
   }
   if (p === '/settings/display')
     return json({ color_thresholds: { good: 99, warning: 95 }, grace_minutes: 3 })
+  if (p === '/registry') return json([data.SYSTEM, widb.SYSTEM, digi.SYSTEM])
   if (p === '/systems') return json([...data.systems(now), widb.summary(now), digi.summary(now)])
   if (p === `/systems/${data.SYSTEM.code}`) return json(data.SYSTEM)
   if (p.endsWith('/kpis')) return json(data.kpis(from, to, now))

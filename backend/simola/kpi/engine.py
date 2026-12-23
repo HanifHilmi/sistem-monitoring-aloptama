@@ -480,6 +480,22 @@ async def period_counts(
     return total, a, b
 
 
+async def today_and_month(
+    conn: AsyncConnection, system: System, now: datetime, figures_now: datetime
+) -> tuple[Counts, Counts]:
+    """Counts of today and of this month so far (UTC). The month is its earlier days plus today, so today's minutes
+    are read once; minute counts add up, so both equal ``period_counts`` for their own period."""
+    today_start = day_start(now.date())
+    month_start = today_start.replace(day=1)
+    today, *_ = await period_counts(conn, system, today_start, now, figures_now)
+    month = Counts()
+    month.merge(today)
+    if month_start < today_start:
+        earlier, *_ = await period_counts(conn, system, month_start, today_start, figures_now)
+        month.merge(earlier)
+    return today, month
+
+
 # ---------------------------------------------------------------------------- KPI report
 def availability(valid: int, expected: int) -> dict[str, Any]:
     return {"valid": valid, "expected": expected, "missing": expected - valid, "pct": pct(valid, expected)}

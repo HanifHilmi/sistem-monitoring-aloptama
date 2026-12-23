@@ -31,6 +31,7 @@ audit log itself stays Admin-only.
 |  | `POST /api/v1/auth/logout` | Public |
 | Change one's own password | `POST /api/v1/auth/password` | Viewer |
 | View dashboards, KPIs, charts, status, Problems panel (the number of active AWOS alarms only when signed in) | `GET /api/v1/settings/display` | Public |
+|  | `GET /api/v1/registry` | Public |
 |  | `GET /api/v1/systems` | Public |
 |  | `GET /api/v1/systems/{code}` | Public |
 |  | `GET /api/v1/systems/{code}/kpis` | Public |

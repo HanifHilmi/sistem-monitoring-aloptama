@@ -143,6 +143,8 @@ const OUTAGE_LIMIT = 200
 
 export const api = {
   displaySettings: () => get<DisplaySettings>('/settings/display'),
+  /** Every system without figures, for the menus; the Dashboard's figures are in `systems`. */
+  registry: () => get<SystemInfo[]>('/registry'),
   systems: () => get<SystemSummary[]>('/systems'),
   system: (code: string) => get<SystemInfo>(`/systems/${encodeURIComponent(code)}`),
   kpis: (code: string, from: Date, to: Date) =>

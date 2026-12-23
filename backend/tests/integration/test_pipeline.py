@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simola.api.app import create_app
 from simola.api.deps import clear_registry_cache
+from simola.api.routers import public
 from simola.core.config import get_settings
 from simola.ingestion import widn
 from simola.ingestion.cat3 import Cat3Ingestor
@@ -504,6 +505,7 @@ async def test_api_figures_and_public_shaping(engine: AsyncEngine, loaded) -> No
     transport = httpx.ASGITransport(app=app)
     q = "from=2026-11-03T00:00:00Z&to=2026-11-04T00:00:00Z"
     public_paths = [
+        "/api/v1/registry",
         "/api/v1/systems",
         "/api/v1/systems/WIDN-CAT3",
         f"/api/v1/systems/WIDN-CAT3/kpis?{q}",
@@ -542,6 +544,32 @@ async def test_api_figures_and_public_shaping(engine: AsyncEngine, loaded) -> No
         assert "direction" not in next(f for f in series["fields"] if f["code"] == "WS")["stats"]
         ready = await client.get("/ready")
         assert ready.status_code == 200
+
+
+async def test_the_lists_of_systems_match_their_own_routes(
+    engine: AsyncEngine,
+    loaded,  # type: ignore[no-untyped-def]
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GET /systems counts today's minutes once for both its figures: each is still the KPI figure of its own period.
+    GET /registry (the menus) gives every system exactly as its own route does."""
+    clear_registry_cache()
+    monkeypatch.setattr(public, "_now", lambda: datetime(2026, 11, 3, 18, 30, 40, tzinfo=UTC))
+    transport = httpx.ASGITransport(app=create_app())
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        listed = (await client.get("/api/v1/systems")).json()
+        row = next(s for s in listed if s["code"] == "WIDN-CAT3")
+        kpis = "/api/v1/systems/WIDN-CAT3/kpis?to=2026-11-03T18:30:00Z&from="
+        today = (await client.get(kpis + "2026-11-03T00:00:00Z")).json()
+        month = (await client.get(kpis + "2026-11-01T00:00:00Z")).json()
+        assert row["sla_today"] == today["sla"] and today["sla"]["valid"] > 0
+        assert row["sla_month"] == month["sla"]
+        assert month["sla"]["expected"] == today["sla"]["expected"] + 2 * 1440
+        assert row["ola_month"] == month["ola"]
+        registry = (await client.get("/api/v1/registry")).json()
+        assert [s["code"] for s in registry] == [s["code"] for s in listed]
+        for s in registry:
+            assert s == (await client.get(f"/api/v1/systems/{s['code']}")).json()
 
 
 async def test_matrix_and_minutes_match_kpis(engine: AsyncEngine, loaded) -> None:  # type: ignore[no-untyped-def]
