@@ -22,6 +22,10 @@ calibrations are for signed-in users too since PRD v2.15 (D:LAIK, 2026-12-23): t
 each component is calibrated (`calibrated` in *assets*: true, false, or null without a record; v2.16). The security
 check fails if a public answer holds more.
 
+METAR, MET REPORT and TAF are for signed-in users since PRD v2.17 (D:RPT, 2026-12-23). *reports/latest* also answers
+the internet addresses in `SIMOLA_REPORTS_OPEN_TO`, without the AFTN status: applications that read the reports before
+v2.17 and have no key of their own yet. Only Cloudflare's own header names the caller; empty, nobody is let in.
+
 One detail beyond §5.4: a component's **figure change trace** (FR-AUD-003) is open to Viewers, as decided in the R2
 design (§4, R2.5). It lists only the audit entries that changed that component's figures in a period; the
 audit log itself stays Admin-only.
@@ -52,9 +56,9 @@ audit log itself stays Admin-only.
 | View confirmed flags and detections; data-quality summary (suspects only signed in) | `GET /api/v1/systems/{code}/flags` | Public |
 |  | `GET /api/v1/systems/{code}/detections` | Public |
 |  | `GET /api/v1/systems/{code}/data-quality` | Public |
-| View METAR / MET REPORT / TAF | `GET /api/v1/systems/{code}/reports/latest` | Public |
-|  | `GET /api/v1/systems/{code}/reports` | Public |
-|  | `GET /api/v1/systems/{code}/reports/search` | Public |
+| View METAR / MET REPORT / TAF | `GET /api/v1/systems/{code}/reports/latest` | Viewer |
+|  | `GET /api/v1/systems/{code}/reports` | Viewer |
+|  | `GET /api/v1/systems/{code}/reports/search` | Viewer |
 |  | `GET /api/v1/systems/{code}/aftn` | Viewer |
 | View asset metadata (serial and part numbers, and calibrations beyond calibrated or not, only signed in) | `GET /api/v1/systems/{code}/assets` | Public |
 | View AWOS alarm list, history and message text | `GET /api/v1/systems/{code}/alarms/active` | Viewer |

@@ -36,6 +36,7 @@ function widbRoute(rest: string, q: URLSearchParams, from: number, to: number, n
   if (rest === '/status') return json(widb.status(now))
   if (rest === '/problems')
     return json({ generated_at: new Date(now).toISOString(), problems: widb.problems(now) })
+  if (rest.startsWith('/reports') && !signedIn()) return signInFirst()
   if (rest === '/reports/latest') return json(widb.latestReports(now))
   if (rest === '/reports/search') return json(widb.reportSearch(now, q))
   if (rest === '/reports')
@@ -67,7 +68,7 @@ function digiRoute(rest: string, q: URLSearchParams, from: number, to: number, n
     return json({ generated_at: new Date(now).toISOString(), problems: digi.problems(now) })
   const s = rest.match(/^\/sites\/[^/]+\/components\/([^/]+)\/series$/)
   if (s) return json(digi.series(decodeURIComponent(s[1]!), from, to, now))
-  if (rest === '/reports/latest') return json(digi.noReports())
+  if (rest === '/reports/latest') return signedIn() ? json(digi.noReports()) : signInFirst()
   if (rest === '/flags' || rest === '/detections') return json([])
   if (rest === '/assets') return json(digi.assets())
   if (rest === '/alarms/active') return signedIn() ? json(digi.noAlarms()) : signInFirst()
@@ -183,7 +184,9 @@ function route(url: URL, method: string, body: unknown): Response {
     const s = quality.summary(from, to, now, signedIn() ? pendingSuspectsIn(from, to) : null)
     return typeof s === 'string' ? json({ code: s, title: s, status: 422 }, 422) : json(s)
   }
-  // METAR, MET REPORT and TAF are public (FR-RPT).
+  // METAR, MET REPORT and TAF are for signed-in users (D:RPT).
+  if (/\/reports(\/|$)/.test(p) && !signedIn())
+    return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
   if (p.endsWith('/reports/latest')) return json(reports.latest(now, signedIn()))
   if (p.endsWith('/reports/search')) return json(reports.search(now, q, signedIn()))
   if (p.endsWith('/reports'))

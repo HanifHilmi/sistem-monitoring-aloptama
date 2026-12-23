@@ -1,6 +1,6 @@
 """METAR, MET REPORT and TAF against a real database, with both CDPs' logs of 1 November 2026 (R3.2).
 
-FR-ING-009 acceptance: every METAR line of a reference day's file appears exactly once. The reports are public.
+FR-ING-009 acceptance: every METAR line of a reference day's file appears exactly once. The reports are for signed-in users (D:RPT).
 """
 
 from __future__ import annotations
@@ -88,9 +88,29 @@ async def test_the_live_reader_reads_todays_and_yesterdays_logs(engine: AsyncEng
     assert sorted(status) == [("WIDN-CAT3:CDP1:reports", True), ("WIDN-CAT3:CDP2:reports", True)]
 
 
-async def test_everyone_sees_the_latest_a_day_and_a_search() -> None:
+async def test_the_public_gets_no_reports_unless_its_address_is_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """D:RPT: refused without a session, except the latest ones for an address in reports_open_to."""
+    monkeypatch.setattr(get_settings(), "reports_open_to", "203.0.113.9")
+    paths = ("/latest", "?day=2026-11-01&type=taf", "/search?from=2026-11-01&to=2026-11-01&type=metar")
     async with Browser() as visitor:
-        latest = (await visitor.get(f"{SYS}/reports/latest")).json()
+        for path in paths:
+            r = await visitor.get(f"{SYS}/reports{path}")
+            assert r.status_code == 401 and r.json()["code"] == "not_authenticated", path
+    async with Browser("203.0.113.9") as app:
+        latest = await app.get(f"{SYS}/reports/latest")
+        assert latest.status_code == 200 and latest.json()["metar"][0]["text"].endswith("=")
+        assert all(
+            "aftn" not in r for t in ("metar", "metreport", "taf") for r in latest.json()[t]
+        )  # [D:AFTN-D5]
+        for path in paths[1:]:
+            assert (await app.get(f"{SYS}/reports{path}")).status_code == 401, path
+
+
+async def test_signed_in_users_see_the_latest_a_day_and_a_search(engine: AsyncEngine) -> None:
+    await _add_user(engine, "rpt-viewer", "viewer")
+    async with Browser() as viewer:
+        assert (await viewer.login("rpt-viewer")).status_code == 200
+        latest = (await viewer.get(f"{SYS}/reports/latest")).json()
         assert [len(latest[t]) for t in ("metar", "metreport", "taf")] == [6, 6, 3]
         newest = latest["metar"][0]
         assert newest["logged_at"].startswith("2026-11-01T23:5") and newest["text"].endswith("=")
@@ -98,7 +118,7 @@ async def test_everyone_sees_the_latest_a_day_and_a_search() -> None:
         times = [r["logged_at"] for r in latest["metar"]]
         assert times == sorted(times, reverse=True)
 
-        day = (await visitor.get(f"{SYS}/reports?day=2026-11-01&type=taf")).json()
+        day = (await viewer.get(f"{SYS}/reports?day=2026-11-01&type=taf")).json()
         assert day["counts"]["taf"] == 3 and day["counts"]["metar"] == len(_expected("metar", "METAR"))
         assert [r["bulletin"] for r in day["reports"]] == [
             "FTID32 WIDN 010500",
@@ -108,18 +128,18 @@ async def test_everyone_sees_the_latest_a_day_and_a_search() -> None:
         assert day["reports"][0]["text"].count("\n") == 1 and day["reports"][0]["cdps"] == ["CDP1", "CDP2"]
 
         q = "from=2026-11-01&to=2026-11-01"
-        found = (await visitor.get(f"{SYS}/reports/search?{q}&type=metar&q=visibility%20decrease")).json()
+        found = (await viewer.get(f"{SYS}/reports/search?{q}&type=metar&q=visibility%20decrease")).json()
         assert found["total"] >= 1 and all(r["kind"] == "SPECI" for r in found["reports"])
         assert any("visibility decrease" in n for r in found["reports"] for n in r["notes"])
-        tsra = (await visitor.get(f"{SYS}/reports/search?{q}&type=taf&q=tsra")).json()
+        tsra = (await viewer.get(f"{SYS}/reports/search?{q}&type=taf&q=tsra")).json()
         assert tsra["total"] == 3
-        assert (await visitor.get(f"{SYS}/reports/search?{q}&type=taf&q=100%25")).json()["total"] == 0
+        assert (await viewer.get(f"{SYS}/reports/search?{q}&type=taf&q=100%25")).json()["total"] == 0
 
-        long = await visitor.get(f"{SYS}/reports/search?from=2026-09-01&to=2026-11-01&type=metar")
+        long = await viewer.get(f"{SYS}/reports/search?from=2026-09-01&to=2026-11-01&type=metar")
         assert long.status_code == 422 and long.json()["code"] == "period_too_long"
-        backwards = await visitor.get(f"{SYS}/reports/search?from=2026-11-02&to=2026-11-01")
+        backwards = await viewer.get(f"{SYS}/reports/search?from=2026-11-02&to=2026-11-01")
         assert backwards.status_code == 422 and backwards.json()["code"] == "invalid_period"
-        future = await visitor.get(f"{SYS}/reports?day=2999-01-01&type=metar")
+        future = await viewer.get(f"{SYS}/reports?day=2999-01-01&type=metar")
         assert future.status_code == 422 and future.json()["code"] == "future_day"
 
 

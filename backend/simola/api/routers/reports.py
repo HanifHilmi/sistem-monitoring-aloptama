@@ -1,10 +1,11 @@
-"""METAR/SPECI, MET REPORT/SPECIAL and TAF (R3.2: FR-RPT-001…003). Public, like the reports themselves.
+"""METAR/SPECI, MET REPORT/SPECIAL and TAF (R3.2: FR-RPT-001…003), for signed-in users (D:RPT, PRD v2.17).
 
 Shown exactly as the AWOS issued them, never decoded (FR-RPT-004). The answers hold only the reports, the AWOS's
 notes on them and which CDPs logged them: no addresses or paths (FR-AUTH-006).
 
-Signed-in users also get each report's AFTN status and a day's counts (R3.12: FR-RPT-005), and a day's AFTN
-messages (FR-RPT-006). The public sees the reports without them [D:AFTN-D5].
+They come with each report's AFTN status and a day's counts (R3.12: FR-RPT-005), and a day's AFTN messages
+(FR-RPT-006). An application let in by its address (`require_latest_reports`) gets the latest reports without them
+[D:AFTN-D5].
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from simola import aftn, reports
 from simola.api.deps import ApiError, system_or_404
-from simola.api.security import principal, require_viewer
+from simola.api.security import principal, require_latest_reports, require_viewer
 from simola.core.db import connection
 
 router = APIRouter(prefix="/api/v1", tags=["reports"])
@@ -39,7 +40,7 @@ async def _signed_in(request: Request) -> bool:
     return user is not None and not user.must_change_password
 
 
-@router.get("/systems/{code}/reports/latest")
+@router.get("/systems/{code}/reports/latest", dependencies=[Depends(require_latest_reports)])
 async def latest_reports(
     request: Request, code: str, conn: AsyncConnection = Depends(connection)
 ) -> dict[str, Any]:
@@ -50,9 +51,8 @@ async def latest_reports(
     return out
 
 
-@router.get("/systems/{code}/reports")
+@router.get("/systems/{code}/reports", dependencies=[Depends(require_viewer)])
 async def report_day(
-    request: Request,
     code: str,
     day: dt.date,
     type: Type = "metar",
@@ -62,16 +62,15 @@ async def report_day(
     if day > _today():
         raise ApiError(422, "future_day", "that day has not come yet")
     out = await reports.day(conn, system, day, type)
-    if system.aftn and await _signed_in(request):  # WIDB doesn't use AFTN (D:WIDB-T2)
+    if system.aftn:  # WIDB doesn't use AFTN (D:WIDB-T2)
         window, out["aftn"] = await aftn.day_counts(conn, system, day, _now())
         for e in out["reports"]:
             e["aftn"] = window.status(e["logged_at"], e["text"], aftn.ids(system, e["cdps"])).view()
     return out
 
 
-@router.get("/systems/{code}/reports/search")
+@router.get("/systems/{code}/reports/search", dependencies=[Depends(require_viewer)])
 async def search_reports(
-    request: Request,
     code: str,
     from_: dt.date = Query(alias="from"),
     to: dt.date = Query(),
@@ -87,7 +86,7 @@ async def search_reports(
     if (to - from_).days + 1 > MAX_SEARCH_DAYS:
         raise ApiError(422, "period_too_long", f"period longer than {MAX_SEARCH_DAYS} days")
     out = await reports.search(conn, system, type, from_, to, q.strip(), offset=offset, limit=limit)
-    if system.aftn and await _signed_in(request):  # WIDB doesn't use AFTN (D:WIDB-T2)
+    if system.aftn:  # WIDB doesn't use AFTN (D:WIDB-T2)
         await aftn.annotate(conn, system, out["reports"], _now())
     return out
 

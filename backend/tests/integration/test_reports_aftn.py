@@ -98,10 +98,7 @@ async def test_the_live_reader_records_each_look(engine: AsyncEngine) -> None:
 async def test_signed_in_users_see_whether_each_report_was_sent(engine: AsyncEngine) -> None:
     await _add_user(engine, "aftn-viewer", "viewer")
     async with Browser() as visitor:
-        page = (await visitor.get(f"{SYS}/reports?day=2026-11-01&type=metar")).json()
-        assert "aftn" not in page and all("aftn" not in r for r in page["reports"])  # [D:AFTN-D5]
-        latest = (await visitor.get(f"{SYS}/reports/latest")).json()
-        assert all("aftn" not in r for t in reports.TYPES for r in latest[t])
+        assert (await visitor.get(f"{SYS}/reports?day=2026-11-01&type=metar")).status_code == 401  # (D:RPT)
         assert (await visitor.get(f"{SYS}/aftn?day=2026-11-01")).status_code == 401
     async with Browser() as viewer:
         assert (await viewer.login("aftn-viewer")).status_code == 200

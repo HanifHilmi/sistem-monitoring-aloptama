@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from typing import Literal
 
@@ -55,6 +56,10 @@ class Settings(BaseSettings):
     probe_timeout_s: float = 3.0
     probe_ports: list[int] = Field(default_factory=lambda: [445])
 
+    # The latest AWOS reports without a sign-in (D:RPT, PRD §11.7): the internet addresses, separated by commas, of
+    # the applications that read them until they have a key of their own. Deployment configuration only. Empty: none.
+    reports_open_to: str = ""
+
     # Backups (NFR-BAK-004): "backup overdue" problems. Off: backups run only on request, so compose does not set it.
     backup_expected: bool = False
 
@@ -68,6 +73,11 @@ class Settings(BaseSettings):
         if not v.startswith("postgresql+asyncpg://"):
             raise ValueError("SIMOLA_DATABASE_URL must use the postgresql+asyncpg:// scheme")
         return v
+
+    @field_validator("reports_open_to")
+    @classmethod
+    def _addresses(cls, v: str) -> str:
+        return ",".join(str(ipaddress.ip_address(a.strip())) for a in v.split(",") if a.strip())
 
     @property
     def digi_configured(self) -> bool:

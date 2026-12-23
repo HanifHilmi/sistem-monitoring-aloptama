@@ -1,14 +1,54 @@
-// METAR, MET REPORT and TAF (R3.2, FR-RPT-001…003): public. The sample is random per day except yesterday's
+// METAR, MET REPORT and TAF (R3.2, FR-RPT-001…003), for signed-in users (D:RPT). The sample is random per day except yesterday's
 // thunderstorm (a SPECI and a SPECIAL at 07:16, a TAF AMD at about 07:45), which these tests rely on.
-import { BOARD, expect, expectNoPageScroll, test } from './fixtures'
+import { BOARD, expect, expectNoPageScroll, signIn, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the tests rely on the sample thunderstorm')
 
 const REPORTS = `${BOARD}/reports`
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
 
+test.describe('Reports for the public', () => {
+  test('no reports: a sign-in for the page, none in the menu, on the dashboard or in an answer', async ({
+    page,
+    t,
+    isMobile,
+  }) => {
+    const asked: string[] = []
+    page.on('request', (r) => new URL(r.url()).pathname.includes('/reports') && asked.push(r.url()))
+    await page.goto('/')
+    await expect(page.getByTestId('system-month').first()).toBeVisible()
+    await expect(page.getByTestId('latest-metar')).toHaveCount(0)
+    await expect(page.locator('main')).not.toContainText('METAR')
+    if (isMobile) await page.locator('[aria-controls="mobile-nav"]').click()
+    else await page.getByTestId('system-menu').first().getByRole('button').click()
+    const menu = isMobile ? page.locator('#mobile-nav') : page.getByRole('menu')
+    await expect(menu.locator(`a[href="${BOARD}/data-quality"]`)).toBeVisible()
+    await expect(menu.locator('a[href$="/reports"]')).toHaveCount(0)
+    expect(asked).toEqual([])
+    for (const path of ['/latest', `?day=${yesterday()}&type=metar`, '/search?from=2026-12-01&to=2026-12-01'])
+      for (const code of ['WIDN-CAT3', 'WIDB-CAT1']) {
+        const status = await page.evaluate(
+          async (u) => (await fetch(u)).status,
+          `/api/v1/systems/${code}/reports${path}`,
+        )
+        expect(status, `${code} ${path}`).toBe(401)
+      }
+    await page.goto(REPORTS)
+    await expect(page).toHaveURL(/\/login\?next=/)
+    await signIn(page, t, 'siti')
+    await expect(page).toHaveURL(new RegExp(`${REPORTS}$`)) // back to the page asked for
+    await expect(page.getByTestId('latest-metar')).toBeVisible()
+  })
+})
+
 test.describe('Reports', () => {
-  test('everyone sees the latest of each report, copyable, with the ones before', async ({ page, t }) => {
+  test.beforeEach(async ({ page, t }) => {
+    await page.goto('/login')
+    await signIn(page, t, 'siti')
+    await page.waitForURL((u) => !u.pathname.startsWith('/login'))
+  })
+
+  test('the latest of each report, copyable, with the ones before', async ({ page, t }) => {
     await page.goto(REPORTS)
     for (const type of ['metar', 'metreport', 'taf']) {
       const card = page.getByTestId(`latest-${type}`)

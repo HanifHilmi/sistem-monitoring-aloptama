@@ -72,8 +72,10 @@ const menus = computed(() =>
     items: [
       { to: boardPath(s.code), label: t('nav.system'), exact: true },
       ...s.sites.map((x) => ({ to: sitePath(s.code, x.slug), label: x.name[lc.value] })),
-      // an AWS has no AWOS report or alarm logs (AWS Digi): no Reports or Alarms pages
-      ...(s.logs !== false ? [{ to: `/systems/${s.code}/reports`, label: t('nav.reports') }] : []),
+      // METAR, MET REPORT and TAF are for signed-in users (D:RPT); an AWS has no AWOS report or alarm logs (AWS Digi)
+      ...(auth.canView && s.logs !== false
+        ? [{ to: `/systems/${s.code}/reports`, label: t('nav.reports') }]
+        : []),
       { to: `/systems/${s.code}/data-quality`, label: t('nav.quality') },
       { to: `/systems/${s.code}/definitions`, label: t('nav.definitions') },
       // The alarm viewer is for signed-in users (OPEN-13).

@@ -64,6 +64,8 @@ INFRA_KEYS = {
 # "calibrated": true, false or null (no record).
 CALIBRATION_KEYS = {"due_soon_days", "next_due", "validated_on", "certificate", "laik"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
+# The one route SIMOLA_REPORTS_OPEN_TO opens to an address, until that application has its own key.
+LATEST_REPORTS = "/api/v1/systems/{code}/reports/latest"
 # Viewer and Admin. Alarm messages can name the station's equipment and network: never for the public (OPEN-13).
 INTERNAL_ROUTES = (
     "/api/v1/internal/health",
@@ -71,7 +73,10 @@ INTERNAL_ROUTES = (
     "/api/v1/systems/{code}/trace",
     "/api/v1/systems/{code}/alarms/active",
     "/api/v1/systems/{code}/alarms",
-    # a day's AFTN messages (FR-RPT-006): signed in only, like each report's AFTN status [D:AFTN-D5]
+    # METAR, MET REPORT and TAF (D:RPT, PRD v2.17), and a day's AFTN messages (FR-RPT-006)
+    LATEST_REPORTS,
+    "/api/v1/systems/{code}/reports",
+    "/api/v1/systems/{code}/reports/search",
     "/api/v1/systems/{code}/aftn",
     # CSV exports (FR-EXP-003)
     "/api/v1/systems/{code}/exports/daily.csv",
@@ -261,12 +266,8 @@ def public_routes(web: str) -> list[tuple[str, str, dict[str, Any]]]:
         ("/api/v1/systems/{code}/assets", {}),  # serial and part numbers must not reach the public
         ("/api/v1/systems/{code}/data-quality", month_q),  # the suspect count must not reach the public
         ("/api/v1/definitions", {}),
-        ("/api/v1/systems/{code}/reports/latest", {}),
-        ("/api/v1/systems/{code}/reports", {"day": day, "type": "metar"}),
-        ("/api/v1/systems/{code}/reports", {"day": day, "type": "taf"}),
-        ("/api/v1/systems/{code}/reports/search", {"from": day, "to": day, "type": "metreport", "q": "RWY"}),
     ]
-    daily = ("/api/v1/systems/{code}/daily", "/api/v1/systems/{code}/daily".format(code=aws), month_q)
+    daily = ("/api/v1/systems/{code}/daily", f"/api/v1/systems/{aws}/daily", month_q)
     return [*((t, t.format(**ids), q) for t, q in templates), daily]
 
 
@@ -449,7 +450,7 @@ def check_leaks(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None
         report(not found, "leaks", shown + (f": {found[:5]}" if found else ""))
 
 
-def check_access(public: str, admin_access: bool) -> None:
+def check_access(public: str, admin_access: bool, reports_open_here: bool) -> None:
     for path in ("/internal/health", *INTERNAL_ROUTES, "/admin", "/api/v1/admin/users"):
         status, h, body = http("GET", public + path)
         location = h.get("location", "")
@@ -473,6 +474,9 @@ def check_access(public: str, admin_access: bool) -> None:
             guarded = (status in (301, 302, 303, 307) and host.endswith("cloudflareaccess.com")) or (
                 status == 403 and from_cloudflare
             )
+        if path == LATEST_REPORTS and reports_open_here:
+            print(f"note  access    {path} -> {status} (this address may read it; the web container refused it)")
+            continue
         report(guarded, "access", f"{path} -> {status}{' (Access login)' if guarded and location else ''}")
     for path in VIEWER_POSTS:
         path = path.replace("{code}", "WIDN-CAT3")
@@ -522,6 +526,11 @@ def main() -> int:
         action="store_true",
         help="the Admin area also has a Cloudflare Access policy (D4, optional): expect Access, not SIMOLA, to answer",
     )
+    ap.add_argument(
+        "--reports-open-here",
+        action="store_true",
+        help="with --public: this machine's internet address is in SIMOLA_REPORTS_OPEN_TO, so the latest reports answer",
+    )
     ap.add_argument("--containers", help="Coolify application UUID; checks its containers publish no port")
     args = ap.parse_args()
     web = args.web.rstrip("/")
@@ -532,7 +541,7 @@ def main() -> int:
     check_accounts(web)
     check_leaks(web, routes)
     if args.public:
-        check_access(args.public.rstrip("/"), args.admin_access)
+        check_access(args.public.rstrip("/"), args.admin_access, args.reports_open_here)
     if args.containers:
         check_exposure(args.containers)
 

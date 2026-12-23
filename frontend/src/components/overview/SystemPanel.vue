@@ -8,6 +8,7 @@ import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
 import { useTerms } from '@/composables/useTerms'
 import type { Locale } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { useLiveStore } from '@/stores/live'
 import { since } from '@/utils/alarms'
@@ -25,6 +26,7 @@ const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
 const live = useLiveStore()
+const auth = useAuthStore()
 const code = computed(() => props.summary.code)
 
 const info = shallowRef<SystemInfo | null>(null)
@@ -41,7 +43,10 @@ const status = computed<StatusResponse | null>(() =>
 const problems = computed<Problem[]>(() =>
   isLive.value ? live.problems : (own.data.value?.[1].problems ?? []),
 )
+// The AWOS reports are for signed-in users (D:RPT).
+const seesReports = computed(() => auth.canView)
 const reports = useLoader(() => api.latestReports(code.value))
+watch(seesReports, (on) => on && void reports.load({ silent: true }))
 const month = useLoader(async () => {
   const p = periodContaining('month', new Date())
   const [matrix, sla] = await Promise.all([
@@ -52,7 +57,7 @@ const month = useLoader(async () => {
 })
 usePolling(() => {
   if (!isLive.value) void own.load({ silent: true })
-  void reports.load({ silent: true })
+  if (seesReports.value) void reports.load({ silent: true })
 }, 60_000)
 usePolling(() => month.load({ silent: !!month.data.value }), 300_000)
 
@@ -78,7 +83,7 @@ const ago = (iso: string) => t('reports.ago', { age: since(iso, props.now.getTim
 const STALE_MS = 5 * 60_000
 const lastData = computed(() => status.value?.last_data_minute ?? props.summary.last_data_minute)
 const stale = computed(() => !lastData.value || props.now.getTime() - Date.parse(lastData.value) > STALE_MS)
-const metar = computed(() => reports.data.value?.metar[0] ?? null)
+const metar = computed(() => (seesReports.value ? (reports.data.value?.metar[0] ?? null) : null))
 
 const monthName = computed(() =>
   new Intl.DateTimeFormat(lc.value === 'id' ? 'id-ID' : 'en-GB', { month: 'long', timeZone: 'UTC' }).format(

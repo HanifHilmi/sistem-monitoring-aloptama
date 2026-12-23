@@ -73,7 +73,7 @@ test.describe('the system menus while their list loads', () => {
     arrive()
     await expect(page.getByRole('grid').first()).toBeVisible()
     await expect(board).toBeVisible()
-    await page.getByRole('menu').locator(`a[href="${BOARD}/reports"]`).click()
+    await page.getByRole('menu').locator(`a[href="${BOARD}/data-quality"]`).click()
     await expect(page.getByRole('menu')).toHaveCount(0) // moving to another page still closes it
   })
 

@@ -45,6 +45,7 @@ export const router = createRouter({
       name: 'reports',
       component: () => import('@/views/ReportsView.vue'),
       props: true,
+      meta: { role: 'viewer' },
     },
     {
       path: '/systems/:code/alarms',

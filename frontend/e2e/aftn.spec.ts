@@ -10,12 +10,10 @@ const REPORTS = `${BOARD}/reports`
 const yesterday = () => new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
 
 test.describe('AFTN check', () => {
-  test('the public sees the reports without their AFTN status', async ({ page, t }) => {
+  test('the public is asked to sign in (D:RPT)', async ({ page }) => {
     await page.goto(`${REPORTS}?tab=archive&day=${yesterday()}`)
-    await expect(page.getByTestId('report-row').first()).toBeVisible()
-    await expect(page.getByTestId('aftn-status')).toHaveCount(0)
-    await expect(page.getByTestId('aftn-day-summary')).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: t('reports.tab.aftn') })).toHaveCount(0)
+    await expect(page).toHaveURL(/\/login\?next=/)
+    await expect(page.getByTestId('report-row')).toHaveCount(0)
   })
 
   test("a day's reports with their AFTN status, and only those not sent", async ({ page, t }) => {

@@ -3,9 +3,9 @@
     uvx --from 'locust>=2.30' locust -f tools/load/locustfile.py --headless -u 20 -r 2 -t 5m \
         --host http://<web-container-address>:8080 --csv <out-dir>/load
 
-Each user opens the dashboard (as its panel and cards ask: summary, latest reports, the month by day, outages,
+Each user opens the dashboard (as its panel and cards ask: summary, the month by day, outages,
 calibration), the board (this month), sometimes switches to the year, opens a site (3-hour charts) and
-sometimes widens it to 31 days, and now and then reads the METAR archive, a report search, the data-quality
+sometimes widens it to 31 days, and now and then reads the data-quality
 summary and the definitions (R3), with a 1-3 s pause between pages, like the browser does. Signed-in pages
 (alarms, exports) are not in it: the test runs without an account. At the end the targets are checked and the
 exit code is 1 if one is missed:
@@ -88,7 +88,6 @@ class DailyCheck(HttpUser):
         self.api("system", "")
         self.api("status", "/status")
         self.api("problems", "/problems")
-        self.api("reports latest", "/reports/latest")
         self.api("matrix 1 month", "/matrix", **{"from": iso(start), "to": iso(nxt), "bucket": "day"})
         self.api("outages 1 month", "/outages", **{"from": iso(start), "to": iso(nxt), "scope": "sla", "limit": "1"})
         self.api("outages 7 days", "/outages",
@@ -96,16 +95,10 @@ class DailyCheck(HttpUser):
         self.api("assets", "/assets")
 
     @task(1)
-    def reports_and_quality(self) -> None:
-        """The R3 public pages: METAR archive, a search, the data-quality summary and the definitions."""
+    def quality_and_definitions(self) -> None:
+        """The R3 public pages: the data-quality summary and the definitions (the reports need a sign-in, D:RPT)."""
         now = datetime.now(UTC)
         _, start, nxt = month_bounds(now)
-        day = (now - timedelta(days=random.randint(1, 60))).date().isoformat()
-        self.api("reports latest", "/reports/latest")
-        self.api("reports day", "/reports", day=day, type=random.choice(["metar", "metreport", "taf"]))
-        week = (now - timedelta(days=7)).date().isoformat()
-        self.api("reports search", "/reports/search",
-                 **{"from": week, "to": now.date().isoformat(), "type": "metar", "q": "SPECI"})
         self.api("data quality", "/data-quality", **{"from": iso(start), "to": iso(nxt)})
         self.client.get("/api/v1/definitions", name="definitions")
 

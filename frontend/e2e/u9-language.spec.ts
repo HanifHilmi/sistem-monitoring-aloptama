@@ -34,16 +34,15 @@ async function foreignOn(page: Page, lang: Lang): Promise<string[]> {
   return only(lang === 'en' ? 'id' : 'en').filter((f) => text.includes(f))
 }
 
-const PUBLIC = [
+const PUBLIC = ['/', BOARD, site('04'), `${BOARD}/data-quality`, `${BOARD}/definitions`, '/login']
+const VIEWER = [
   '/',
-  BOARD,
-  site('04'),
   `${BOARD}/reports`,
-  `${BOARD}/data-quality`,
-  `${BOARD}/definitions`,
-  '/login',
+  `${BOARD}/alarms`,
+  `${BOARD}/exports`,
+  '/internal/health',
+  '/account/password',
 ]
-const VIEWER = ['/', `${BOARD}/alarms`, `${BOARD}/exports`, '/internal/health', '/account/password']
 const ADMIN = [
   '/admin/users',
   '/admin/audit',

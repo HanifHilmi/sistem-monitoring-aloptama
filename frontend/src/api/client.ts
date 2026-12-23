@@ -228,7 +228,7 @@ export const api = {
     return res.blob()
   },
 
-  // AWOS reports (R3.2, public)
+  // AWOS reports (R3.2), for signed-in users (D:RPT)
   latestReports: (code: string) => get<LatestReports>(`/systems/${encodeURIComponent(code)}/reports/latest`),
   reportDay: (code: string, day: string, type: ReportType) =>
     get<ReportDay>(`/systems/${encodeURIComponent(code)}/reports`, { day, type }),

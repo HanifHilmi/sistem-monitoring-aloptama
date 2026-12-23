@@ -5,11 +5,13 @@ from __future__ import annotations
 import re
 
 import pytest
+from pydantic import ValidationError
 from starlette.requests import Request
 
 from simola.api.routers.admin import _csv_cell
-from simola.api.security import client_ip
+from simola.api.security import _open_address, client_ip
 from simola.auth import audit, passwords, sessions
+from simola.core.config import Settings
 
 
 def test_hash_and_verify() -> None:
@@ -75,6 +77,25 @@ def test_client_address_prefers_cloudflare_then_forwarded_then_peer() -> None:
     assert client_ip(_request({})) == "10.9.8.7"
     assert client_ip(_request({"CF-Connecting-IP": "not-an-address"})) == "10.9.8.7"
     assert client_ip(_request({}, peer=None)) is None
+
+
+def test_only_cloudflares_header_opens_the_latest_reports_to_an_address() -> None:
+    """D:RPT: a forwarded address or the peer never does, and an empty setting opens nothing."""
+    one = "203.0.113.9"
+    assert _open_address(_request({"CF-Connecting-IP": one}), f"198.51.100.7,{one}")
+    assert not _open_address(_request({"CF-Connecting-IP": "203.0.113.90"}), one)
+    assert not _open_address(_request({"X-Forwarded-For": one}, peer=one), one)
+    assert not _open_address(_request({"CF-Connecting-IP": "", "X-Forwarded-For": one}), "")
+    assert not _open_address(_request({}), "")
+
+
+def test_the_open_addresses_must_be_addresses() -> None:
+    url = "postgresql+asyncpg://u:p@db/x"
+    assert Settings(database_url=url, reports_open_to=" 203.0.113.9 , 2001:DB8::1,").reports_open_to == (
+        "203.0.113.9,2001:db8::1"
+    )
+    with pytest.raises(ValidationError):
+        Settings(database_url=url, reports_open_to="0.0.0.0/0")
 
 
 @pytest.mark.parametrize(

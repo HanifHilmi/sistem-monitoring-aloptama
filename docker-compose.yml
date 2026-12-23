@@ -84,6 +84,8 @@ services:
       # so a 31-day chart would hold up every other request (load test 2026-11-04). Each process needs ~150 MB
       # and up to 5 database connections (budget in backend/simola/core/db.py).
       WEB_CONCURRENCY: ${SIMOLA_API_WORKERS:-2}
+      # Addresses that may read the latest AWOS reports without a sign-in, until their application has a key (D:RPT).
+      SIMOLA_REPORTS_OPEN_TO: ${SIMOLA_REPORTS_OPEN_TO:-}
     depends_on:
       migrate:
         condition: service_completed_successfully

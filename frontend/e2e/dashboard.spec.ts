@@ -72,14 +72,18 @@ test.describe('Dashboard and system menu', () => {
     await expect(report.getByRole('alert')).toHaveCount(0)
   })
 
-  test('the system menu lists the board, the sites and the reports', async ({ page, t, isMobile }) => {
+  test('the system menu lists the board and the sites; the reports only once signed in', async ({
+    page,
+    t,
+    isMobile,
+  }) => {
     await page.goto(BOARD)
     if (isMobile) await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
     else await page.getByTestId('system-menu').first().getByRole('button').click()
     const menu = isMobile ? page.locator('#mobile-nav') : page.getByRole('menu')
     await expect(menu.locator(`a[href="${BOARD}"]`)).toHaveText(t('nav.system'))
     await expect(menu.locator(`a[href^="${BOARD}/sites/"]`)).toHaveCount(3)
-    await expect(menu.locator(`a[href="${BOARD}/reports"]`)).toHaveText(t('nav.reports'))
+    await expect(menu.locator(`a[href="${BOARD}/reports"]`)).toHaveCount(0) // (D:RPT)
     await menu.locator(`a[href="${site('22')}"]`).click()
     await expect(page).toHaveURL(new RegExp(`${site('22')}(\\?.*)?$`))
   })

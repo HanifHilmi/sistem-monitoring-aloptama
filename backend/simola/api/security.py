@@ -19,6 +19,7 @@ from fastapi import Request, Response
 from simola.api.deps import ApiError
 from simola.auth import sessions
 from simola.auth.sessions import LIFETIME, Principal
+from simola.core.config import get_settings
 from simola.core.db import get_engine
 
 SESSION_COOKIE = "simola_session"
@@ -79,6 +80,24 @@ def require(role: Role, *, allow_password_change: bool = False) -> Callable[[Req
 
 require_viewer = require("viewer")
 require_admin = require("admin")
+
+
+def _open_address(request: Request, addresses: str) -> bool:
+    """Whether Cloudflare names one of these addresses as the caller. Only its own header counts: it replaces whatever
+    a caller on the internet sends under that name."""
+    try:
+        caller = str(ipaddress.ip_address((request.headers.get("cf-connecting-ip") or "").strip()))
+    except ValueError:
+        return False
+    return caller in addresses.split(",")
+
+
+async def require_latest_reports(request: Request) -> None:
+    """The latest AWOS reports: signed-in users, and for now the addresses of `reports_open_to` (D:RPT)."""
+    if not _open_address(request, get_settings().reports_open_to):
+        await require_viewer(request)
+
+
 # Changing one's password must work while it is still the temporary one.
 require_signed_in = require("viewer", allow_password_change=True)
 
