@@ -252,7 +252,8 @@ Also tested:
 The Product Owner went through all eight sensors, one step at a time, and closed each step the same day. The values
 are for production, which has this version since 2026-12-22. `#` is the rule's number in production; 34 to 42 were
 added there that day with `simola propose-rules`. **Bold** differs from the proposal.
-[rules/WIDN-CAT3.json](rules/WIDN-CAT3.json) holds the values for `simola import-rules`.
+[rules/WIDN-CAT3.json](rules/WIDN-CAT3.json) holds the values for `simola import-rules`; they were loaded on production on 2026-12-23,
+except 18 and 29, which are on and are changed in the screens.
 
 | Sensor | Field | # | Check | Agreed | Proposed |
 |---|---|---|---|---|---|
@@ -318,7 +319,7 @@ ceilometers disagree on cloud or no cloud in 18 % of minutes, so comparing them 
 ## 11. The agreed rules for WIDB, Tambelan (2026-12-23)
 
 **Status:** the Product Owner went through all five sensors, one step at a time, and closed each step on 2026-12-23 with the values
-below. They are not in SIMOLA yet: WIDB has no rules stored, on staging or production. [rules/WIDB-CAT1.json](rules/WIDB-CAT1.json) holds
+below. They are on staging and production since that day, all switched off until an Admin turns them on. [rules/WIDB-CAT1.json](rules/WIDB-CAT1.json) holds
 them for `simola import-rules`.
 
 **Method:** all of WIDB's minutes from 1 May 2025 to 22 Dec 2026 (about 835,000 per field, 597 days with data), read-only, run
