@@ -201,9 +201,11 @@ async def test_every_route_answers_each_role_as_the_prd_says(
             url = path.format(**values)
             for role, browser in (("public", public), ("viewer", viewer), ("admin", admin)):
                 r = await browser.send(method, url, {} if method != "GET" else None)
-                allowed = need == "public" or (need == "viewer" and role != "public") or role == "admin"
+                allowed = need != "key" and (
+                    need == "public" or (need == "viewer" and role != "public") or role == "admin"
+                )
                 if allowed and r.status_code in (401, 403):
                     wrong.append(f"{role} {method} {path}: refused {r.status_code}")
-                if not allowed and r.status_code != (401 if role == "public" else 403):
+                if not allowed and r.status_code != (401 if role == "public" or need == "key" else 403):
                     wrong.append(f"{role} {method} {path}: expected refusal, got {r.status_code}")
         assert wrong == []

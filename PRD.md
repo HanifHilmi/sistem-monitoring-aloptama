@@ -6,8 +6,8 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.17 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23); v2.16 lets the public see whether each component is calibrated, without dates (FR-REG-005, 2026-12-23); v2.17 keeps METAR, MET REPORT and TAF behind sign-in (FR-RPT, 2026-12-23) |
+| **Version** | 2.18 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23); v2.16 lets the public see whether each component is calibrated, without dates (FR-REG-005, 2026-12-23); v2.17 keeps METAR, MET REPORT and TAF behind sign-in (FR-RPT, 2026-12-23); v2.18 gives other applications a key of their own and leaves components out of service out of the laik operasi count (FR-INT, FR-REG-005, 2026-12-23) |
 | **Date** | 2026-12-23 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
@@ -47,6 +47,7 @@
 | 2.15 | 2026-12-23 | Product Owner (recorded by Claude) | **Laik operasi: whether each component is fit for operation** [D:LAIK] (FR-REG-005). The calibration certificate says *laik* (fit) or *tidak laik* (not fit) for each component, so the result belongs to the calibration record and an Admin copies it from the certificate. A component counts as laik operasi while its latest calibration is in date and its certificate does not say tidak laik; it counts from the calibration day, also while the certificate is in process. **DCPs and loggers have calibrations too**, like every other component (until now SIMOLA refused them), so WIDN counts 21 components and AWS Digi 9. **All calibration information is for signed-in users only**: dates, due dates, certificates, results and counts, and the overdue items of the Problems panel, which the public saw until now. The calibration page is a board per site in place of a list; results of many certificates and calibrations of several components are entered at once; screens approved from mockups on 2026-12-23. LOGTEK will read the status with its own key (§11.7); how the two apps are connected is decided later. Changed: FR-REG-005, FR-DSH-001, FR-DSH-010, FR-EXP-001 (item 8), §5.4, §9.5, §11.7, U5. No requirement ID changes |
 | 2.16 | 2026-12-23 | Product Owner (recorded by Claude) | **The public sees whether each component is calibrated, without dates** [D:LAIK] (FR-REG-005 point 6). The site pages say *calibrated*, *not calibrated* or *no calibration on record* for each component, its DCP included, by the same rule as laik operasi; dates, due dates, certificates, results, counts and the reason stay for signed-in users. Changed: FR-REG-005, FR-DSH-007, §5.4. No requirement ID changes |
 | 2.17 | 2026-12-23 | Product Owner (recorded by Claude) | **METAR, MET REPORT and TAF are for signed-in users** [D:RPT] (FR-RPT-001 to FR-RPT-003). Until now the public could read and fetch them. The reports page asks for a sign-in, the system menu lists it only for signed-in users, and the public dashboard no longer shows the latest METAR; the API refuses all three report routes without a sign-in, on AWOS CAT.III and CAT.I. One application of another owner on the station's server reads the latest reports: it keeps working, let in by its internet address, until it has a key of its own (§11.7). Changed: FR-DSH-001, FR-RPT-001 to FR-RPT-003, FR-RPT-005, §5.1, §5.4, §11.7. No requirement ID changes |
+| 2.18 | 2026-12-23 | Product Owner (recorded by Claude) | **Other applications read SIMOLA with a key of their own** [D:KEY] (new module FR-INT, screens approved from drawings on 2026-12-23). An Admin makes a key on *Kunci aplikasi* and chooses what it reads: the components' calibrations and records, only inside the server, or the latest METAR, MET REPORT and TAF, through the public address. The key is shown once, is never stored, only reads, and can be turned off at once. LOGTEK gets its answer (FR-INT-002), now with each component's sensor type and installed parts, serial and part numbers included (Product Owner, 2026-12-23), and AWOS CAT.I. **Components out of service are not counted** for laik operasi (FR-REG-005 point 8), so 27 to 31 December 2025 becomes 18 of 18. Changed: FR-REG-005, FR-DSH-010, FR-RPT-001, FR-EXP-001, FR-ADM-001, §5.4, §7.1, §9.1, §11.7, NFR-SEC-001, DOC-02 |
 
 ### 1.2 How to read this document
 
@@ -298,6 +299,7 @@ Decided roles: **Viewer** and **Admin** **[D:C3]**, plus the anonymous public **
 | Edit validity rules, mandatory fields, thresholds, settings | – | – | ✓ |
 | Edit registry, metadata, calibration records | – | – | ✓ |
 | Start reprocess / recompute jobs | – | – | ✓ |
+| Make and turn off keys of other applications (v2.18) [D:KEY] | – | – | ✓ |
 | Manage user accounts | – | – | ✓ |
 | View audit log [P] | – | – | ✓ |
 
@@ -370,6 +372,7 @@ Notification channels with escalation; maintenance-window exclusions; SYNOP/ATIS
 | Exports | FR-EXP | Monthly PDF report, CSV exports | R3 |
 | Access | FR-AUTH | Accounts, sessions, roles, public response shaping | R1 / R2 |
 | Administration | FR-ADM | Admin area, jobs, settings, system health | R1 / R2 |
+| Other applications | FR-INT | Keys, and what other applications read with them | v2.18 |
 | Audit | FR-AUD | Append-only audit trail | R2 |
 | Localization | FR-L10N | Indonesian / English | R1 / R3 |
 
@@ -456,6 +459,7 @@ Each component, DCPs and loggers included, shall have a calibration history: dat
 5. Tidak laik stops the count from the validation date; earlier days stay as they were. The next calibration counts again from its own day.
 6. All of this is for signed-in users only, or an app with its own key (§11.7), except one thing (v2.16): the public sees whether each component is calibrated. It is *calibrated* when it counts as laik operasi today, *not calibrated* when it does not, and *no calibration on record* without one. No public page or public API answer holds a calibration date, certificate, result, count or the reason why a component is not calibrated.
 7. The calibration page shows how many of a system's components count today and each site's components with their dates. Results of many certificates, and one calibration of several components, can be entered at once: either all are saved or none.
+8. A component that was not in service at any moment of day `D` (FR-REG-006) is listed as not in service and left out of the count, of both "how many" and "of how many"; its calibration raises no problem (v2.18).
 
 **FR-REG-006 · Component in-service periods** — `Must · R2 · BO-1 · [D:OPEN-17]`
 An Admin may set an in-service start and end for a component, for example when a sensor is removed, not yet installed, or being replaced. Minutes outside that window are excluded from its expected minutes, and its status shows "not in service".
@@ -896,7 +900,7 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | No connection with a fetched CDP (WIDB, AWS Digi) [D:WIDB-T9] [D:DIGI-D7] | no successful fetch: "WIDB: no connection since *hh:mm*, possibly a power cut or an internet outage"; "AWS Digi: no connection since *hh:mm*, possibly a power cut at the server or a fault on the station LAN". From 15 min on, the system's screens say so (E18, E22) | Major after 1 h, Critical after 24 h |
 | Fetched CDP not producing data while it answers (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | > 6 min: "WIDB: no data since *hh:mm*, the AWOS answers"; "AWS Digi: no data since *hh:mm*, the server answers" | Critical |
 | Fetched CDP ingestion stale (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | lag > 8 min | Major |
-| Calibration overdue (Viewer/Admin) [D:LAIK] | any | Minor |
+| Calibration overdue, component in service (Viewer/Admin) [D:LAIK] | any | Minor |
 | Sensor drifting (Viewer/Admin) [D:DQ-D6] | FR-DQ-009: "RWY 04 QNH drifting: *−0.42 hPa* against the other sites", since the first of the 3 days | Minor |
 
 For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes. The same holds for AWS Digi, with the same 6 and 8 minutes: one pair of limits for every fetched system [D:DIGI-D7]. While the server refuses SIMOLA's sign-in, the first item reads "AWS Digi: sign-in refused since *hh:mm*", with the same severities (E24) [D:DIGI-P7].
@@ -957,7 +961,7 @@ SIMOLA offers no acknowledge or annotate actions on alarms. A flag opened from a
 
 ### 7.8 Reports viewer (FR-RPT)
 
-Since v2.17 the reports are for Viewers and Admins only [D:RPT]: no public page or public API answer holds a METAR, SPECI, MET REPORT, SPECIAL or TAF. The one exception is an application let in by its address (§11.7).
+Since v2.17 the reports are for Viewers and Admins only [D:RPT]: no public page or public API answer holds a METAR, SPECI, MET REPORT, SPECIAL or TAF. Besides them, only an application with a key for the latest reports (FR-INT-001), or for now one let in by its address (§11.7), reads the latest ones.
 
 **FR-RPT-001 · Latest reports** — `Must · R3 · BO-2 · [D:A1]`
 Show the latest METAR/SPECI, METREPORT and TAF for WIDN with issue time, as copyable monospace text.
@@ -979,7 +983,7 @@ For Viewers and Admins, every report in Latest, the daily archive and search sho
 - **unknown**: no CDP shows it sent, and the default CDP's AFTN log for that time could not be read.
 - **not checked**: only a CDP other than the default CDP (CDP1) logged the report. AFTN goes out from the default CDP only [D:AFTN-D9], so these reports are not counted anywhere.
 
-The archive shows "*x* of *y* sent" for the day (reports not checked left out) and can be filtered to "not sent". The status is worked out when it is shown, so a reprocess or a late file changes it without editing any report. An application let in by its address (§11.7) gets the latest reports without it. SIMOLA cannot see whether the message switch or the recipients received a message. Only for systems that send AFTN: WIDB's reports show no AFTN status [D:WIDB-T2] [D:WIDB-T3].
+The archive shows "*x* of *y* sent" for the day (reports not checked left out) and can be filtered to "not sent". The status is worked out when it is shown, so a reprocess or a late file changes it without editing any report. An application let in by its key or its address (§11.7) gets the latest reports without it. SIMOLA cannot see whether the message switch or the recipients received a message. Only for systems that send AFTN: WIDB's reports show no AFTN status [D:WIDB-T2] [D:WIDB-T3].
 1. On 3 November 2026 no report shows "sent".
 2. With CDP1's share unavailable, a report from that time shows "unknown" unless CDP2 shows it sent; with CDP2's share unavailable, statuses are unchanged.
 3. A report only CDP2 logged shows "not checked".
@@ -1002,7 +1006,7 @@ For a system and a UTC calendar month, generate a PDF in Indonesian or English (
 5. Top outages: at least 10 longest intervals, with cause (FR-KPI-009).
 6. Alarm summary: counts by type, most frequent alarm names.
 7. Data-quality summary (FR-DQ-008).
-8. Calibration status table, with each component's laik operasi and how many count [D:LAIK].
+8. Calibration status table, with each component's laik operasi and how many count [D:LAIK]. Components out of service on the report's last day are listed as such and not counted (v2.18).
 9. AFTN, for systems that send AFTN: reports sent over AFTN, *x* of *y* (*p* %), and the longest run not sent (FR-RPT-005) [D:AFTN-D7]; messages sent from another CDP, if any [D:AFTN-D9].
 10. For a fetched CDP (WIDB, and AWS Digi's server): the periods without connection with their causes (FR-ING-017), and the minutes still waiting for data, if any [D:WIDB-P1] [D:DIGI-D6].
 
@@ -1070,10 +1074,11 @@ An Admin-only area with sections for:
 - Settings
 - Jobs
 - Users
+- Keys of other applications (FR-INT-001, v2.18)
 - Audit log
 - System health
 
-Most sections belong to one monitored system: the review queue, flags, validity rules, jobs, registry and metadata, calibration, alarm mapping and mandatory fields. They work on the system chosen at the top of the Admin menu, and each of their pages names that system. Settings, users, the audit log and system health are for all of SIMOLA, and their pages say so. Systems not yet in SIMOLA are listed in the chooser as coming soon; until a second system is added, AWOS CAT. III is the only choice. *(Screens approved 2026-11-20, v1.6.)*
+Most sections belong to one monitored system: the review queue, flags, validity rules, jobs, registry and metadata, calibration, alarm mapping and mandatory fields. They work on the system chosen at the top of the Admin menu, and each of their pages names that system. Settings, users, application keys, the audit log and system health are for all of SIMOLA, and their pages say so. Systems not yet in SIMOLA are listed in the chooser as coming soon; until a second system is added, AWOS CAT. III is the only choice. *(Screens approved 2026-11-20, v1.6.)*
 
 **FR-ADM-002 · Jobs** — `Must · R2 · BO-5 · [V] D-15`
 Admins can start reprocess (FR-ING-010) and recompute jobs. The job list shows status, progress, duration and who started it, with a log view and a cancel action. Jobs are persisted and survive API restarts.
@@ -1130,6 +1135,25 @@ All interface text exists in Indonesian and English, with Indonesian as default.
 
 **FR-L10N-002 · Date, time and number formats** — `Must · R1 · BO-1 · [V] [P]`
 Times are always UTC in 24-hour format with an explicit "UTC" label. The UI uses the selected language's decimal separator [P]. CSV files always use `.` (FR-EXP-002).
+
+### 7.14 Other applications (FR-INT)
+
+**FR-INT-001 · Keys of other applications** — `Must · v2.18 · BO-4 · [D:KEY]`
+Another application reads SIMOLA with a key of its own, never with a person's account. An Admin makes keys, sees them and turns them off on *Kunci aplikasi* (Admin, for all of SIMOLA).
+1. A key has a name (the application) and reads one thing, chosen when it is made and never changed: **component calibrations and metadata** (FR-INT-002), only inside the server, or **the latest reports** of each system (METAR, MET REPORT and TAF, FR-RPT-001), through the public address, without the archive, the search or the AFTN status.
+2. The key is shown once, when it is made. SIMOLA stores only a fingerprint (SHA-256) of it, so it can't be read back, only replaced. Two keys of one application may be in use at the same time under different names, so it can change over without a gap.
+3. A key only reads. It is not a session: it opens no other route, no page and no change, and a person's session does not open a key's own route.
+4. Turning a key off works from the next request and can't be undone. Its record stays in the list.
+5. The list shows for each key: what it reads, who made it and when, when it was last used (to the minute), and who turned it off and when. The page also says while some address may still read the latest reports without a key (§11.7).
+6. Making a key and turning it off are in the audit log, without the key itself.
+7. A request with a SIMOLA key is judged by that key alone: a wrong or turned-off one gets 401, one for something else 403, also from an address that is let in.
+
+**FR-INT-002 · Components on a day, for another application** — `Must · v2.18 · BO-2 · [D:LAIK] [D:KEY]`
+`GET /api/integration/v1/laik?on=<UTC day>` answers for one day up to today, for every system SIMOLA monitors, from its records as they are now.
+1. Per system: its code, name, how many components count as laik operasi and of how many (FR-REG-005). Systems are never added together.
+2. Per component: site, type, name, whether it was in service that day and its in-service period, the latest calibration's date and due date, what the certificate says (laik, tidak laik, in process, or nothing), whether it counts as laik operasi, sensor type, installation date, and the parts installed at the end of that day with maker, model, part number, serial number, firmware and installation date.
+3. Left out: notes, certificate numbers, removal reasons, who performed a calibration, and who entered anything.
+4. A day after today is refused.
 
 ---
 
@@ -1274,6 +1298,7 @@ sequenceDiagram
 | Mandatory-field rule | Which fields decide component validity | component type, field set, changed_by/at | Confirmed [D:B4a] |
 | Component part | A physical unit of a component (probe, transmitter, blower …), v1.5 | component, name, manufacturer, model, part number, serial number, firmware, installed on, removed on and reason, replaces | Confirmed (Product Owner, 2026-11-20) |
 | Calibration record | Calibration history | component, date, performer, reference, next due, validated on, result (laik / tidak laik), part (optional) | Confirmed [D:A3] [D:LAIK]; fields proposed |
+| Application key | Another application's way in (v2.18) | name, what it reads, fingerprint, made by/at, last used, turned off by/at | Confirmed [D:KEY] |
 | CDP source record | One parsed minute from one CDP's file, per site | time, cdp, site, field values | Proposed (needed for [D:B5]) |
 | Merged minute record | The minute used for KPIs and charts | time, site, field values, source CDP, disagreement flag | Proposed |
 | CDP minute fact | Data flow and reachability per CDP per minute | time, cdp, data_flow, probes_attempted, probes_ok, rtt_min, last_error | Proposed (needed for [D:B2]) |
@@ -1454,7 +1479,7 @@ Targets marked [D:OPEN-14] were confirmed at PRD review. Other [P] targets are a
 
 | ID | Requirement |
 |---|---|
-| NFR-SEC-001 | The database is never published on a host port. All services except the web server use an internal network only. External access only through Cloudflare Tunnel → Traefik |
+| NFR-SEC-001 | The database is never published on a host port. All services except the web server use an internal network only. External access only through Cloudflare Tunnel → Traefik. Since v2.18 Traefik also passes `/api/integration/` to the API, under a name that exists only inside the server and only for callers from Docker's own networks (§11.7); the public web server answers 404 there |
 | NFR-SEC-002 | No secrets in the repository; a secret scanner runs in CI. Secrets are injected through Coolify. Each container receives only the secrets it needs where Coolify supports it; otherwise the accepted risk is documented. A rotation runbook exists |
 | NFR-SEC-003 | HTTPS at the Cloudflare edge. Security headers: HSTS, Content-Security-Policy, `X-Content-Type-Options: nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin` |
 | NFR-SEC-004 | OWASP ASVS 4.0 Level 1 as the baseline [P]. Dependency vulnerability scanning in CI (pip-audit, npm audit). No unaddressed high/critical findings at release |
@@ -1655,8 +1680,8 @@ Implements FR-AUTH-001…007. The mechanism [P]:
 | AWOS CAT.I Tambelan (WIDB) CDP | Read | HTTP GET from the AWOS web page, over SIMOLA's own Tailscale device (FR-ING-016) | Post-MVP A | [D:F4b] [D:WIDB-T5] |
 | AWS Digi server | Read | HTTP sign-in and GET of the day's history file from the server's web app over the station LAN, only the new bytes each minute (HTTP Range) (FR-ING-018). Not the WebSocket v1 used | Post-MVP B | [D:DIGI-D4] [D:DIGI-D5] |
 | AWS Lagoi / Pekan Arba, ARG | Subscribe | MQTT (BMKG broker, as in v1) | Post-MVP B, after AWS Digi | [O:02] |
-| LOGTEK (the technicians' checklist app) | Read by LOGTEK | HTTPS or HTTP inside the server, with LOGTEK's own key; not reachable from the internet. Always from production, never from staging (Product Owner, 2026-12-23). For a day up to today: each component's calibration date, due date, certificate result and whether it counts as laik operasi (FR-REG-005), worked out by SIMOLA. No serial or part numbers | After v2.15 | [D:LAIK]; the connection is open |
-| Another application on the station's server | Read by it | HTTPS, the public address: the latest METAR, MET REPORT and TAF of a system (`reports/latest`), as before v2.17. Until its owner has given it a key of its own, SIMOLA lets it in by its internet address (`SIMOLA_REPORTS_OPEN_TO`, deployment configuration); nothing else is open to that address | v2.17 | [D:RPT]; the key follows |
+| LOGTEK (the technicians' checklist app) | Read by LOGTEK | HTTP inside the server through Coolify's proxy, under a name that exists only there, with LOGTEK's own key (FR-INT-001); not reachable from the internet, and the public web server answers 404 on the path. Always from production, never from staging (Product Owner, 2026-12-23). For a day up to today: each component's calibration, laik operasi and records, serial and part numbers included, worked out by SIMOLA (FR-INT-002) | v2.18 | [D:LAIK] [D:KEY] |
+| Another application on the station's server | Read by it | HTTPS, the public address: the latest METAR, MET REPORT and TAF of a system (`reports/latest`), as before v2.17, with a key of its own (FR-INT-001). Until its owner has put the key in place, SIMOLA also lets it in by its internet address (`SIMOLA_REPORTS_OPEN_TO`, deployment configuration); nothing else is open to that address, and it closes on a day agreed with the owner | v2.17, key v2.18 | [D:RPT] [D:KEY] |
 
 ### 11.8 File and asset storage
 
@@ -1713,7 +1738,7 @@ All environments share one host [D:F1].
 | ID | Requirement |
 |---|---|
 | DOC-01 | Services: `web` (nginx), `api`, `worker`, `db`, `migrate` (one-shot), `backup` (production only) [P] |
-| DOC-02 | Only `web` is attached to the proxy network. `db` has no `ports:` mapping (NFR-SEC-001) |
+| DOC-02 | Only `web` is attached to the proxy network; the proxy reaches `api` for `/api/integration/` alone, inside the server (v2.18, §11.7). `db` has no `ports:` mapping (NFR-SEC-001) |
 | DOC-03 | Images built in multiple stages. Runtime images exclude build and test tooling. Non-root users. Pinned base images |
 | DOC-04 | CDP shares mounted `:ro` into `worker` only. The API does not need them [P] |
 | DOC-05 | Health checks: `api` → `/ready`; `worker` → heartbeat recorded in the database within 2 min; `db` → `pg_isready` |

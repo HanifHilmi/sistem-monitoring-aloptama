@@ -239,6 +239,11 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "laik_count": "{n} of {total} components fit for operation",
         "laik_yes": "✓ yes",
         "laik_no": "– no",
+        "laik_out": "out of service",
+        "laik_out_note": (
+            "{n} component was out of service that day and is not counted.",
+            "{n} components were out of service that day and are not counted.",
+        ),
         "laik_note": (
             "A component is fit for operation while its latest calibration is in date and its certificate does not "
             "say otherwise, also while that certificate is still in process."
@@ -447,6 +452,8 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "laik_count": "{n} dari {total} komponen laik operasi",
         "laik_yes": "✓ ya",
         "laik_no": "– tidak",
+        "laik_out": "tidak beroperasi",
+        "laik_out_note": "{n} komponen tidak beroperasi pada hari itu dan tidak dihitung.",
         "laik_note": (
             "Komponen laik operasi selama kalibrasi terakhirnya masih berlaku dan sertifikatnya tidak menyatakan "
             "tidak laik, juga selama sertifikat itu masih dalam proses."

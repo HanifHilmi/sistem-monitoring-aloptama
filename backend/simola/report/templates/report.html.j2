@@ -349,7 +349,7 @@
     {% endfor %}
     </tbody>
   </table>
-  <p class="note after">{{ w('laik_note') }}</p>
+  <p class="note after">{{ w('laik_note') }}{% if calibration.out %} {{ calibration.out }}{% endif %}</p>
 </section>
 
 {# ---------------------------------------------------------------- 8 definitions #}

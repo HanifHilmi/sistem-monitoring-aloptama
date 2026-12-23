@@ -439,6 +439,7 @@ export function summary(site: string, type: string, now: number, window: number)
       result: null,
       state: 'none',
       laik: false,
+      in_service: true,
     }
   const today = Math.floor(now / DAY) * DAY
   const state = laikState(latest, day(now))
@@ -454,6 +455,7 @@ export function summary(site: string, type: string, now: number, window: number)
     result: latest.result,
     state,
     laik: counted(state),
+    in_service: true,
   }
 }
 

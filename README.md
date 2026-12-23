@@ -64,6 +64,7 @@ The server checks the role on every request; the full route list is in
 | [deploy.md](docs/runbooks/deploy.md) | Deploying with Coolify, host preparation, checks before and after every deploy |
 | [accounts.md](docs/runbooks/accounts.md) | Roles, the first Admin, everyday account work, lockouts, the audit log, Cloudflare Access |
 | [admin.md](docs/runbooks/admin.md) | Admin work: jobs, settings, mandatory fields, records, calibration, flags, rules, review, alarms, reports, exports |
+| [applications.md](docs/runbooks/applications.md) | Keys of other applications, the way in inside the server, refusals |
 | [history.md](docs/runbooks/history.md) | Loading, reprocessing and recounting history |
 | [backup-restore.md](docs/runbooks/backup-restore.md) | Backups on request, the restore drill, a full restore |
 | [testing.md](docs/runbooks/testing.md) | Browser, language, security and load checks against a running site, with past results |

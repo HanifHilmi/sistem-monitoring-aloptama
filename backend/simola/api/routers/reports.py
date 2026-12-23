@@ -4,8 +4,8 @@ Shown exactly as the AWOS issued them, never decoded (FR-RPT-004). The answers h
 notes on them and which CDPs logged them: no addresses or paths (FR-AUTH-006).
 
 They come with each report's AFTN status and a day's counts (R3.12: FR-RPT-005), and a day's AFTN messages
-(FR-RPT-006). An application let in by its address (`require_latest_reports`) gets the latest reports without them
-[D:AFTN-D5].
+(FR-RPT-006). An application let in by its key or its address (`require_latest_reports`) gets the latest reports
+without them [D:AFTN-D5].
 """
 
 from __future__ import annotations

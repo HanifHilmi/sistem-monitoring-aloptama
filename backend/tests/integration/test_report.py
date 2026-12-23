@@ -159,6 +159,7 @@ async def test_calibration_is_shown_as_it_stood_at_the_end_of_the_month(
                 "result": None,  # nobody knew it yet
                 "state": "process",
                 "laik": True,
+                "in_service": True,
                 "id": cal_id,
             }
             assert solr(february)["validated_on"] == date(2020, 2, 1)

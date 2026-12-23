@@ -1,0 +1,56 @@
+# Runbook: other applications that read SIMOLA (PRD v2.18, FR-INT)
+
+An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). A key reads one thing:
+
+| A key for | Reads | Way in |
+|---|---|---|
+| Component calibrations and metadata | `GET /api/integration/v1/laik?on=<UTC day>` | only inside the server, through Coolify's proxy |
+| The latest reports | `GET /api/v1/systems/<system>/reports/latest` | SIMOLA's public address |
+
+Both send the key as `Authorization: Bearer <key>`.
+
+## Make a key and hand it over
+
+1. Admin → *Kunci aplikasi* → *Buat kunci*: the application's name and what it may read. The choice can't be changed
+   later; make a new key instead.
+2. The key is shown once. Paste it straight into that application's settings (in Coolify: a secret environment
+   variable of that application). Never send it by chat or email, and never commit it. When somebody else runs the
+   application, hand it to them in person.
+3. The key shows *Belum pernah dipakai* until the application reads for the first time, then when it was last used
+   (to the minute).
+
+**Replace a key**: make the new one under another name, put it in place, wait until the page shows it in use, then
+turn the old one off. **A key that leaked or got lost**: turn it off at once, then make a new one. Turning off works from
+the next request and can't be undone.
+
+## The way in inside the server
+
+The API has labels for Coolify's proxy in `docker-compose.yml`. The proxy passes `/api/integration/` to the API when the
+request asks for the name in `SIMOLA_APPS_HOST` and comes from `SIMOLA_APPS_RANGE`:
+
+- `SIMOLA_APPS_HOST`: a name that only containers on this server can use. On production it is the proxy's own container
+  name, so an application needs no extra setting to find it. Staging has another name, so it never answers in
+  production's place. Never a public hostname.
+- `SIMOLA_APPS_RANGE`: Docker's address range on this server (`default-address-pools`), so the station LAN can't get in.
+- In the Coolify application, *Escape special characters in labels* must be off. When it is on, or a variable is
+  missing, the labels match nothing and every request gets 404.
+
+The public web server answers 404 on the path, also with a valid key, and Cloudflare never routes the inside name.
+
+The application's address for SIMOLA is `http://<SIMOLA_APPS_HOST>`. It must read production, never staging.
+
+## When an application is refused
+
+| Answer | Why |
+|---|---|
+| 401 `invalid_key` | no key, a wrong one, or one that was turned off |
+| 403 `key_not_allowed` | the key is for the other thing |
+| 422 `future_day` | a day after today (UTC) was asked for |
+| 404 from the proxy | wrong name, called from outside Docker's range, or the labels don't match (above) |
+| 404 from the web server | `/api/integration/` was asked for at the public address |
+
+## Closing the temporary access by address
+
+`SIMOLA_REPORTS_OPEN_TO` lets in an application by its internet address until it uses its key. Once the page shows its key
+in use, and on the day agreed with its owner: empty the variable in Coolify and redeploy. The yellow note on the page goes
+away, and `tools/security_check.py --public` no longer needs `--reports-open-here`.

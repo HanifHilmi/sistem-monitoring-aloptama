@@ -101,6 +101,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
             "result": None,
             "state": "none",
             "laik": False,
+            "in_service": True,
             "id": None,
         }
         assert atrh["meta"] == EMPTY_META and atrh["parts"] == []
@@ -170,6 +171,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
             "result": None,
             "state": "overdue",
             "laik": False,
+            "in_service": True,
             "id": old.json()["id"],
         }
         assert (await _asset(viewer, "04:ATRH"))["calibration"]["status"] == "overdue"

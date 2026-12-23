@@ -59,6 +59,8 @@ For each of **simola-staging** (branch `staging`) and **simola-production** (bra
    - Production: `SIMOLA_ENVIRONMENT=production`, `SIMOLA_PG_DATA_DIR=/var/lib/simola/production/pg`, `SIMOLA_BACKUP_DIR=/var/lib/simola/production/backups`.
    - Staging: smaller memory limits.
    - Backups run only on request in both ([backup-restore.md](backup-restore.md)); there is no schedule to set.
+   - `SIMOLA_APPS_HOST`, `SIMOLA_APPS_RANGE`: the way in for applications on this server ([applications.md](applications.md)).
+     Also turn **off** "Escape special characters in labels" (Advanced), or the labels never match and nobody gets in.
    - `SIMOLA_API_WORKERS` (default 2) sets the API's worker processes; give `SIMOLA_API_MEM` about 150 MB per process plus 100 MB (512m for 2). One process cannot meet NFR-PERF-001/002 under load.
    - Use different passwords per environment, generated with `openssl rand -hex 24` (hex only: `/`, `+` or `@` would break the database URL).
 5. Deploy. Startup order is `db` → `migrate` (exits 0) → `api`, `worker`, `backup` → `web`.

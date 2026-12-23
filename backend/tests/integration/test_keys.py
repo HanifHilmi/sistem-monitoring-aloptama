@@ -1,0 +1,239 @@
+"""Keys of other applications against a real database (PRD v2.18, FR-INT-001/002, D:KEY)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+import pytest
+import pytest_asyncio
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from simola.api.deps import clear_registry_cache
+from simola.core.config import get_settings
+from tests.integration.browser import Browser, _add_user
+from tests.integration.test_records import _drop_parts
+
+pytestmark = pytest.mark.integration
+
+KEYS = "/api/v1/admin/keys"
+LAIK = "/api/integration/v1/laik"
+LATEST = "/api/v1/systems/WIDN-CAT3/reports/latest"
+
+
+def _auth(secret: str) -> dict[str, dict[str, str]]:
+    return {"headers": {"authorization": f"Bearer {secret}"}}
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
+
+
+@pytest_asyncio.fixture
+async def admin(engine: AsyncEngine) -> AsyncIterator[Browser]:
+    async with engine.connect() as conn:
+        known = await conn.scalar(text("SELECT 1 FROM app_user WHERE username = 'key-admin'"))
+    if not known:
+        await _add_user(engine, "key-admin", "admin")
+    async with Browser() as b:
+        assert (await b.login("key-admin")).status_code == 200
+        yield b
+
+
+async def _make(admin: Browser, name: str, scope: str) -> tuple[dict[str, Any], str]:
+    r = await admin.send("POST", KEYS, {"name": name, "scope": scope})
+    assert r.status_code == 201, r.text
+    return r.json()["key"], r.json()["secret"]
+
+
+async def _in_service_from(engine: AsyncEngine, component_id: int, day: datetime | None) -> None:
+    """Set directly: the Admin route would also start a recompute, which this test doesn't need."""
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE component SET in_service_from = :d WHERE id = :c"), {"d": day, "c": component_id}
+        )
+    clear_registry_cache()
+
+
+async def _audit(admin: Browser, action: str) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = (await admin.get(f"/api/v1/admin/audit?action={action}")).json()["events"]
+    return events
+
+
+async def test_a_key_is_shown_once_reads_one_thing_and_stops_at_once(
+    engine: AsyncEngine, admin: Browser
+) -> None:
+    key, secret = await _make(admin, "  Test   app ", "components")
+    assert (key["name"], key["scope"], key["last_used_at"], key["revoked_at"]) == (
+        "Test app",
+        "components",
+        None,
+        None,
+    )
+    assert key["created_by"] == "Key-Admin"  # the name people know, as on the screen
+    async with engine.connect() as conn:
+        stored = (
+            await conn.execute(text("SELECT * FROM application_key WHERE id = :i"), {"i": key["id"]})
+        ).one()
+    assert secret not in str(stored) and len(stored.token_hash) == 32
+    listed = await admin.get(KEYS)
+    assert secret not in listed.text and "hash" not in listed.text
+    assert secret not in str(await _audit(admin, "key_created"))
+
+    async with Browser() as app:
+        assert (await app.get(f"{LAIK}?on={_today()}")).json()["code"] == "invalid_key"
+        assert (await app.get(f"{LAIK}?on={_today()}", **_auth(secret + "x"))).status_code == 401
+        # a refused request doesn't make the key "in use"
+        assert (await app.get(LATEST, **_auth(secret))).status_code == 403
+        assert (await admin.get(KEYS)).json()["keys"][0]["last_used_at"] is None
+        assert (await app.get(f"{LAIK}?on={_today()}", **_auth(secret))).status_code == 200
+        # one key, one thing: neither the reports, nor anything a person signs in for
+        r = await app.get(LATEST, **_auth(secret))
+        assert (r.status_code, r.json()["code"]) == (403, "key_not_allowed")
+        for path in (
+            "/api/v1/admin/users",
+            "/api/v1/internal/health",
+            "/api/v1/systems/WIDN-CAT3/alarms/active",
+        ):
+            assert (await app.get(path, **_auth(secret))).status_code == 401, path
+        used = next(k for k in (await admin.get(KEYS)).json()["keys"] if k["id"] == key["id"])
+        assert used["last_used_at"] is not None
+
+        taken = await admin.send("POST", KEYS, {"name": "TEST APP", "scope": "reports"})
+        assert (taken.status_code, taken.json()["code"]) == (409, "name_taken")
+        for body in (
+            {"name": "   ", "scope": "reports"},
+            {"name": "x", "scope": "everything"},
+            {"name": "x"},
+        ):
+            assert (await admin.send("POST", KEYS, body)).status_code == 422, body
+
+        off = await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
+        assert off.status_code == 200 and off.json()["revoked_by"] == "Key-Admin"
+        assert (await app.get(f"{LAIK}?on={_today()}", **_auth(secret))).status_code == 401
+    again = await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
+    assert again.json()["revoked_at"] == off.json()["revoked_at"]
+    revoked = [e for e in await _audit(admin, "key_revoked") if e["entity_id"] == "Test app"]
+    assert len(revoked) == 1 and revoked[0]["actor"] == "key-admin"
+    # the name is free again, and the old key stays in the list after the ones in use
+    second, _ = await _make(admin, "Test app", "reports")
+    order = [k["id"] for k in (await admin.get(KEYS)).json()["keys"]]
+    assert order.index(second["id"]) < order.index(key["id"])
+    await admin.send("POST", f"{KEYS}/{second['id']}/revoke")
+
+
+async def test_a_reports_key_reads_the_latest_reports_only(
+    admin: Browser, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(get_settings(), "reports_open_to", "203.0.113.9")
+    assert (await admin.get(KEYS)).json()["open_access"] is True
+    key, secret = await _make(admin, "Reports app", "reports")
+    async with Browser() as app:
+        assert (await app.get(LATEST)).status_code == 401
+        r = await app.get(LATEST, **_auth(secret))
+        assert r.status_code == 200 and set(r.json()) >= {"metar", "metreport", "taf"}
+        assert "aftn" not in r.text  # [D:AFTN-D5]
+        assert (await app.get(f"{LAIK}?on={_today()}", **_auth(secret))).status_code == 403
+        assert (await app.get(LATEST.replace("WIDN-CAT3", "WIDB-CAT1"), **_auth(secret))).status_code == 200
+        archive = f"/api/v1/systems/WIDN-CAT3/reports?day={_today()}"
+        assert (await app.get(archive, **_auth(secret))).status_code == 401
+    # at an open address a wrong key is still refused, so its owner notices; another application's header is not a key
+    async with Browser("203.0.113.9") as app:
+        assert (await app.get(LATEST, **_auth(secret + "x"))).json()["code"] == "invalid_key"
+        assert (await app.get(LATEST, headers={"authorization": "Bearer abc"})).status_code == 200
+    await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
+    monkeypatch.setattr(get_settings(), "reports_open_to", "")
+    assert (await admin.get(KEYS)).json()["open_access"] is False
+
+
+async def test_the_answer_holds_every_component_as_it_stood_on_the_day(
+    engine: AsyncEngine, admin: Browser
+) -> None:
+    """FR-INT-002: also for past days; each system has its own count, without components out of service."""
+    comps = {f"{c['site']}:{c['type']}": c for c in (await admin.get("/api/v1/admin/components")).json()}
+    solr, baro = comps["middle:SOLR"], comps["04:BARO"]
+    parts = f"/api/v1/admin/components/{solr['id']}/parts"
+    part = {
+        "role": "Pyranometer",
+        "manufacturer": "Maker",
+        "model": "P-1",
+        "part_number": "PN-1",
+        "serial_number": "SN-1",
+        "firmware": None,
+        "installed_on": "2020-01-01",
+        "notes": "not for others",
+    }
+    first = await admin.send("POST", parts, part)
+    assert first.status_code == 201, first.text
+    swap = {**part, "serial_number": "SN-2", "installed_on": None}
+    r = await admin.send(
+        "POST",
+        f"/api/v1/admin/parts/{first.json()['id']}/replace",
+        {"removed_on": "2020-03-10", "notes": "worn out", "part": swap},
+    )
+    assert r.status_code == 200, r.text
+    cal = await admin.send(
+        "POST",
+        "/api/v1/admin/calibrations",
+        {
+            "component_id": solr["id"],
+            "date": "2020-02-01",
+            "performed_by": "Lab",
+            "certificate": "SECRET-NUMBER",
+            "next_due": "2021-02-01",
+            "interval_months": None,
+            "validated_on": "2020-03-01",
+            "result": "laik",
+            "notes": None,
+        },
+    )
+    assert cal.status_code == 201, cal.text
+    await _in_service_from(engine, baro["id"], datetime(2020, 3, 1, tzinfo=UTC))
+    key, secret = await _make(admin, "Day app", "components")
+    try:
+        async with Browser() as app:
+
+            async def on(day: str) -> tuple[dict[str, Any], dict[str, dict[str, Any]]]:
+                r = await app.get(f"{LAIK}?on={day}", **_auth(secret))
+                assert r.status_code == 200, r.text
+                assert "SECRET-NUMBER" not in r.text and "worn out" not in r.text and "not for" not in r.text
+                assert r.json()["on"] == day
+                assert [s["code"] for s in r.json()["systems"]] == ["WIDN-CAT3", "WIDB-CAT1", "DIGI-AWS"]
+                widn = r.json()["systems"][0]
+                return widn, {f"{c['site']}:{c['type']}": c for c in widn["components"]}
+
+            widn, by = await on("2020-01-15")
+            assert (widn["laik"], widn["total"], len(by)) == (0, 20, 21)
+            assert by["04:BARO"]["in_service"] is False and by["04:BARO"]["laik_operasi"] is False
+            assert (by["middle:SOLR"]["calibrated_on"], by["middle:SOLR"]["certificate"]) == (None, None)
+
+            widn, by = await on("2020-02-10")
+            s = by["middle:SOLR"]
+            assert (s["calibrated_on"], s["valid_until"]) == ("2020-02-01", "2021-02-01")
+            assert (s["certificate"], s["laik_operasi"], widn["laik"]) == ("in_process", True, 1)
+            assert [p["serial_number"] for p in s["parts"]] == ["SN-1"]
+            assert set(s["parts"][0]) == {
+                "role",
+                "manufacturer",
+                "model",
+                "part_number",
+                "serial_number",
+                "firmware",
+                "installed_on",
+            }
+
+            widn, by = await on("2020-03-10")  # the swap's own day: the new part
+            assert [p["serial_number"] for p in by["middle:SOLR"]["parts"]] == ["SN-2"]
+            assert by["middle:SOLR"]["certificate"] == "laik" and widn["total"] == 21
+            _, by = await on("2021-02-02")  # the day after it fell due
+            assert by["middle:SOLR"]["laik_operasi"] is False
+
+            tomorrow = await app.get(f"{LAIK}?on={_today() + timedelta(days=1)}", **_auth(secret))
+            assert (tomorrow.status_code, tomorrow.json()["code"]) == (422, "future_day")
+    finally:
+        await _in_service_from(engine, baro["id"], None)
+        await admin.send("DELETE", f"/api/v1/admin/calibrations/{cal.json()['id']}")
+        await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
+        await _drop_parts(engine, [solr["id"]])

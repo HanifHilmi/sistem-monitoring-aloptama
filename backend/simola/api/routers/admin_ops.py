@@ -534,7 +534,12 @@ async def component_rows(conn: AsyncConnection, sy: System, comps: list[Componen
     parts = await records.parts_of(conn, ids)
     cal = await records.summaries(conn, ids, _today(), await records.due_soon_days(conn))
     return [
-        _component_row(sy, c) | {"meta": metas.get(c.id, {}), "calibration": cal[c.id], "parts": parts[c.id]}
+        _component_row(sy, c)
+        | {
+            "meta": metas.get(c.id, {}),
+            "calibration": cal[c.id] | {"in_service": records.in_service_on(c, _today())},
+            "parts": parts[c.id],
+        }
         for c in comps
     ]
 

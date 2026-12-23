@@ -4,6 +4,8 @@
 - CSRF: double submit. `simola_csrf` is a readable cookie; every POST, PUT, PATCH and DELETE must repeat its
   value in the `X-CSRF-Token` header. A page on another site can send the cookie but cannot read it.
 - Roles: `require("viewer")` or `require("admin")` on a router or route. The server decides; the UI only hides.
+- Other applications: `require_key(<what it reads>)`, a key an Admin made (FR-INT-001). A key opens only the routes
+  that ask for it; it is never a session.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ from typing import Literal
 from fastapi import Request, Response
 
 from simola.api.deps import ApiError
-from simola.auth import sessions
+from simola.auth import keys, sessions
 from simola.auth.sessions import LIFETIME, Principal
 from simola.core.config import get_settings
 from simola.core.db import get_engine
@@ -92,9 +94,35 @@ def _open_address(request: Request, addresses: str) -> bool:
     return caller in addresses.split(",")
 
 
+async def _check_key(secret: str | None, scope: keys.Scope) -> None:
+    """Refuses unless the secret is a key in use that may read this."""
+    key = None
+    if secret is not None:
+        async with get_engine().begin() as conn:
+            key = await keys.lookup(conn, secret, scope, datetime.now(UTC))
+    if key is None:
+        raise ApiError(401, "invalid_key", "this needs an application key in use")
+    if key.scope != scope:
+        raise ApiError(403, "key_not_allowed", "this key may not read this")
+
+
+def require_key(scope: keys.Scope) -> Callable[[Request], Awaitable[None]]:
+    """Only an application with a key for ``scope``: a session doesn't count."""
+
+    async def dependency(request: Request) -> None:
+        await _check_key(keys.bearer(request.headers.get("authorization")), scope)
+
+    return dependency
+
+
 async def require_latest_reports(request: Request) -> None:
-    """The latest AWOS reports: signed-in users, and for now the addresses of `reports_open_to` (D:RPT)."""
-    if not _open_address(request, get_settings().reports_open_to):
+    """The latest AWOS reports: signed-in users, applications with a key for them (FR-INT-001), and for now the
+    addresses of `reports_open_to` (D:RPT). Who sends a SIMOLA key is judged by the key alone, so a wrong one is
+    noticed even at an open address."""
+    secret = keys.bearer(request.headers.get("authorization"))
+    if secret is not None:
+        await _check_key(secret, "reports")
+    elif not _open_address(request, get_settings().reports_open_to):
         await require_viewer(request)
 
 

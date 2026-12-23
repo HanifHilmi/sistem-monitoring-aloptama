@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from hypothesis import given
@@ -15,17 +15,20 @@ from simola.records import (
     add_months,
     calibrated,
     calibration_status,
+    certificate_says,
     check_calibration,
     check_installed,
     check_place,
     check_removal,
     check_replacement,
+    in_service_on,
     laik_count,
     laik_state,
     public_part,
     same_part_name,
 )
 from simola.records_import import ImportDoc
+from simola.registry import Component
 
 TODAY = date(2026, 11, 5)
 
@@ -134,6 +137,45 @@ def test_a_component_is_laik_operasi_as_agreed() -> None:
         "n_overdue": 1,
         "n_none": 1,
     }
+
+
+def test_components_out_of_service_are_not_counted() -> None:
+    """D:LAIK, v2.18: a component counts on a day it was in service for any moment of."""
+    march = [date(2026, 3, d) for d in (9, 10, 11)]
+    noon = datetime(2026, 3, 10, 12, tzinfo=UTC)
+    midnight = datetime(2026, 3, 10, tzinfo=UTC)
+
+    def on(frm: datetime | None, to: datetime | None) -> list[bool]:
+        c = Component(1, 1, "ATRH", False, "ATRH", "ATRH", 1, (), (), frm, to)
+        return [in_service_on(c, d) for d in march]
+
+    assert on(None, None) == [True, True, True]
+    assert on(noon, None) == [False, True, True]
+    assert on(None, noon) == [True, True, False]
+    assert on(midnight, None) == [False, True, True]
+    assert on(None, midnight) == [True, False, False]  # it left service as the day began
+
+    states = [
+        {"state": "laik"},
+        {"state": "none", "in_service": False},
+        {"state": "overdue", "in_service": True},
+    ]
+    counts = laik_count(states)
+    assert (counts["laik"], counts["total"], counts["n_none"]) == (1, 2, 0)
+
+
+def test_what_a_certificate_says_to_another_application() -> None:
+    due, last, day = date(2027, 10, 8), date(2026, 10, 8), date(2026, 12, 1)
+    validated = date(2026, 11, 1)
+
+    def says(next_due: date | None, v: date | None, r: str | None) -> str | None:
+        return certificate_says(calibration_status(next_due, last if next_due else None, day, 30, v, r))
+
+    assert says(None, None, None) is None
+    assert says(due, None, None) == "in_process"
+    assert says(due, validated, "laik") == "laik"
+    assert says(due, validated, "tidak_laik") == "not_laik"
+    assert says(due, validated, None) is None  # entered before results were kept
 
 
 def _code(fn: Callable[..., object], *args: object) -> str | None:

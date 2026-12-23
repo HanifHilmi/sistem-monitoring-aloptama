@@ -561,6 +561,7 @@
       "settings": "Settings",
       "jobs": "Jobs",
       "users": "Users",
+      "keys": "Application keys",
       "audit": "Audit log",
       "health": "System health",
       "alarms": "Alarm mapping"
@@ -621,6 +622,82 @@
     "ago": "{d} ago",
     "days": "{n} days"
   },
+  "keys": {
+    "subtitle": "Other applications read SIMOLA with a key of their own. A key can only read, and can be turned off at any time.",
+    "new": "Make a key",
+    "environment": {
+      "production": "production",
+      "staging": "staging",
+      "development": "development"
+    },
+    "otherApp": "other application",
+    "state": {
+      "active": "Active",
+      "unused": "Never used",
+      "off": "Turned off"
+    },
+    "openAccess": {
+      "title": "Temporary access is still open.",
+      "text": "Anyone using this server's internet address can read the latest reports without a key. This note goes away once that access is closed."
+    },
+    "empty": {
+      "title": "No keys yet.",
+      "text": "Other applications need a key to read calibrations, metadata and the latest reports."
+    },
+    "lastUsed": "Last used",
+    "never": "Never",
+    "waiting": "waiting for the application to read",
+    "made": "Made",
+    "by": "by {name}",
+    "way": "Way in",
+    "scope": {
+      "components": {
+        "title": "Component calibrations and metadata",
+        "short": "component calibrations and metadata",
+        "flow": "calibrations and metadata",
+        "text": "Calibration date, validity, certificate result, fit for operation, sensor type, serial and part numbers, for every system.",
+        "from": "Only from inside this server.",
+        "way": "Inside the server",
+        "wayNote": "not over the internet"
+      },
+      "reports": {
+        "title": "Latest reports",
+        "short": "latest reports",
+        "flow": "METAR, MET REPORT, TAF",
+        "text": "The latest METAR, MET REPORT and TAF of AWOS CAT.III and AWOS CAT.I. Not the daily archive or the search.",
+        "from": "Through SIMOLA's public address.",
+        "way": "SIMOLA's public address",
+        "wayNote": "over the internet"
+      }
+    },
+    "history": {
+      "title": "Key history",
+      "text": "Keys that were turned off stay listed here and in the audit log."
+    },
+    "spanOn": "since {from}",
+    "spanOff": "{from} to {to} · turned off by {name}",
+    "name": "Name",
+    "nameHint": "The application that will use it. This name appears in the audit log.",
+    "mayRead": "May read",
+    "fixed": "This can’t be changed once the key is made. For the other choice, make a new key.",
+    "cannot": "A key can't change anything, open SIMOLA's pages, or read what is not chosen.",
+    "issued": {
+      "title": "Key for {name}",
+      "reads": "May read: {what}",
+      "once": "Shown only now. SIMOLA doesn't keep it. Paste it straight into that application's settings; don't send it by chat or email. If it gets lost, make a new key.",
+      "others": "If someone else runs the application, hand it to them in person.",
+      "after": "Once closed, the key shows as “{state}” until the application reads for the first time."
+    },
+    "off": {
+      "open": "Turn off…",
+      "title": "Turn off the key {name}?",
+      "text": "The application can't read SIMOLA from that moment. A key that was turned off can't be turned on again. To replace a key, make the new one first, put it in place, then turn this one off.",
+      "yes": "Turn off"
+    },
+    "error": {
+      "name_taken": "A key in use already has this name."
+    }
+  },
   "audit": {
     "subtitle": "Every sign-in and every change: who, when and what changed. Entries can't be edited or deleted.",
     "csv": "Export CSV",
@@ -646,6 +723,8 @@
       "user_created": "Created user",
       "user_updated": "Changed user",
       "password_reset": "Reset password",
+      "key_created": "Made an application key",
+      "key_revoked": "Turned off an application key",
       "audit_exported": "Exported audit log",
       "job_started": "Started job",
       "job_cancelled": "Cancelled job",
@@ -675,6 +754,7 @@
     "entity": {
       "user": "user",
       "session": "session",
+      "key": "application key",
       "setting": "setting",
       "audit": "audit log",
       "job": "job",
@@ -745,7 +825,10 @@
       "removed_on": "Removed on",
       "removed_reason": "Removal reason",
       "notes": "Notes",
-      "sensor_type": "Sensor type"
+      "sensor_type": "Sensor type",
+      "name": "Name",
+      "scope": "May read",
+      "last_used_at": "Last used"
     },
     "reason": {
       "password": "wrong password",
@@ -1280,7 +1363,8 @@
         "overdue": "overdue by {n} day | overdue by {n} days",
         "dueSoon": "{n} day left | {n} days left",
         "dueToday": "due today",
-        "none": "no record yet"
+        "none": "no record yet",
+        "out": "out of service"
       },
       "trackNote": "Line: from the calibration date to the due date; the upright mark is today. Click a component for its history and changes.",
       "after": "After saving, {n} of {total} components are fit for operation (now {before}).",

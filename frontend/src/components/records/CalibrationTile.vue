@@ -17,7 +17,13 @@ const MARK = {
   tidak_laik: { mark: '✕', cls: 'border-bad text-bad' },
   overdue: { mark: '!', cls: 'border-bad text-bad' },
   none: { mark: '–', cls: 'border-line-strong text-ink-3' },
+  out: { mark: '○', cls: 'border-dashed border-line-strong text-ink-3' },
 }
+// out of service today: listed, not counted
+const shown = computed(() => (cal.value.in_service ? cal.value.state : 'out'))
+const stateText = computed(() =>
+  cal.value.in_service ? t(`calibration.laik.state.${cal.value.state}`) : t('calibration.laik.tile.out'),
+)
 const share = computed(() =>
   cal.value.last && cal.value.next_due
     ? dueShare(cal.value.last, cal.value.next_due, props.today) * 100
@@ -26,6 +32,7 @@ const share = computed(() =>
 const note = computed(() => {
   const c = cal.value
   const n = Math.abs(c.days_left ?? 0)
+  if (!c.in_service) return { text: t('calibration.laik.tile.out'), tone: 'text-ink-2' }
   if (c.state === 'none') return { text: t('calibration.laik.tile.none'), tone: 'text-ink-3' }
   if (c.state === 'tidak_laik') return { text: t('calibration.laik.tile.tidak_laik'), tone: 'text-bad' }
   if (c.state === 'overdue') return { text: t('calibration.laik.tile.overdue', { n }, n), tone: 'text-bad' }
@@ -43,19 +50,19 @@ const note = computed(() => {
   <button
     type="button"
     class="grid w-full grid-cols-[1.375rem_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-0.5 rounded-md border border-line bg-sunken px-2.5 py-2 text-left hover:border-line-strong"
-    :title="t(`calibration.laik.state.${cal.state}`)"
+    :title="stateText"
     data-testid="calibration-tile"
-    :data-state="cal.state"
+    :data-state="shown"
   >
     <span
       class="grid h-[1.375rem] w-[1.375rem] place-items-center rounded-full border-[1.5px] text-xs font-bold"
-      :class="MARK[cal.state].cls"
+      :class="MARK[shown].cls"
       aria-hidden="true"
-      >{{ MARK[cal.state].mark }}</span
+      >{{ MARK[shown].mark }}</span
     >
     <span class="truncate text-sm">{{ component.name[lc] }}</span>
     <span class="num text-[0.6875rem] text-ink-3">{{ component.type }}</span>
-    <span class="sr-only">{{ t(`calibration.laik.state.${cal.state}`) }}</span>
+    <span class="sr-only">{{ stateText }}</span>
     <span class="relative col-span-2 col-start-2 mt-1 h-[5px] rounded-full bg-empty" aria-hidden="true">
       <template v-if="share !== null">
         <span class="absolute inset-y-0 left-0 rounded-full bg-line-strong" :style="{ width: `${share}%` }" />

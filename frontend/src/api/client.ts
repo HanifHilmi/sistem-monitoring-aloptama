@@ -68,6 +68,10 @@ import type {
   SystemSummary,
   TemporaryPassword,
   UserRow,
+  ApplicationKey,
+  IssuedKey,
+  KeyList,
+  KeyScope,
 } from './types'
 
 /** RFC 9457 problem returned by the API; `code` is stable and translatable. */
@@ -248,6 +252,10 @@ export const api = {
   updateUser: (id: number, patch: Partial<Pick<UserRow, 'display_name' | 'email' | 'role' | 'active'>>) =>
     send<UserRow>('PATCH', `/admin/users/${id}`, patch),
   resetPassword: (id: number) => send<TemporaryPassword>('POST', `/admin/users/${id}/reset-password`),
+  // Keys of other applications (FR-INT-001)
+  keys: () => get<KeyList>('/admin/keys'),
+  createKey: (key: { name: string; scope: KeyScope }) => send<IssuedKey>('POST', '/admin/keys', key),
+  revokeKey: (id: number) => send<ApplicationKey>('POST', `/admin/keys/${id}/revoke`),
   audit: (filter: AuditFilter, before?: number) =>
     get<AuditPage>('/admin/audit', { ...filter, before, limit: 50 }),
   auditCsvUrl: (filter: AuditFilter) => `${BASE}/admin/audit${query({ ...filter, format: 'csv' })}`,

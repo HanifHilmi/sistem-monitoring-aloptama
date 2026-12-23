@@ -561,6 +561,7 @@
       "settings": "Pengaturan",
       "jobs": "Pekerjaan",
       "users": "Pengguna",
+      "keys": "Kunci aplikasi",
       "audit": "Log audit",
       "health": "Kesehatan sistem",
       "alarms": "Pemetaan alarm"
@@ -621,6 +622,82 @@
     "ago": "{d} lalu",
     "days": "{n} hari"
   },
+  "keys": {
+    "subtitle": "Aplikasi lain membaca SIMOLA dengan kuncinya sendiri. Kunci hanya bisa membaca, dan bisa dimatikan kapan saja.",
+    "new": "Buat kunci",
+    "environment": {
+      "production": "produksi",
+      "staging": "staging",
+      "development": "pengembangan"
+    },
+    "otherApp": "aplikasi lain",
+    "state": {
+      "active": "Aktif",
+      "unused": "Belum pernah dipakai",
+      "off": "Dimatikan"
+    },
+    "openAccess": {
+      "title": "Akses sementara masih terbuka.",
+      "text": "Siapa pun yang memakai alamat internet server ini bisa membaca laporan terbaru tanpa kunci. Catatan ini hilang setelah akses itu ditutup."
+    },
+    "empty": {
+      "title": "Belum ada kunci.",
+      "text": "Aplikasi lain butuh kunci untuk membaca kalibrasi, metadata, dan laporan terbaru."
+    },
+    "lastUsed": "Terakhir dipakai",
+    "never": "Belum pernah",
+    "waiting": "menunggu aplikasi itu membaca",
+    "made": "Dibuat",
+    "by": "oleh {name}",
+    "way": "Jalur",
+    "scope": {
+      "components": {
+        "title": "Kalibrasi dan metadata komponen",
+        "short": "kalibrasi dan metadata komponen",
+        "flow": "kalibrasi dan metadata",
+        "text": "Tanggal kalibrasi, masa berlaku, hasil sertifikat, laik operasi, jenis sensor, nomor seri dan nomor part, untuk semua sistem.",
+        "from": "Hanya dari dalam server ini.",
+        "way": "Di dalam server",
+        "wayNote": "tidak lewat internet"
+      },
+      "reports": {
+        "title": "Laporan terbaru",
+        "short": "laporan terbaru",
+        "flow": "METAR, MET REPORT, TAF",
+        "text": "METAR, MET REPORT dan TAF terbaru dari AWOS CAT.III dan AWOS CAT.I. Tidak termasuk arsip harian dan pencarian.",
+        "from": "Lewat alamat publik SIMOLA.",
+        "way": "Alamat publik SIMOLA",
+        "wayNote": "lewat internet"
+      }
+    },
+    "history": {
+      "title": "Riwayat kunci",
+      "text": "Kunci yang sudah dimatikan tetap tercatat di sini dan di log audit."
+    },
+    "spanOn": "sejak {from}",
+    "spanOff": "{from} sampai {to} · dimatikan oleh {name}",
+    "name": "Nama",
+    "nameHint": "Aplikasi yang akan memakainya. Nama ini muncul di log audit.",
+    "mayRead": "Boleh membaca",
+    "fixed": "Tidak bisa diubah setelah kunci dibuat. Untuk pilihan lain, buat kunci baru.",
+    "cannot": "Kunci tidak bisa mengubah apa pun, membuka halaman SIMOLA, atau membaca yang tidak dipilih.",
+    "issued": {
+      "title": "Kunci untuk {name}",
+      "reads": "Boleh membaca: {what}",
+      "once": "Hanya ditampilkan sekarang. SIMOLA tidak menyimpannya. Tempelkan langsung di pengaturan aplikasi itu, jangan kirim lewat chat atau email. Kalau hilang, buat kunci baru.",
+      "others": "Kalau aplikasinya dikelola orang lain, serahkan langsung ke orangnya.",
+      "after": "Setelah ditutup, kunci tampil sebagai “{state}” sampai aplikasi itu membaca untuk pertama kali."
+    },
+    "off": {
+      "open": "Matikan…",
+      "title": "Matikan kunci {name}?",
+      "text": "Aplikasi itu langsung tidak bisa membaca SIMOLA. Kunci yang dimatikan tidak bisa dihidupkan lagi. Untuk mengganti kunci, buat yang baru dulu, pasang, lalu matikan yang ini.",
+      "yes": "Matikan"
+    },
+    "error": {
+      "name_taken": "Sudah ada kunci aktif dengan nama ini."
+    }
+  },
   "audit": {
     "subtitle": "Setiap masuk dan setiap perubahan: siapa, kapan, dan apa yang berubah. Entri tidak dapat diubah atau dihapus.",
     "csv": "Ekspor CSV",
@@ -646,6 +723,8 @@
       "user_created": "Membuat pengguna",
       "user_updated": "Mengubah pengguna",
       "password_reset": "Mengatur ulang kata sandi",
+      "key_created": "Membuat kunci aplikasi",
+      "key_revoked": "Mematikan kunci aplikasi",
       "audit_exported": "Mengekspor log audit",
       "job_started": "Memulai pekerjaan",
       "job_cancelled": "Membatalkan pekerjaan",
@@ -675,6 +754,7 @@
     "entity": {
       "user": "pengguna",
       "session": "sesi",
+      "key": "kunci aplikasi",
       "setting": "pengaturan",
       "audit": "log audit",
       "job": "pekerjaan",
@@ -745,7 +825,10 @@
       "removed_on": "Dilepas pada",
       "removed_reason": "Alasan dilepas",
       "notes": "Catatan",
-      "sensor_type": "Jenis sensor"
+      "sensor_type": "Jenis sensor",
+      "name": "Nama",
+      "scope": "Boleh membaca",
+      "last_used_at": "Terakhir dipakai"
     },
     "reason": {
       "password": "kata sandi salah",
@@ -1280,7 +1363,8 @@
         "overdue": "lewat {n} hari",
         "dueSoon": "{n} hari lagi",
         "dueToday": "hari ini",
-        "none": "belum ada catatan"
+        "none": "belum ada catatan",
+        "out": "tidak beroperasi"
       },
       "trackNote": "Garis: dari tanggal kalibrasi sampai jatuh tempo; tanda tegak adalah hari ini. Klik sebuah komponen untuk riwayat dan perubahannya.",
       "after": "Setelah disimpan, {n} dari {total} komponen laik operasi (sekarang {before}).",

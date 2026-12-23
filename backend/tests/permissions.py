@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import Literal
 
-Need = Literal["public", "viewer", "admin"]
+# "key": another application with its own key (FR-INT-001); no session opens it, not even an Admin's
+Need = Literal["public", "viewer", "admin", "key"]
 
 MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/health"): "public",
@@ -61,6 +62,11 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("PATCH", "/api/v1/admin/users/{user_id}"): "admin",
     ("POST", "/api/v1/admin/users/{user_id}/reset-password"): "admin",
     ("GET", "/api/v1/admin/audit"): "admin",
+    # Keys of other applications (FR-INT-001), and what they read inside the server (FR-INT-002)
+    ("GET", "/api/v1/admin/keys"): "admin",
+    ("POST", "/api/v1/admin/keys"): "admin",
+    ("POST", "/api/v1/admin/keys/{key_id}/revoke"): "admin",
+    ("GET", "/api/integration/v1/laik"): "key",
     ("GET", "/api/v1/admin/jobs"): "admin",
     ("POST", "/api/v1/admin/jobs"): "admin",
     ("GET", "/api/v1/admin/jobs/{job_id}"): "admin",
@@ -119,6 +125,7 @@ PATH_VALUES = {
     "flag_id": "999999",  # no such flag: the Admin call answers 404 and removes nothing
     "rule_id": "999999",  # no such rule: nothing changes
     "cal_id": "999999",  # no such calibration: nothing is removed
+    "key_id": "999999",  # no such key: nothing is turned off
     "part_id": "999999",  # no such part: nothing is changed (POST to a component's parts without a name is refused)
     "name": "NoSuchAlarm",  # no such alarm name: nothing is re-mapped
 }

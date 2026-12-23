@@ -1,6 +1,6 @@
 // Sample accounts and audit log for dev:sample and CI (R2.1). Everything lives in this browser tab's
 // sessionStorage; names are fictional and addresses come from the documentation ranges (RFC 5737).
-import type { AuditEvent, AuditPage, Me, Role, UserRow } from '@/api/types'
+import type { ApplicationKey, AuditEvent, AuditPage, KeyList, Me, Role, UserRow } from '@/api/types'
 
 /** Every sample account signs in with this password (sample-data builds only). */
 export const SAMPLE_PASSWORD = 'sampel-sandi-12'
@@ -15,6 +15,7 @@ interface State {
   session: string | null
   audit: AuditEvent[]
   next: number
+  keys: ApplicationKey[]
 }
 
 const KEY = 'simola.mock.accounts'
@@ -109,7 +110,28 @@ function seed(now: number): State {
   })
   raw.sort((a, b) => Date.parse(a.time) - Date.parse(b.time))
   const audit = raw.map((e, i) => ({ ...e, id: i + 1 }))
-  return { users, session: null, audit, next: audit.length + 1 }
+  // Keys of other applications (FR-INT-001): one in use, one never used yet, and one that was replaced.
+  const key = (id: number, name: string, scope: ApplicationKey['scope'], madeDaysAgo: number) => ({
+    id,
+    name,
+    scope,
+    created_at: iso(now - madeDaysAgo * 24 * H),
+    created_by: 'Andi Pratama',
+    last_used_at: null,
+    revoked_at: null,
+    revoked_by: null,
+  })
+  const keys: ApplicationKey[] = [
+    key(3, 'Papan cuaca', 'reports', 1),
+    { ...key(2, 'LOGTEK 2027', 'components', 9), last_used_at: iso(now - 6 * 60_000) },
+    {
+      ...key(1, 'LOGTEK', 'components', 65),
+      last_used_at: iso(now - 8 * 24 * H),
+      revoked_at: iso(now - 7 * 24 * H),
+      revoked_by: 'Andi Pratama',
+    },
+  ]
+  return { users, session: null, audit, next: audit.length + 1, keys }
 }
 
 function load(now: number): State {
@@ -159,7 +181,7 @@ const temporary = () =>
   '-' +
   (100 + Math.floor(Math.random() * 900))
 
-/** Handles /auth/* and /admin/{users,audit}; returns null for other paths. */
+/** Handles /auth/* and /admin/{users,keys,audit}; returns null for other paths. */
 export function accountsRoute(path: string, url: URL, method: string, body: unknown): Response | null {
   const now = Date.now()
   const s = load(now)
@@ -222,7 +244,7 @@ export function accountsRoute(path: string, url: URL, method: string, body: unkn
     return done(json(me(current)))
   }
 
-  if (!path.startsWith('/admin/users') && !path.startsWith('/admin/audit')) return null
+  if (!/^\/admin\/(users|keys|audit)/.test(path)) return null
   if (!current) return problem(401, 'not_authenticated')
   if (current.role !== 'admin') return problem(403, 'forbidden')
 
@@ -290,6 +312,46 @@ export function accountsRoute(path: string, url: URL, method: string, body: unkn
         log('user_updated', { entity_type: 'user', entity_id: u.username, before, after })
       return done(json(row(u)))
     }
+  }
+  if (path === '/admin/keys' && method === 'GET')
+    return json({ keys: s.keys, open_access: true, environment: 'production' } satisfies KeyList)
+  if (path === '/admin/keys' && method === 'POST') {
+    const name = String(b.name ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+    if (s.keys.some((k) => !k.revoked_at && k.name.toLowerCase() === name.toLowerCase()))
+      return problem(409, 'name_taken')
+    const key: ApplicationKey = {
+      id: Math.max(0, ...s.keys.map((k) => k.id)) + 1,
+      name,
+      scope: b.scope as ApplicationKey['scope'],
+      created_at: iso(now),
+      created_by: current.display_name,
+      last_used_at: null,
+      revoked_at: null,
+      revoked_by: null,
+    }
+    s.keys = [key, ...s.keys]
+    log('key_created', { entity_type: 'key', entity_id: name, after: { name, scope: key.scope } })
+    return done(
+      json({ key, secret: `simola_CONTOH-bukan-kunci-asli-${String(key.id).padStart(12, '0')}` }, 201),
+    )
+  }
+  const off = path.match(/^\/admin\/keys\/(\d+)\/revoke$/)
+  if (off && method === 'POST') {
+    const key = s.keys.find((k) => k.id === Number(off[1]))
+    if (!key) return problem(404, 'key_not_found')
+    if (!key.revoked_at) {
+      key.revoked_at = iso(now)
+      key.revoked_by = current.display_name
+      s.keys = [...s.keys.filter((k) => !k.revoked_at), ...s.keys.filter((k) => k.revoked_at)]
+      log('key_revoked', {
+        entity_type: 'key',
+        entity_id: key.name,
+        before: { scope: key.scope, last_used_at: key.last_used_at },
+      })
+    }
+    return done(json(key))
   }
   if (path === '/admin/audit' && method === 'GET') {
     const q = url.searchParams

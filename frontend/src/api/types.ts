@@ -507,6 +507,33 @@ export interface TemporaryPassword {
   temporary_password: string
 }
 
+/** What a key of another application may read (FR-INT-001); a key has one of them, chosen when it is made. */
+export const KEY_SCOPES = ['components', 'reports'] as const
+export type KeyScope = (typeof KEY_SCOPES)[number]
+export interface ApplicationKey {
+  id: number
+  name: string
+  scope: KeyScope
+  created_at: string
+  /** display name */
+  created_by: string
+  /** at most a minute old while the key is in use */
+  last_used_at: string | null
+  revoked_at: string | null
+  revoked_by: string | null
+}
+export interface KeyList {
+  keys: ApplicationKey[]
+  /** some address may still read the latest reports without a key */
+  open_access: boolean
+  environment: 'development' | 'staging' | 'production'
+}
+/** A new key: its secret is in this answer only. */
+export interface IssuedKey {
+  key: ApplicationKey
+  secret: string
+}
+
 export interface AuditEvent {
   id: number
   time: string
@@ -740,6 +767,8 @@ export interface CalibrationSummary extends CalibrationCert {
   state: LaikState
   /** counts as laik operasi today */
   laik: boolean
+  /** in service today; a component out of service is listed but not counted (v2.18) */
+  in_service: boolean
 }
 
 export interface Calibration {

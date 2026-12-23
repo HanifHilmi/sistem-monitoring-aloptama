@@ -141,7 +141,8 @@ performed by, certificate number, the date the certificate was validated, **the 
 | overdue | from the day after the due date; also a **minor** Problems item for signed-in users | no |
 | no record yet | never calibrated | no |
 
-A certificate validated before the results were kept (before v2.15) has no result; it counts as laik. "Due soon"
+A component that is not in service that day (Registry) is listed as such and not counted at all (v2.18). A certificate
+validated before the results were kept (before v2.15) has no result; it counts as laik. "Due soon"
 (the window is in Settings, the due day included) is only a warning: the component still counts.
 
 The page shows the count of the system chosen in the Admin menu, then every component per site with a line from
@@ -342,7 +343,8 @@ itself (FR-ING-010): after the R3.2 deploy, start one reprocess job with only *r
   (runway in use, why a SPECI or SPECIAL was sent) are shown as labels beside it.
 - **For signed-in users only** (PRD v2.17, D:RPT): the latest of each type, a UTC day's archive, and a search over at
   most 31 days. The public sees no report, on the site or through the API. `SIMOLA_REPORTS_OPEN_TO` in Coolify lets
-  in an application that read the latest reports before v2.17, by its internet address, until it has its own key; if
+  in an application that read the latest reports before v2.17, by its internet address, until it uses its own key
+  ([applications.md](applications.md)); if
   that address changes, the application gets "sign in first" (401) until the setting is changed and redeployed.
 - A line still being written (no line end yet), or a TAF without its `=` at the end of the log, is read on the next
   cycle. Lines that cannot be read are counted as parse warnings on the health page.

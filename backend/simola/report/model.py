@@ -571,10 +571,13 @@ class _Builder:
         assert as_of is not None
         rows = []
         counts = dict.fromkeys(CAL_ORDER, 0)
+        out = 0
         for x in c["components"]:
             cal = x["calibration"]
             status = cal["status"]
-            counts[status] += 1
+            in_service = cal.get("in_service", True)
+            counts[status] += in_service  # out of service that day: listed, not counted (D:LAIK)
+            out += not in_service
             left = cal.get("days_left")
             validated = as_date(cal.get("validated_on"))
             last = as_date(cal.get("last"))
@@ -594,14 +597,19 @@ class _Builder:
                     "status": status,
                     "status_label": w(f"cal_{status}"),
                     "days": w.integer(left) if left is not None else "—",
-                    "laik": cal["laik"],
-                    "laik_label": w("laik_yes") if cal["laik"] else w("laik_no"),
+                    "laik": in_service and cal["laik"],
+                    "laik_label": w("laik_out")
+                    if not in_service
+                    else w("laik_yes")
+                    if cal["laik"]
+                    else w("laik_no"),
                     "certificate": certificate,
                 }
             )
         return {
             "intro": w("calibration_intro", date=w.day_long(as_of), n=w.integer(int(c["due_soon_days"]))),
             "laik": w("laik_count", n=w.integer(c["laik"]["laik"]), total=w.integer(c["laik"]["total"])),
+            "out": w("laik_out_note", out, n=w.integer(out)) if out else None,
             "counts": [(s, w(f"cal_{s}"), counts[s]) for s in CAL_ORDER],
             "rows": rows,
         }

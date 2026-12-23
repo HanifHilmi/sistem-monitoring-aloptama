@@ -177,6 +177,31 @@
   .cell-suspect {
     background: linear-gradient(to bottom, var(--s-full) 55%, var(--s-detect) 55%);
   }
+  /* Keys of other applications (KeysView): SIMOLA, what an application reads, and that application. */
+  .key-node {
+    @apply rounded-lg border border-line-strong bg-sunken px-4 py-2.5 text-center text-sm sm:min-w-30;
+  }
+  /* The line from SIMOLA to the application: down on phones, to the right on wider screens; dashed until first used. */
+  .key-wire {
+    @apply relative flex h-14 items-center justify-center sm:h-11 sm:px-4;
+  }
+  .key-wire::before {
+    content: '';
+    @apply absolute top-0 bottom-2 left-1/2 -translate-x-1/2 border-l-2 border-(--wire) sm:top-1/2 sm:right-2 sm:bottom-auto sm:left-0 sm:translate-x-0 sm:-translate-y-1/2 sm:border-t-2 sm:border-l-0;
+  }
+  .key-wire[data-new]::before {
+    border-style: dashed;
+  }
+  .key-wire::after {
+    content: '';
+    @apply absolute bottom-0 left-1/2 h-2.5 w-3.5 -translate-x-1/2 bg-(--wire) [clip-path:polygon(0_0,100%_0,50%_100%)] sm:top-1/2 sm:right-0 sm:bottom-auto sm:left-auto sm:h-3.5 sm:w-2.5 sm:translate-x-0 sm:-translate-y-1/2 sm:[clip-path:polygon(0_0,100%_50%,0_100%)];
+  }
+  .key-wire > span {
+    @apply relative;
+  }
+  .key-off {
+    background: repeating-linear-gradient(-45deg, var(--s-line) 0 4px, transparent 4px 8px);
+  }
   .btn-danger {
     @apply inline-flex items-center justify-center gap-1.5 rounded-md border border-bad/50 bg-surface px-3 py-1.5 text-sm text-bad hover:bg-bad/10 disabled:cursor-not-allowed disabled:opacity-50;
   }

@@ -21,6 +21,7 @@ describe('sample calibration status', () => {
       result: null,
       state: 'none',
       laik: false,
+      in_service: true,
     })
   })
 

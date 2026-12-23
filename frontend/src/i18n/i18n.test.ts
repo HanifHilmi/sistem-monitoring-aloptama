@@ -26,6 +26,8 @@ const placeholders = (s: string) => [...new Set(s.match(/\{\w+\}/g) ?? [])].sort
  */
 const SAME_IN_BOTH = new Set([
   'nav.menu',
+  'keys.environment.staging',
+  'keys.scope.reports.flow',
   'daily.notAvailable', // "n/a" in a number column, both languages
   'nav.upcoming.awsDigi',
   'nav.upcoming.awsArg',

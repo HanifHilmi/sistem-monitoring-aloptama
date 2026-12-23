@@ -11,7 +11,7 @@ from __future__ import annotations
 import calendar
 import json
 from collections.abc import Iterable
-from datetime import date, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import text
@@ -164,9 +164,17 @@ def calibration_status(
     }
 
 
+def in_service_on(comp: Component, day: date) -> bool:
+    """Whether the component was in service at some moment of the day (UTC)."""
+    start = datetime.combine(day, time(), UTC)
+    began = comp.in_service_from is None or comp.in_service_from < start + timedelta(days=1)
+    return began and (comp.in_service_to is None or comp.in_service_to > start)
+
+
 def laik_count(calibrations: Iterable[dict[str, Any]]) -> dict[str, int]:
-    """How many components count as laik operasi, of how many, and how many are in each state."""
-    states = [c["state"] for c in calibrations]
+    """How many components count as laik operasi, of how many, and how many are in each state. Components out of
+    service that day are left out (D:LAIK, v2.18)."""
+    states = [c["state"] for c in calibrations if c.get("in_service", True)]
     return {
         "laik": sum(s in COUNTED for s in states),
         "total": len(states),
@@ -382,7 +390,7 @@ async def assets(conn: AsyncConnection, system: System, *, full: bool, today: da
                 "parts": [public_part(p, full=full) for p in parts[c.id]],
                 "calibrated": calibrated(cal[c.id]["state"]),
             }
-            | ({"calibration": cal[c.id]} if full else {})
+            | ({"calibration": cal[c.id] | {"in_service": in_service_on(c, today)}} if full else {})
             for s, c in comps
         ],
     } | ({"due_soon_days": window} if full else {})
@@ -393,12 +401,85 @@ async def calibration_on(conn: AsyncConnection, system: System, day: date) -> di
     report (FR-EXP-001 item 8)."""
     comps = [(s, c) for s in system.sites for c in s.components]
     window = await due_soon_days(conn)
-    cal = await summaries(conn, [c.id for _, c in comps], day, window, as_at=True)
+    summary = await summaries(conn, [c.id for _, c in comps], day, window, as_at=True)
+    cal = {c.id: summary[c.id] | {"in_service": in_service_on(c, day)} for _, c in comps}
     return {
         "as_of": day,
         "due_soon_days": window,
         "laik": laik_count(cal.values()),
         "components": [{"site": s.slug, "type": c.type_code, "calibration": cal[c.id]} for s, c in comps],
+    }
+
+
+def certificate_says(cal: dict[str, Any]) -> str | None:
+    """A certificate's result as other applications read it: laik, not_laik, in_process, or None without a calibration
+    or for a certificate entered before results were kept."""
+    if cal["state"] == "none":
+        return None
+    if cal["validated_on"] is None:
+        return "in_process"
+    return {LAIK: "laik", TIDAK_LAIK: "not_laik"}.get(cal["result"])
+
+
+async def parts_on(
+    conn: AsyncConnection, component_ids: list[int], day: date
+) -> dict[int, list[dict[str, Any]]]:
+    """Each component's parts installed at the end of the day. A replacement without an installation date counts from
+    the day the part before it came out; other parts without one count as always installed."""
+    rows = await conn.execute(
+        text("""
+        SELECT p.component_id, p.role, p.manufacturer, p.model, p.part_number, p.serial_number, p.firmware,
+               p.installed_on
+        FROM component_part p LEFT JOIN component_part o ON o.id = p.replaces
+        WHERE p.component_id = ANY(:ids) AND coalesce(p.installed_on, o.removed_on, '-infinity') <= :day
+          AND (p.removed_on IS NULL OR p.removed_on > :day)
+        ORDER BY p.component_id, p.id
+    """),
+        {"ids": component_ids, "day": day},
+    )
+    out: dict[int, list[dict[str, Any]]] = {cid: [] for cid in component_ids}
+    for r in rows.mappings():
+        part = dict(r)
+        out[int(part.pop("component_id"))].append(part)
+    return out
+
+
+async def laik_on(conn: AsyncConnection, system: System, day: date) -> dict[str, Any]:
+    """A system's components on a day (UTC) for another application (FR-INT-002): calibration, laik operasi and
+    records, with the system's own count. Without notes, certificate numbers, removal reasons and authors."""
+    comps = [(s, c) for s in system.sites for c in s.components]
+    ids = [c.id for _, c in comps]
+    cal = await summaries(conn, ids, day, 0, as_at=True)
+    metas = await component_meta(conn, ids)
+    parts = await parts_on(conn, ids, day)
+    components = []
+    for s, c in comps:
+        in_service = in_service_on(c, day)
+        components.append(
+            {
+                "site": s.slug,
+                "site_name": s.name_en,
+                "type": c.type_code,
+                "name": c.name_en,
+                "in_service": in_service,
+                "in_service_from": c.in_service_from,
+                "in_service_to": c.in_service_to,
+                "calibrated_on": cal[c.id]["last"],
+                "valid_until": cal[c.id]["next_due"],
+                "certificate": certificate_says(cal[c.id]),
+                "laik_operasi": in_service and cal[c.id]["laik"],
+                "sensor_type": metas[c.id]["sensor_type"],
+                "installed_on": metas[c.id]["installed_on"],
+                "parts": parts[c.id],
+            }
+        )
+    counted = [c for c in components if c["in_service"]]
+    return {
+        "code": system.code,
+        "name": system.name_en,
+        "laik": sum(bool(c["laik_operasi"]) for c in counted),
+        "total": len(counted),
+        "components": components,
     }
 
 
@@ -415,7 +496,7 @@ async def overdue_problems(conn: AsyncConnection, system: System, today: date) -
             "params": {"site": s.code, "component": c.type_code, "due": cal[c.id]["next_due"].isoformat()},
         }
         for s, c in comps
-        if cal[c.id]["status"] == "overdue"
+        if cal[c.id]["status"] == "overdue" and in_service_on(c, today)
     ]
 
 

@@ -91,6 +91,7 @@ describe('calibrationCounts', () => {
     result: null,
     state: 'none' as const,
     laik: false,
+    in_service: true,
   })
   const assets = {
     components: [
@@ -99,6 +100,8 @@ describe('calibrationCounts', () => {
       { site: 'a', type: 'BARO', calibration: cal('due_soon', '2026-11-20', 11) },
       { site: 'b', type: 'DCP', calibration: cal('unknown', null, null) },
       { site: 'b', type: 'RAIN', calibration: cal('overdue', '2026-10-01', -39) },
+      // out of service: not counted (v2.18)
+      { site: 'b', type: 'WIND', calibration: { ...cal('overdue', '2026-10-01', -39), in_service: false } },
     ],
   } as unknown as Assets
   it('counts every component by status, DCPs included, and finds the next due date still ahead', () => {

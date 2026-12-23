@@ -1,7 +1,8 @@
 # SIMOLA permission matrix (R3.6, PRD §5.4 and §15.4)
 
 Every API route, the least role it needs, and the PRD §5.4 capability it serves. Public means anyone, without
-signing in; Viewer means any signed-in user (Viewer or Admin); Admin means Admins only.
+signing in; Viewer means any signed-in user (Viewer or Admin); Admin means Admins only. Key means another application
+with a key for it (FR-INT-001), and nobody else: no session opens such a route.
 
 The matrix is enforced, not only written down:
 
@@ -24,7 +25,8 @@ check fails if a public answer holds more.
 
 METAR, MET REPORT and TAF are for signed-in users since PRD v2.17 (D:RPT, 2026-12-23). *reports/latest* also answers
 the internet addresses in `SIMOLA_REPORTS_OPEN_TO`, without the AFTN status: applications that read the reports before
-v2.17 and have no key of their own yet. Only Cloudflare's own header names the caller; empty, nobody is let in.
+v2.17 and have no key of their own yet. Since v2.18 a key for the latest reports opens it too, also without the AFTN
+status; a request with a SIMOLA key is judged by the key alone. Only Cloudflare's own header names the caller; empty, nobody is let in.
 
 One detail beyond §5.4: a component's **figure change trace** (FR-AUD-003) is open to Viewers, as decided in the R2
 design (§4, R2.5). It lists only the audit entries that changed that component's figures in a period; the
@@ -117,4 +119,8 @@ audit log itself stays Admin-only.
 |  | `POST /api/v1/admin/users` | Admin |
 |  | `PATCH /api/v1/admin/users/{user_id}` | Admin |
 |  | `POST /api/v1/admin/users/{user_id}/reset-password` | Admin |
+| Make and turn off keys of other applications | `GET /api/v1/admin/keys` | Admin |
+|  | `POST /api/v1/admin/keys` | Admin |
+|  | `POST /api/v1/admin/keys/{key_id}/revoke` | Admin |
+| Components on a day, for another application (inside the server only) | `GET /api/integration/v1/laik` | Key |
 | View audit log | `GET /api/v1/admin/audit` | Admin |

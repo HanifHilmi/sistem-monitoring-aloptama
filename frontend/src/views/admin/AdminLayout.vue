@@ -43,6 +43,7 @@ const SYSTEM_GROUPS: { key: string; sections: Section[] }[] = [
 const SHARED: Section[] = [
   { key: 'settings', to: '/admin/settings' },
   { key: 'users', to: '/admin/users' },
+  { key: 'keys', to: '/admin/keys' },
   { key: 'audit', to: '/admin/audit' },
   { key: 'health', to: '/internal/health' },
 ]

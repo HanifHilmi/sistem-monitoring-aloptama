@@ -86,6 +86,19 @@ services:
       WEB_CONCURRENCY: ${SIMOLA_API_WORKERS:-2}
       # Addresses that may read the latest AWOS reports without a sign-in, until their application has a key (D:RPT).
       SIMOLA_REPORTS_OPEN_TO: ${SIMOLA_REPORTS_OPEN_TO:-}
+    # What other applications on this server read with their key (/api/integration/, PRD §11.7): Coolify's proxy
+    # passes it straight to the API, only under a name that exists inside the server and only for callers from
+    # Docker's own networks. The public web server refuses the path (frontend/nginx.conf). The names differ per
+    # environment, so staging and production never answer for each other; without the two variables nobody gets
+    # through. Coolify must leave the variables in labels alone: turn off "Escape special characters in labels".
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.simola-${SIMOLA_ENVIRONMENT}-apps.rule=Host(`${SIMOLA_APPS_HOST:-off.invalid}`) && PathPrefix(`/api/integration/`)"
+      - "traefik.http.routers.simola-${SIMOLA_ENVIRONMENT}-apps.entryPoints=http"
+      - "traefik.http.routers.simola-${SIMOLA_ENVIRONMENT}-apps.middlewares=simola-${SIMOLA_ENVIRONMENT}-apps"
+      - "traefik.http.routers.simola-${SIMOLA_ENVIRONMENT}-apps.service=simola-${SIMOLA_ENVIRONMENT}-apps"
+      - "traefik.http.middlewares.simola-${SIMOLA_ENVIRONMENT}-apps.ipallowlist.sourcerange=${SIMOLA_APPS_RANGE:-127.0.0.1/32}"
+      - "traefik.http.services.simola-${SIMOLA_ENVIRONMENT}-apps.loadbalancer.server.port=8000"
     depends_on:
       migrate:
         condition: service_completed_successfully

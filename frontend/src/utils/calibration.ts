@@ -19,11 +19,13 @@ export function laikState(c: CalibrationCert | null, day: string): LaikState {
 }
 export const counted = (s: LaikState) => s === 'laik' || s === 'process'
 
-/** How many components count as laik operasi, of how many, and how many are in each state. */
-export function laikCounts(list: Pick<CalibrationSummary, 'state'>[]) {
+/** How many components count as laik operasi, of how many, and how many are in each state; without the components out
+ * of service (v2.18). */
+export function laikCounts(list: Pick<CalibrationSummary, 'state' | 'in_service'>[]) {
   const by = Object.fromEntries(LAIK_STATES.map((s) => [s, 0])) as Record<LaikState, number>
-  for (const c of list) by[c.state]++
-  return { laik: by.laik + by.process, total: list.length, by }
+  const counted = list.filter((c) => c.in_service)
+  for (const c of counted) by[c.state]++
+  return { laik: by.laik + by.process, total: counted.length, by }
 }
 
 /** Where a day lies between a calibration and its due date, 0 to 1. */

@@ -42,6 +42,7 @@ const actionLabel = (a: string) => (te(`audit.action.${a}`) ? t(`audit.action.${
 const ENTITIES = [
   'user',
   'session',
+  'key',
   'setting',
   'job',
   'mandatory',
@@ -60,10 +61,16 @@ function showValue(key: string, v: unknown): string {
   if (typeof v === 'boolean') return v ? t('audit.yes') : t('audit.no')
   if (key === 'role' && (v === 'viewer' || v === 'admin')) return t(`role.${v}`)
   if (
-    (key === 'locked_until' || key.startsWith('in_service') || key === 'start' || key === 'end') &&
+    (key === 'locked_until' ||
+      key === 'last_used_at' ||
+      key.startsWith('in_service') ||
+      key === 'start' ||
+      key === 'end') &&
     typeof v === 'string'
   )
     return formatUtc(v)
+  if (key === 'scope' && typeof v === 'string' && te(`keys.scope.${v}.short`))
+    return t(`keys.scope.${v}.short`)
   if (key === 'reason' && typeof v === 'string' && te(`flags.reason.${v}`)) return t(`flags.reason.${v}`)
   if (Array.isArray(v)) return v.join(', ')
   if (key === 'reason' && typeof v === 'string' && te(`audit.reason.${v}`)) return t(`audit.reason.${v}`)

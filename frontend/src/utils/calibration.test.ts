@@ -27,7 +27,9 @@ describe('laikState', () => {
   })
   it('adds the states up', () => {
     const states = ['laik', 'process', 'process', 'tidak_laik', 'overdue', 'none'] as const
-    expect(laikCounts(states.map((state) => ({ state })))).toEqual({
+    const list = states.map((state) => ({ state, in_service: true }))
+    // a component out of service is not counted (v2.18)
+    expect(laikCounts([...list, { state: 'overdue', in_service: false }])).toEqual({
       laik: 3,
       total: 6,
       by: { laik: 1, process: 2, tidak_laik: 1, overdue: 1, none: 1 },

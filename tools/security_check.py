@@ -18,6 +18,8 @@ Checks (each prints PASS or FAIL; the exit code is 1 on any FAIL):
   access    with --public: through the public hostname too, internal and Admin routes never answer with
             data (their pages are only the empty app shell); with --admin-access, the Admin area must
             answer with the Cloudflare Access login (decision D4, optional)
+  keys      what other applications read with their key (FR-INT-002) is not served by the web server nor through
+            the public hostname, and a wrong key opens nothing (FR-INT-001)
   exposure  with --containers: no SIMOLA container publishes a port on the host (NFR-SEC-001)
 
 Never commit the addresses you pass in: the repository is public (NFR-SEC-010).
@@ -89,6 +91,8 @@ ADMIN_ROUTES = (
     "/api/v1/admin/users/{user_id}",
     "/api/v1/admin/users/{user_id}/reset-password",
     "/api/v1/admin/audit",
+    "/api/v1/admin/keys",
+    "/api/v1/admin/keys/{key_id}/revoke",
     "/api/v1/admin/jobs",
     "/api/v1/admin/jobs/{job_id}",
     "/api/v1/admin/jobs/{job_id}/cancel",
@@ -126,6 +130,8 @@ ADMIN_ROUTES = (
 )
 # Viewer routes that only take POST: the monthly PDF report (R3.5) draws a file and changes no data.
 VIEWER_POSTS = ("/api/v1/systems/{code}/exports/monthly-report",)
+# Read with an application key, only inside the server through Coolify's proxy: the web server answers 404.
+KEY_ROUTES = ("/api/integration/v1/laik",)
 AUTH_ROUTES = ("/api/v1/auth/me", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/password")
 # Every state-changing route the API may publish; a new one fails the check until it is reviewed here.
 KNOWN_WRITES = {
@@ -135,6 +141,8 @@ KNOWN_WRITES = {
     "POST /api/v1/admin/users",
     "PATCH /api/v1/admin/users/{user_id}",
     "POST /api/v1/admin/users/{user_id}/reset-password",
+    "POST /api/v1/admin/keys",
+    "POST /api/v1/admin/keys/{key_id}/revoke",
     "POST /api/v1/admin/jobs",
     "POST /api/v1/admin/jobs/{job_id}/cancel",
     "PUT /api/v1/admin/settings/{key}",
@@ -338,8 +346,8 @@ def check_headers(web: str) -> None:
 
 def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None:
     status, _, body = http("GET", web + "/api/v1/openapi.json")
-    covered = (
-        {t for t, _, _ in routes} | set(INTERNAL_ROUTES) | set(ADMIN_ROUTES) | set(AUTH_ROUTES) | set(VIEWER_POSTS)
+    covered = {t for t, _, _ in routes}.union(
+        INTERNAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES, VIEWER_POSTS, KEY_ROUTES
     )
     if status == 200:
         spec = json.loads(body)
@@ -377,12 +385,13 @@ def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any
         "{rule_id}": "1",
         "{cal_id}": "1",
         "{part_id}": "1",
+        "{key_id}": "1",
         "{name}": "NoSuchAlarm",
         "{slug}": "04",
         "{code}": "WIDN-CAT3",
     }
     extra = []
-    for p in (*INTERNAL_ROUTES, *ADMIN_ROUTES, *AUTH_ROUTES, *VIEWER_POSTS):
+    for p in (*INTERNAL_ROUTES, *ADMIN_ROUTES, *AUTH_ROUTES, *VIEWER_POSTS, *KEY_ROUTES):
         for k, v in ids.items():
             p = p.replace(k, v)
         extra.append(p)
@@ -435,6 +444,28 @@ def check_accounts(web: str) -> None:
         "accounts",
         "CSRF cookie is Secure and SameSite=Lax",
     )
+
+
+def check_keys(base: str) -> None:
+    """The keyed routes stay inside the server, and a made-up key is refused even where an address is let in."""
+    wrong = {"Authorization": "Bearer simola_" + "0" * 43}
+
+    def by_access(status: int, headers: dict[str, str]) -> bool:
+        """Staging's public hostname: Cloudflare Access answers before SIMOLA."""
+        host = urllib.parse.urlparse(headers.get("location", "")).hostname or ""
+        return status in (301, 302, 303, 307) and host.endswith("cloudflareaccess.com")
+
+    day = datetime.now(UTC).date().isoformat()
+    for path in KEY_ROUTES:
+        for headers in ({}, wrong):
+            status, h, _ = http("GET", f"{base}{path}?on={day}", headers)
+            shown = "with a wrong key" if headers else "without a key"
+            report(
+                status == 404 or by_access(status, h), "keys", f"GET {path} {shown} -> {status} (not served here)"
+            )
+    path = LATEST_REPORTS.replace("{code}", "WIDN-CAT3")
+    status, h, _ = http("GET", base + path, wrong)
+    report(status == 401 or by_access(status, h), "keys", f"GET {path} with a wrong key -> {status}")
 
 
 def check_leaks(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None:
@@ -539,8 +570,10 @@ def main() -> int:
     check_headers(web)
     check_routes_and_writes(web, routes)
     check_accounts(web)
+    check_keys(web)
     check_leaks(web, routes)
     if args.public:
+        check_keys(args.public.rstrip("/"))
         check_access(args.public.rstrip("/"), args.admin_access, args.reports_open_here)
     if args.containers:
         check_exposure(args.containers)

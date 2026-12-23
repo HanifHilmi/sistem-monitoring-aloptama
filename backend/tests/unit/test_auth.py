@@ -10,7 +10,7 @@ from starlette.requests import Request
 
 from simola.api.routers.admin import _csv_cell
 from simola.api.security import _open_address, client_ip
-from simola.auth import audit, passwords, sessions
+from simola.auth import audit, keys, passwords, sessions
 from simola.core.config import Settings
 
 
@@ -87,6 +87,17 @@ def test_only_cloudflares_header_opens_the_latest_reports_to_an_address() -> Non
     assert not _open_address(_request({"X-Forwarded-For": one}, peer=one), one)
     assert not _open_address(_request({"CF-Connecting-IP": "", "X-Forwarded-For": one}), "")
     assert not _open_address(_request({}), "")
+
+
+def test_only_a_simola_key_is_read_as_one() -> None:
+    """FR-INT-001: any other Authorization header is left alone, so an application that sends its own is not refused
+    for it."""
+    secret = keys.new_secret()
+    assert secret.startswith("simola_") and len(secret) == 50 and secret != keys.new_secret()
+    assert keys.bearer(f"Bearer {secret}") == secret
+    assert keys.bearer(f"bearer  {secret} ") == secret
+    for other in (None, "", "Bearer", "Bearer abc", f"Basic {secret}", secret):
+        assert keys.bearer(other) is None, other
 
 
 def test_the_open_addresses_must_be_addresses() -> None:

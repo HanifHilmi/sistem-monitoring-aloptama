@@ -4,12 +4,14 @@ import { useI18n } from 'vue-i18n'
 import { api, ApiProblem } from '@/api/client'
 import type { Role, TemporaryPassword, UserRow } from '@/api/types'
 import SidePanel from '@/components/SidePanel.vue'
+import { useAgo } from '@/composables/useAgo'
 import { useLoader } from '@/composables/useLoader'
 import { useAuthStore } from '@/stores/auth'
 import { formatUtc } from '@/utils/time'
 
 // Accounts (FR-AUTH-007): list, create, change role, deactivate (never delete), reset password.
 const { t } = useI18n()
+const ago = useAgo()
 const auth = useAuthStore()
 const loader = useLoader<UserRow[]>(() => api.users())
 void loader.load()
@@ -52,12 +54,6 @@ function statusOf(u: UserRow): { mark: string; text: string; tone: string } {
     return { mark: '⏸', text: t('users.locked', { time: formatUtc(u.locked_until) }), tone: 'text-warn' }
   if (u.password_temporary) return { mark: '!', text: t('users.temporary'), tone: 'text-ink-2' }
   return { mark: '✓', text: t('users.active'), tone: 'text-ok' }
-}
-function ago(iso: string): string {
-  const min = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60_000))
-  if (min < 60) return t('common.durM', { m: min })
-  if (min < 48 * 60) return t('common.durH', { h: Math.round(min / 60) })
-  return t('users.days', { n: Math.round(min / 1440) })
 }
 const locked = (u: UserRow) => u.locked_until !== null && Date.parse(u.locked_until) > Date.now()
 
@@ -202,7 +198,7 @@ const errorText = (code: string) =>
               <dt class="text-[0.6875rem] text-ink-3">{{ t('users.lastLogin') }}</dt>
               <dd class="mt-0.5">
                 <template v-if="u.last_login_at">
-                  <span class="text-ink-2">{{ t('users.ago', { d: ago(u.last_login_at) }) }}</span>
+                  <span class="text-ink-2">{{ ago(u.last_login_at) }}</span>
                   <span class="num block text-[0.6875rem] text-ink-3">{{ formatUtc(u.last_login_at) }}</span>
                 </template>
                 <span v-else class="text-ink-3">{{ t('users.never') }}</span>

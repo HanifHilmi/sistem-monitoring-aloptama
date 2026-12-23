@@ -465,9 +465,20 @@ def test_alarms_most_raised_first_and_every_component_with_its_calibration() -> 
     assert dict((k, n) for k, _, n in cal["counts"]) == {"overdue": 1, "due_soon": 1, "unknown": 1, "ok": 1}
     assert cal["laik"] == "2 of 4 components fit for operation"
     assert context(_inputs("id"))["calibration"]["laik"] == "2 dari 4 komponen laik operasi"
+    assert cal["out"] is None
     q = ctx["quality"]
     assert [r["share"] for r in q["rows"]] == ["0.28", "0.09"]
     assert q["suspects"] == "2"
+
+
+def test_a_component_out_of_service_is_listed_but_not_counted() -> None:
+    """D:LAIK, v2.18: records.calibration_on leaves it out of its count, and the page says so."""
+    inputs = _inputs()
+    inputs.calibration["components"][1]["calibration"]["in_service"] = False
+    cal = context(inputs)["calibration"]
+    assert [r["laik_label"] for r in cal["rows"]] == ["✓ yes", "out of service", "– no", "✓ yes"]
+    assert dict((k, n) for k, _, n in cal["counts"]) == {"overdue": 0, "due_soon": 1, "unknown": 1, "ok": 1}
+    assert cal["out"] == "1 component was out of service that day and is not counted."
 
 
 def test_the_aftn_line_adds_up_the_archives_days() -> None:

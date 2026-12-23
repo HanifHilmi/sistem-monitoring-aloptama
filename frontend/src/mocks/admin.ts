@@ -526,11 +526,20 @@ export function adminRoute(
   if (path === '/admin/components' && method === 'GET')
     return done(
       json(
-        components(window, now).map((c) => ({
-          ...c,
-          in_service_from: s.service[c.id]?.from ?? c.in_service_from,
-          in_service_to: s.service[c.id]?.to ?? c.in_service_to,
-        })),
+        components(window, now).map((c) => {
+          const from = s.service[c.id]?.from ?? c.in_service_from
+          const to = s.service[c.id]?.to ?? c.in_service_to
+          const today = Math.floor(now / 86_400_000) * 86_400_000
+          // in service at some moment of today (UTC), as the server counts it (records.in_service_on)
+          const in_service =
+            !(from && Date.parse(from) >= today + 86_400_000) && !(to && Date.parse(to) <= today)
+          return {
+            ...c,
+            in_service_from: from,
+            in_service_to: to,
+            calibration: { ...c.calibration, in_service },
+          }
+        }),
       ),
     )
   const cm = path.match(/^\/admin\/components\/(\d+)$/)

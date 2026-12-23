@@ -53,7 +53,7 @@ export function calibrationCounts(a: Assets): CalibrationCounts {
   const out: CalibrationCounts = { overdue: 0, due_soon: 0, ok: 0, unknown: 0, next: null }
   for (const c of a.components) {
     const cal = c.calibration
-    if (!cal) continue // the public answer has none
+    if (!cal?.in_service) continue // the public answer has none; out of service is not counted
     out[cal.status] += 1
     if (cal.status === 'overdue' || !cal.next_due || cal.days_left === null) continue
     if (!out.next || cal.next_due < out.next.date)
