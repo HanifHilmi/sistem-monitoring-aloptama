@@ -25,7 +25,7 @@ from simola.api.security import client_ip, csrf, principal, require_admin
 from simola.auth import audit
 from simola.auth.sessions import Principal
 from simola.core.db import connection, get_engine
-from simola.dq import detect, drift, history
+from simola.dq import detect, drift, history, store
 from simola.dq import rules as R
 from simola.registry import Component, System
 
@@ -162,47 +162,17 @@ class RuleBody(BaseModel):
 
 def check_rule(system: System, body: RuleBody) -> tuple[int | None, dict[str, Any]]:
     """(site id or None, normalized parameters), or ApiError 422 with a code the screens translate."""
-    comps = [(s, c) for s in system.sites for c in s.components if c.type_code == body.component_type]
-    if not comps or all(c.is_dcp for _, c in comps):
-        raise ApiError(422, "component_type_not_found", "unknown component type")
-    owners = [s for s, c in comps if body.field in c.fields]
-    if not owners:
-        raise ApiError(422, "unknown_field", "this component does not report this field")
-    if system.fields[body.field].is_text or body.field in detect.SKIP_FIELDS:
-        raise ApiError(422, "text_field", "rules work on numeric measurements only")
-    if body.type == "spatial":
-        # One rule for all of the sites: it compares them with each other (FR-DQ-001).
-        if body.field not in R.SPATIAL_FIELDS:
-            raise ApiError(422, "spatial_field", "this measurement differs between sites by nature")
-        if len(owners) < R.SPATIAL_SITES:
-            raise ApiError(422, "spatial_needs_sites", "comparing takes three sites that report the field")
-        if body.site:
-            raise ApiError(422, "spatial_all_sites", "a spatial rule covers all sites together")
-    site_id = None
-    if body.site:
-        site = next((s for s in owners if s.slug == body.site), None)
-        if site is None:
-            raise ApiError(422, "site_has_no_field", "that site does not report this field")
-        site_id = site.id
     try:
-        params = R.normalize(body.type, body.params)
+        return store.check(
+            system,
+            component_type=body.component_type,
+            field=body.field,
+            type=body.type,
+            params=body.params,
+            site=body.site,
+        )
     except R.RuleError as exc:
-        raise ApiError(422, exc.code, f"invalid rule: {exc.code}") from exc
-    second = params.get("with")
-    if second is not None:
-        # The second field of a stuck rule: another measurement of the same sensor, wherever the rule applies.
-        where = [c for s, c in comps if body.field in c.fields and (site_id is None or s.id == site_id)]
-        numeric = second in system.fields and not system.fields[second].is_text
-        if (
-            second == body.field
-            or not numeric
-            or second in detect.SKIP_FIELDS
-            or any(second not in c.fields for c in where)
-        ):
-            raise ApiError(422, "invalid_second_field", "the second field is not one of this sensor's")
-    if params.get("drift") is not None and body.field not in R.DRIFT_FIELDS:
-        raise ApiError(422, "drift_field", "drift is watched on temperature, humidity and QNH only")
-    return site_id, params
+        raise ApiError(422, exc.code, exc.detail) from exc
 
 
 def _mandatory(system: System, component_type: str, field_code: str) -> bool:
@@ -213,16 +183,12 @@ def _mandatory(system: System, component_type: str, field_code: str) -> bool:
     )
 
 
-def _slug(system: System, site_id: int | None) -> str | None:
-    return next((s.slug for s in system.sites if s.id == site_id), None) if site_id is not None else None
-
-
 def rule_view(system: System, r: R.RuleRow, counts: tuple[int, int] = (0, 0)) -> dict[str, Any]:
     return {
         "id": r.id,
         "component_type": r.component_type,
         "field": r.field,
-        "site": _slug(system, r.site_id),
+        "site": store.slug(system, r.site_id),
         "type": r.type,
         "params": r.params,
         "enabled": r.enabled,
@@ -420,7 +386,7 @@ async def rule_versions(rule_id: int, system: str = DEFAULT_SYSTEM) -> list[dict
         return [
             {
                 "version": r["version"],
-                "site": _slug(sy, r["site_id"]),
+                "site": store.slug(sy, r["site_id"]),
                 "params": _json(r["params"]),
                 "enabled": r["enabled"],
                 "created_by": r["created_by"],
@@ -431,18 +397,10 @@ async def rule_versions(rule_id: int, system: str = DEFAULT_SYSTEM) -> list[dict
 
 
 def _conflict(rules: list[R.RuleRow], body: RuleBody, site_id: int | None, rule_id: int | None) -> bool:
-    return any(
-        r.id != rule_id
-        and r.component_type == body.component_type
-        and r.field == body.field
-        and r.type == body.type
-        and r.site_id == site_id
-        for r in rules
+    same = store.find(
+        [r for r in rules if r.id != rule_id], body.component_type, body.field, body.type, site_id
     )
-
-
-def _audit_rule(sy: System, site_id: int | None, params: dict[str, Any], enabled: bool) -> dict[str, Any]:
-    return {"site": _slug(sy, site_id), "params": params, "enabled": enabled}
+    return same is not None
 
 
 @admin_router.post("/rules", status_code=201)
@@ -454,37 +412,20 @@ async def create_rule(
         site_id, params = check_rule(sy, body)
         if _conflict(await detect.load_rules(conn, sy), body, site_id, None):
             raise ApiError(409, "rule_exists", "this field already has a rule of this kind for this scope")
-        rule_id = await conn.scalar(
-            text("""
-            INSERT INTO dq_rule (system_id, component_type_code, field_code, type) VALUES (:s, :t, :f, :ty)
-            RETURNING id
-        """),
-            {"s": sy.id, "t": body.component_type, "f": body.field, "ty": body.type},
-        )
-        await conn.execute(
-            text("""
-            INSERT INTO dq_rule_version (rule_id, version, site_id, params, enabled, created_by)
-            VALUES (:id, 1, :site, CAST(:p AS jsonb), :on, :by)
-        """),
-            {
-                "id": rule_id,
-                "site": site_id,
-                "p": json.dumps(params),
-                "on": body.enabled,
-                "by": admin.username,
-            },
-        )
-        await audit.record(
+        rule_id = await store.create(
             conn,
-            "rule_created",
+            sy,
+            component_type=body.component_type,
+            field=body.field,
+            type=body.type,
+            site_id=site_id,
+            params=params,
+            enabled=body.enabled,
             actor=admin.username,
-            entity_type="rule",
-            entity_id=f"{rule_id} {body.component_type}:{body.field}:{body.type}",
-            after=_audit_rule(sy, site_id, params, body.enabled),
             source_ip=client_ip(request),
         )
-        job = await _enqueue_detect(conn, sy, admin.username, [int(rule_id)]) if body.enabled else None
-        rule = await _rule_or_404(conn, sy, int(rule_id))
+        job = await _enqueue_detect(conn, sy, admin.username, [rule_id]) if body.enabled else None
+        rule = await _rule_or_404(conn, sy, rule_id)
     return {"rule": rule_view(sy, rule), "job": job, "withdrawn": 0}
 
 
@@ -506,50 +447,19 @@ async def update_rule(
         site_id, params = check_rule(sy, body)
         if _conflict(rules, body, site_id, rule_id):
             raise ApiError(409, "rule_exists", "this field already has a rule of this kind for this scope")
-        before = _audit_rule(sy, old.site_id, old.params, old.enabled)
-        after = _audit_rule(sy, site_id, params, body.enabled)
+        before = store.audit_view(sy, old.site_id, old.params, old.enabled)
+        after = store.audit_view(sy, site_id, params, body.enabled)
         job = None
         withdrawn = 0
         if before != after or old.proposed:
-            await conn.execute(
-                text("""
-                INSERT INTO dq_rule_version (rule_id, version, site_id, params, enabled, created_by)
-                VALUES (:id, :v, :site, CAST(:p AS jsonb), :on, :by)
-            """),
-                {
-                    "id": rule_id,
-                    "v": old.version + 1,
-                    "site": site_id,
-                    "p": json.dumps(params),
-                    "on": body.enabled,
-                    "by": admin.username,
-                },
-            )
-            await conn.execute(text("UPDATE dq_rule SET proposed = false WHERE id = :id"), {"id": rule_id})
-            # The new version replaces the old ones: their undecided suspects go (decided ones keep their version
-            # and, when confirmed, keep counting). Turning a rule off withdraws its suspects the same way.
-            withdrawn = len(
-                (
-                    await conn.execute(
-                        text("""
-                    DELETE FROM dq_detection WHERE rule_id = :id AND status = 'suspect' AND rule_version <= :v
-                    RETURNING id
-                """),
-                        {"id": rule_id, "v": old.version},
-                    )
-                ).all()
-            )
-            changed_before, changed_after = audit.diff(before, after)
-            if withdrawn:
-                changed_after["withdrawn_suspects"] = withdrawn
-            await audit.record(
+            withdrawn = await store.save(
                 conn,
-                "rule_changed",
+                sy,
+                old,
+                site_id=site_id,
+                params=params,
+                enabled=body.enabled,
                 actor=admin.username,
-                entity_type="rule",
-                entity_id=f"{rule_id} {old.component_type}:{old.field}:{old.type}",
-                before=changed_before or {"proposed": True},
-                after=changed_after or {"proposed": False},
                 source_ip=client_ip(request),
             )
             again = [rule_id] if body.enabled else []
@@ -588,7 +498,10 @@ async def delete_rule(
             actor=admin.username,
             entity_type="rule",
             entity_id=f"{rule_id} {rule.component_type}:{rule.field}:{rule.type}",
-            before={**_audit_rule(sy, rule.site_id, rule.params, rule.enabled), "versions": rule.version},
+            before={
+                **store.audit_view(sy, rule.site_id, rule.params, rule.enabled),
+                "versions": rule.version,
+            },
             source_ip=client_ip(request),
         )
     return {"deleted": rule_id}

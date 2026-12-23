@@ -241,6 +241,15 @@ have no rules. Missing data itself needs no rule: it always counts.
   kinds a field doesn't have yet. The rules page shows them in blue. Open one: the history box shows the usual range, the extremes, the
   longest unchanged run and the largest minute-to-minute change; the dry run shows what it would have raised over
   the last 30 days. Adjust, then tick *Approve and turn on*.
+- **Loading agreed values:** `simola import-rules <file.json> --actor <name> [--dry-run]` (in the worker container; `-` reads
+  standard input) fills in a list of rules, so nobody has to type them in. The agreed lists are in
+  [docs/design/rules](../design/rules/): one file per station, and each names its own station.
+  - It never turns a rule on. Rules it adds are off and shown as proposed; rules it changes stay off. Approve and turn them on in
+    the screens.
+  - A rule that is **on** is left alone, and the command says which values the file has for it. Change it in the screens.
+  - Rules the file doesn't name stay as they are, and a second run changes nothing.
+  - Everything is checked first; one wrong entry stops the import and nothing is written. `--dry-run` only lists what would
+    change. Every change is a new version, in the audit log under `--actor`.
 - **Every save is a new version, and only the newest is in effect.** The editor lists them newest first: "in
   effect", then "replaced <time>", each with what it changed (values, scope, turned on or off, approved). Saving
   stays disabled until something changes.

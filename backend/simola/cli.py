@@ -11,6 +11,7 @@ simola create-admin --username <name> [--display-name "<Full name>"]   # first A
 simola create-admin --username <name> --reset          # new password for an Admin who is locked out
 simola propose-rules [--refresh]                       # proposed validity rules from the history, all off
 simola import-records <file.json|-> --actor <name> [--dry-run]   # sensor records and calibrations, audited
+simola import-rules <file.json|-> --actor <name> [--dry-run]     # agreed validity rules, all off, audited
 simola dev-reset                                       # development only
 """
 
@@ -26,6 +27,7 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import text
 
 from simola.core.config import get_settings
@@ -334,28 +336,64 @@ async def _cmd_propose_rules(a: argparse.Namespace) -> int:
         await engine.dispose()
 
 
-async def _cmd_import_records(a: argparse.Namespace) -> int:
-    """Sensor records and calibrations from a JSON file (see simola/records_import.py), audited under --actor.
-    With --dry-run everything is checked and counted, then rolled back."""
-    from pydantic import ValidationError
-
-    from simola.records_import import ImportDoc, ImportRefused, run_import
-
-    actor = a.actor.strip()
-    if not 1 <= len(actor) <= 60:
+async def _import_doc[T: BaseModel](a: argparse.Namespace, model: type[T]) -> T | None:
+    """The JSON file of an import command (``-``: standard input), or None with the reason on standard error."""
+    if not 1 <= len(a.actor.strip()) <= 60:
         print("refusing: --actor must be 1 to 60 characters", file=sys.stderr)
-        return 2
+        return None
     if a.file == "-":
         raw = sys.stdin.read()
     else:
         raw = await asyncio.to_thread(Path(a.file).read_text, encoding="utf-8")
     try:
-        doc = ImportDoc.model_validate_json(raw)
+        return model.model_validate_json(raw)
     except ValidationError as exc:
         print(f"refusing: the file is not valid ({exc.error_count()} problem(s))", file=sys.stderr)
         for err in exc.errors():
             print(f"  {'.'.join(str(x) for x in err['loc'])}: {err['msg']}", file=sys.stderr)
+        return None
+
+
+def _refused(problems: list[str]) -> int:
+    print("refusing: nothing was written", file=sys.stderr)
+    for problem in problems:
+        print(f"  {problem}", file=sys.stderr)
+    return 2
+
+
+async def _cmd_import_rules(a: argparse.Namespace) -> int:
+    """Agreed validity rules from a JSON file (see simola/dq/rules_import.py), audited under --actor. It never turns
+    a rule on and leaves the ones that are on alone. With --dry-run it only says what it would do."""
+    from simola.dq.rules_import import RulesDoc, RulesRefused, counts, report, run_import
+
+    doc = await _import_doc(a, RulesDoc)
+    if doc is None:
         return 2
+    actor = a.actor.strip()
+    engine, system = await _with_system(doc.system)
+    try:
+        try:
+            async with engine.begin() as conn:
+                steps = await run_import(conn, system, doc, actor=actor, dry_run=a.dry_run)
+        except RulesRefused as exc:
+            return _refused(exc.problems)
+        for line in report(system, steps):
+            print(line)
+        print(json.dumps({"system": system.code, **counts(steps), "dry_run": a.dry_run, "actor": actor}))
+        return 0
+    finally:
+        await engine.dispose()
+
+
+async def _cmd_import_records(a: argparse.Namespace) -> int:
+    """Sensor records and calibrations from a JSON file (see simola/records_import.py), audited under --actor.
+    With --dry-run everything is checked and counted, then rolled back."""
+    from simola.records_import import ImportDoc, ImportRefused, run_import
+
+    doc = await _import_doc(a, ImportDoc)
+    if doc is None:
+        return 2
+    actor = a.actor.strip()
     engine, system = await _with_system(a.system)
     try:
         async with engine.connect() as conn:
@@ -364,10 +402,7 @@ async def _cmd_import_records(a: argparse.Namespace) -> int:
                 result = await run_import(conn, system, doc, actor=actor, today=datetime.now(UTC).date())
             except ImportRefused as exc:
                 await trans.rollback()
-                print("refusing: nothing was written", file=sys.stderr)
-                for problem in exc.problems:
-                    print(f"  {problem}", file=sys.stderr)
-                return 2
+                return _refused(exc.problems)
             if a.dry_run:
                 await trans.rollback()
             else:
@@ -440,6 +475,10 @@ def build_parser() -> argparse.ArgumentParser:
     ir.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
     ir.add_argument("--system", default=DEFAULT_SYSTEM)
     ir.add_argument("--dry-run", action="store_true", help="check and count, then roll back")
+    iu = sub.add_parser("import-rules", help="agreed validity rules from a JSON file, all off, audited")
+    iu.add_argument("file", help="the JSON file, or - for standard input; it names its own system")
+    iu.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
+    iu.add_argument("--dry-run", action="store_true", help="only say what would change")
     sub.add_parser("dev-reset", help="drop and recreate the schema (development only)")
     return p
 
@@ -455,6 +494,7 @@ COMMANDS = {
     "create-admin": _cmd_create_admin,
     "propose-rules": _cmd_propose_rules,
     "import-records": _cmd_import_records,
+    "import-rules": _cmd_import_rules,
     "dev-reset": _cmd_dev_reset,
 }
 

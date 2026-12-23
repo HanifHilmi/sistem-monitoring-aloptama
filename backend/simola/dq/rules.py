@@ -14,6 +14,14 @@ from statistics import median
 from typing import Any
 
 RULE_TYPES = ("range", "step", "stuck", "spike", "spatial")
+# The parameters each kind knows (``normalize`` checks their values)
+PARAMS: Mapping[str, frozenset[str]] = {
+    "range": frozenset({"min", "max"}),
+    "step": frozenset({"max_change", "window"}),
+    "stuck": frozenset({"minutes", "ignore", "with"}),
+    "spike": frozenset({"max_change", "back"}),
+    "spatial": frozenset({"max_diff", "minutes", "drift"}),
+}
 # What a spatial rule may compare, and what drift is watched on (FR-DQ-001, FR-DQ-009): wind, rain and light differ
 # from site to site by nature.
 SPATIAL_FIELDS = frozenset({"TEMP", "RH", "DEWP", "QNH"})
@@ -27,9 +35,10 @@ STATUSES = ("suspect", "confirmed", "rejected")
 class RuleError(ValueError):
     """A rule the API refuses; ``code`` is the stable error code the screens translate."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(self, code: str, detail: str | None = None) -> None:
         super().__init__(code)
         self.code = code
+        self.detail = detail or f"invalid rule: {code}"
 
 
 def _number(v: Any) -> float | None:
