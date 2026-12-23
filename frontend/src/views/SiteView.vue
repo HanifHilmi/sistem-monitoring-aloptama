@@ -6,6 +6,8 @@ import { api } from '@/api/client'
 import type { ActiveAlarm, Assets, ComponentInfo, FlagRow, SystemInfo } from '@/api/types'
 import SiteAlarmChip from '@/components/alarms/SiteAlarmChip.vue'
 import FlagForm from '@/components/flags/FlagForm.vue'
+import CalibratedChip from '@/components/records/CalibratedChip.vue'
+import CalibrationChip from '@/components/records/CalibrationChip.vue'
 import SensorBlock from '@/components/SensorBlock.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import StatusPill from '@/components/StatusPill.vue'
@@ -29,7 +31,8 @@ const info = ref<SystemInfo | null>(null)
 onMounted(async () => (info.value = await display.system(props.code)))
 
 const site = computed(() => info.value?.sites.find((s) => s.slug === props.slug) ?? null)
-// Records (R2.5): serial and part numbers and calibrations (D:LAIK) only reach signed-in users.
+// Records (R2.5): serial and part numbers and calibrations only reach signed-in users; the public learns whether a
+// component is calibrated (D:LAIK).
 const assets = ref<Assets | null>(null)
 onMounted(async () => {
   try {
@@ -68,6 +71,7 @@ watch(
   },
 )
 const dcp = computed(() => site.value?.components.find((c) => c.is_dcp) ?? null)
+const dcpRecord = computed(() => (dcp.value ? record(dcp.value.type) : undefined))
 
 // Rolling windows move with time; refresh every 60 s (FR-DSH-011).
 const refreshKey = ref(0)
@@ -115,8 +119,10 @@ function flagDone() {
             }}</span>
             <span v-if="dcp" class="flex items-center gap-1"
               >{{ dcp.type === 'DCP' ? 'DCP' : dcp.name[lc] }}
-              <StatusPill :status="live.componentStatus(slug, dcp.type)"
-            /></span>
+              <StatusPill :status="live.componentStatus(slug, dcp.type)" />
+              <CalibrationChip v-if="dcpRecord?.calibration" :calibration="dcpRecord.calibration" />
+              <CalibratedChip v-else-if="dcpRecord" :calibrated="dcpRecord.calibrated" />
+            </span>
             <SiteAlarmChip
               v-if="alarms?.length"
               :alarms="alarms"

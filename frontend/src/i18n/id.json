@@ -1225,6 +1225,11 @@
       "unknown": "Belum ada catatan kalibrasi",
       "tidakLaik": "Tidak laik"
     },
+    "public": {
+      "yes": "Terkalibrasi",
+      "no": "Tidak terkalibrasi",
+      "unknown": "Belum ada catatan kalibrasi"
+    },
     "status": {
       "overdue": "Lewat jatuh tempo",
       "due_soon": "Segera jatuh tempo",

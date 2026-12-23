@@ -1,7 +1,7 @@
 """Station, site and sensor records, sensor parts and calibration (R2.5, R3.7, FR-REG-004/005, FR-AUD-003).
 
 - Everyone sees the records and each sensor's installed parts; part and serial numbers, part notes and who changed
-  them, and everything about calibrations (D:LAIK), are for signed-in users.
+  them, and calibrations (D:LAIK), are for signed-in users: the public sees only calibrated or not.
 - Admins add, correct, replace and remove parts. A replacement closes the old part and adds the new one, so the
   history of what was installed when is kept.
 - The figure change trace (which changes moved a component's figures in a period) is for signed-in users.
@@ -160,8 +160,8 @@ async def _acheck[T](coro: Awaitable[T]) -> T:
 async def get_assets(
     request: Request, code: str, conn: AsyncConnection = Depends(connection)
 ) -> dict[str, Any]:
-    """The station, its sites and sensors (FR-REG-004). Serial and part numbers and everything about
-    calibrations are for signed-in users (PRD §5.4, FR-REG-005)."""
+    """The station, its sites and sensors (FR-REG-004). Serial and part numbers and the calibrations are for
+    signed-in users; the public sees whether each component is calibrated (PRD §5.4, FR-REG-005)."""
     system = await system_or_404(conn, code)
     user = await principal(request)
     full = user is not None and not user.must_change_password

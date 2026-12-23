@@ -2,6 +2,7 @@
 // fields and in-service periods; R2.5 adds records, calibrations and the figure change trace. State lives in this
 // tab's sessionStorage, like the sample accounts.
 import type {
+  CalibrationSummary,
   AdminSettings,
   Assets,
   Availability,
@@ -555,9 +556,10 @@ export function adminRoute(
 const calibrationWindow = (now: number) => load(now).settings.calibration_due_soon_days ?? 30
 
 /** GET /systems/{code}/assets: serial and part numbers (OPEN-13) and calibrations (D:LAIK) only for signed-in
- * users. */
+ * users; the public sees whether each component is calibrated. */
 export function assets(full: boolean, now: number): Assets {
   const window = calibrationWindow(now)
+  const calibrated = (c: CalibrationSummary) => (c.state === 'none' ? null : c.laik)
   return {
     station: { name: SYSTEM.name, icao: SYSTEM.icao, ...rec.stationMeta() },
     sites: SYSTEM.sites.map((x) => ({ slug: x.slug, meta: rec.siteMeta(x.slug) })),
@@ -566,6 +568,7 @@ export function assets(full: boolean, now: number): Assets {
         site: x.slug,
         type: c.type,
         meta: rec.componentMeta(x.slug, c.type),
+        calibrated: calibrated(rec.summary(x.slug, c.type, now, window)),
         ...(full && { calibration: rec.summary(x.slug, c.type, now, window) }),
         parts: rec.parts(x.slug, c.type, full),
       })),

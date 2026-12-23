@@ -14,7 +14,7 @@ Checks (each prints PASS or FAIL; the exit code is 1 on any FAIL):
   leaks     public responses hold no IP address, file path, serial number or infrastructure field
             (FR-AUTH-006, SM-6); only signed-in Viewers and Admins see /api/v1/internal/*
   leaks also fails when the public Problems list holds the AWOS alarm count (OPEN-13, 2026-11-13), and when a
-            public response holds anything about calibrations (FR-REG-005, D:LAIK, 2026-12-23)
+            public response holds more about calibrations than calibrated or not (FR-REG-005, D:LAIK, 2026-12-23)
   access    with --public: through the public hostname too, internal and Admin routes never answer with
             data (their pages are only the empty app shell); with --admin-access, the Admin area must
             answer with the Cloudflare Access login (decision D4, optional)
@@ -60,7 +60,8 @@ INFRA_KEYS = {
     "file_name",
     "probe_method",
 }
-# Calibration dates, status, certificates and laik operasi: signed-in users only (D:LAIK)
+# Calibration dates, status, certificates and laik operasi: signed-in users only (D:LAIK). The public sees only
+# "calibrated": true, false or null (no record).
 CALIBRATION_KEYS = {"due_soon_days", "next_due", "validated_on", "certificate", "laik"}
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # Viewer and Admin. Alarm messages can name the station's equipment and network: never for the public (OPEN-13).
@@ -291,7 +292,12 @@ def leaks_in(doc: Any) -> list[str]:
                 found.append(f"field {where}")
             if k == "code" and value == "alarms_active":  # not even the alarm count (OPEN-13, 2026-11-13)
                 found.append(f"AWOS alarm count in {where}")
-            if k in CALIBRATION_KEYS or "calibration" in k or (k == "code" and value == "calibration_overdue"):
+            if (
+                k in CALIBRATION_KEYS
+                or "calibration" in k
+                or (k == "code" and value == "calibration_overdue")
+                or (k == "calibrated" and value not in (True, False, None))
+            ):
                 found.append(f"calibration information in {where}")
         elif isinstance(value, str):
             if IPV4.search(value):

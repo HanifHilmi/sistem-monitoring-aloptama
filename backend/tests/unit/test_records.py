@@ -10,8 +10,10 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from simola.records import (
+    LAIK_STATES,
     RecordError,
     add_months,
+    calibrated,
     calibration_status,
     check_calibration,
     check_installed,
@@ -247,3 +249,14 @@ def test_an_import_file_names_only_known_fields_and_blank_means_empty() -> None:
     ):
         with pytest.raises(ValueError):
             ImportDoc.model_validate_json(bad)
+
+
+def test_the_public_only_learns_whether_a_component_is_calibrated() -> None:
+    """D:LAIK, v2.16: the same rule as laik operasi, without the reason; None says there is no record."""
+    assert {s: calibrated(s) for s in LAIK_STATES} == {
+        "laik": True,
+        "process": True,
+        "tidak_laik": False,
+        "overdue": False,
+        "none": None,
+    }

@@ -140,18 +140,34 @@ test.describe('Records and calibration', () => {
     await expect(d.getByRole('button', { name: t('calibration.save') })).toBeDisabled()
   })
 
-  test('the public sees nothing about calibrations (D:LAIK)', async ({ page, t, lang }) => {
+  test('the public sees whether a component is calibrated, without dates or more (D:LAIK)', async ({
+    page,
+    t,
+    lang,
+  }) => {
     const words = lang === 'id' ? /kalibrasi|laik operasi/i : /calibrat|fit for operation/i
-    for (const path of ['/', BOARD, site('22')]) {
+    for (const path of ['/', BOARD]) {
       await page.goto(path)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
       await expect(page.locator('.animate-pulse')).toHaveCount(0)
       await expect(page.locator('main')).not.toContainText(words)
     }
-    const cel = page.getByRole('region', { name: 'Ceilometer' })
+    await page.goto(site('22'))
+    const chips = page.getByTestId('calibrated-chip')
+    await expect(chips).toHaveCount(7) // six sensors and the DCP
+    await expect(page.getByTestId('calibration-chip')).toHaveCount(0)
+    const cel = page.getByRole('region', { name: 'Ceilometer' }) // its calibration is overdue: not said
+    await expect(cel.getByTestId('calibrated-chip')).toHaveText(new RegExp(`${t('calibration.public.no')}$`))
+    const baro = page.getByRole('region', { name: 'Barometer' })
+    await expect(baro.getByTestId('calibrated-chip')).toHaveText(
+      new RegExp(`${t('calibration.public.yes')}$`),
+    )
     await cel.getByRole('button', { name: t('records.details') }).click()
-    await expect(cel.getByTestId('sensor-details')).toBeVisible()
-    await expect(cel).not.toContainText(words)
+    const details = cel.getByTestId('sensor-details')
+    await expect(details).toBeVisible()
+    await expect(details).not.toContainText(words)
+    const answer = await page.evaluate(async () => (await fetch('/api/v1/systems/WIDN-CAT3/assets')).text())
+    expect(answer).not.toMatch(/calibration|next_due|validated_on|certificate|laik|due_soon/)
     const problems = page.getByRole('button', { name: t('problems.open') }).first()
     await problems.click()
     await expect(page.getByRole('dialog')).toBeVisible()
@@ -166,6 +182,7 @@ test.describe('Records and calibration', () => {
     await page.goto(site('22'))
     let cel = page.getByRole('region', { name: 'Ceilometer' })
     await expect(cel.getByTestId('calibration-chip')).toHaveCount(0) // signed-in users only (D:LAIK)
+    await expect(cel.getByTestId('calibrated-chip')).toBeVisible()
     await cel.getByRole('button', { name: t('records.details') }).click()
     await expect(cel.getByTestId('sensor-details')).toBeVisible()
     await expect(cel.getByTestId('sensor-parts')).toContainText('CL31')

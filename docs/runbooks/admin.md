@@ -122,8 +122,9 @@ rename it (*Edit*) to the unit that carries that serial number, and add the othe
 
 ## Calibration and laik operasi (Admin → Calibration, or a component's Calibration tab)
 
-Everything on this page is for signed-in users: the public sees no calibration date, status, certificate, count
-or overdue item (PRD v2.15, D:LAIK).
+Everything on this page is for signed-in users. The public only sees, on the site pages, whether each component is
+calibrated: *calibrated* when it counts as laik operasi (below), *not calibrated* when it does not, or that there is
+no record; never a date, a certificate or the reason (PRD v2.16, D:LAIK).
 
 Every component is calibrated, DCPs and loggers included. A record holds the date (UTC, not in the future),
 performed by, certificate number, the date the certificate was validated, **the result written on the certificate

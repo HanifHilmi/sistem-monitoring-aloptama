@@ -803,6 +803,8 @@ export interface Assets {
     site: string
     type: string
     meta: ComponentMeta
+    /** for everyone: calibrated or not, by the rule of laik operasi; null without a record (D:LAIK) */
+    calibrated: boolean | null
     /** signed-in users only (D:LAIK) */
     calibration?: CalibrationSummary
     /** R3.7: installed parts (serial and part numbers for signed-in users only) */

@@ -173,11 +173,13 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
             "id": old.json()["id"],
         }
         assert (await _asset(viewer, "04:ATRH"))["calibration"]["status"] == "overdue"
-        # The public answers hold nothing about calibrations, not even the setting (D:LAIK).
+        # The public only learns whether a component is calibrated, without a date or the setting (D:LAIK).
         assert await _overdue(visitor) == []
         public = (await visitor.get(f"{SYS}/assets")).json()
         assert public.keys() == {"station", "sites", "components"}
-        assert all(c.keys() == {"site", "type", "meta", "parts"} for c in public["components"])
+        assert all(c.keys() == {"site", "type", "meta", "parts", "calibrated"} for c in public["components"])
+        assert (await _asset(visitor, "04:ATRH"))["calibrated"] is False  # overdue
+        assert (await _asset(visitor, "04:BARO"))["calibrated"] is None  # no record
         assert await _overdue(viewer) == [
             {
                 "code": "calibration_overdue",
@@ -205,6 +207,7 @@ async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEn
         assert new.status_code == 201, new.text
         assert (await _ids(admin))["04:ATRH"]["calibration"]["status"] == "due_soon"
         assert (await _asset(viewer, "04:ATRH"))["calibration"]["days_left"] == 20
+        assert (await _asset(visitor, "04:ATRH"))["calibrated"] is True
         assert await _overdue(viewer) == []
 
         # A shorter window makes it OK; the setting takes whole days from 1 to 180 only.
@@ -397,6 +400,7 @@ async def test_results_and_several_components_at_once(engine: AsyncEngine, recor
             "n_tidak_laik": 1,
             "n_none": 14,
         }
+        assert (await _asset(viewer, "04:CEL"))["calibrated"] is False
         cel = (await _asset(viewer, "04:CEL"))["calibration"]
         assert (cel["result"], cel["state"], cel["laik"]) == ("tidak_laik", "tidak_laik", False)
         r = await admin.send("POST", "/api/v1/admin/calibrations/results", results)

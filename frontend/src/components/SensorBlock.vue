@@ -23,6 +23,7 @@ import { compassPoint } from '@/utils/weather'
 import DetectionList from './detections/DetectionList.vue'
 import FieldChart from './FieldChart.vue'
 import FlagList from './flags/FlagList.vue'
+import CalibratedChip from './records/CalibratedChip.vue'
 import CalibrationChip from './records/CalibrationChip.vue'
 import GustPanel from './sensors/GustPanel.vue'
 import LightningView from './sensors/LightningView.vue'
@@ -229,6 +230,7 @@ function stateShares(f: SeriesField) {
         >{{ t('detections.chipConfirmed', { n: confirmed }, confirmed) }}</span
       >
       <CalibrationChip v-if="record?.calibration" :calibration="record.calibration" />
+      <CalibratedChip v-else-if="record" :calibrated="record.calibrated" />
       <button
         v-if="record"
         type="button"

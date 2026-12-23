@@ -1225,6 +1225,11 @@
       "unknown": "No calibration on record",
       "tidakLaik": "Not fit"
     },
+    "public": {
+      "yes": "Calibrated",
+      "no": "Not calibrated",
+      "unknown": "No calibration on record"
+    },
     "status": {
       "overdue": "Overdue",
       "due_soon": "Due soon",

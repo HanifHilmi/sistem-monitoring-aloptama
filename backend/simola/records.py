@@ -2,7 +2,7 @@
 
 PRD FR-REG-004 (records; a sensor's parts with their own part and serial numbers, hidden from the public),
 FR-REG-005 (calibration history and, derived on read, a status: OK, due soon, overdue, unknown, and whether the
-component counts as laik operasi; for signed-in users only, D:LAIK), FR-AUD-003 (which changes moved a component's
+component counts as laik operasi; the public only sees calibrated or not, D:LAIK), FR-AUD-003 (which changes moved a component's
 figures). Neither parts nor calibrations change a figure.
 """
 
@@ -117,6 +117,12 @@ def laik_state(next_due: date | None, day: date, validated_on: date | None, resu
     if day > next_due:
         return "overdue"
     return "laik" if known else "process"
+
+
+def calibrated(state: str) -> bool | None:
+    """What the public may know of a component's calibration (D:LAIK, v2.16): whether it is calibrated, by the same
+    rule as laik operasi, or None without a record. Never a date, a certificate or the reason."""
+    return None if state == "none" else state in COUNTED
 
 
 def calibration_status(
@@ -357,13 +363,13 @@ async def part_row(conn: AsyncConnection, part_id: int, *, lock: bool = False) -
 async def assets(conn: AsyncConnection, system: System, *, full: bool, today: date) -> dict[str, Any]:
     """What the site pages show: the station, sites and sensors with their installed parts (FR-REG-004). For
     signed-in users (``full``) also part and serial numbers and all calibration information: the public answer
-    holds nothing about calibrations, not even that there is something to see (FR-REG-005, D:LAIK)."""
+    only says whether each component is calibrated, without dates or a reason (FR-REG-005, D:LAIK)."""
     comps = [(s, c) for s in system.sites for c in s.components]
     ids = [c.id for _, c in comps]
     metas = await component_meta(conn, ids)
     parts = await parts_of(conn, ids)
     window = await due_soon_days(conn) if full else 0
-    cal = await summaries(conn, ids, today, window) if full else {}
+    cal = await summaries(conn, ids, today, window)
     sites = await site_meta(conn, system)
     return {
         "station": await station_meta(conn, system),
@@ -374,6 +380,7 @@ async def assets(conn: AsyncConnection, system: System, *, full: bool, today: da
                 "type": c.type_code,
                 "meta": metas.get(c.id, {}),
                 "parts": [public_part(p, full=full) for p in parts[c.id]],
+                "calibrated": calibrated(cal[c.id]["state"]),
             }
             | ({"calibration": cal[c.id]} if full else {})
             for s, c in comps
