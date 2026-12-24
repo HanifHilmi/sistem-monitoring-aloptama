@@ -264,6 +264,16 @@ async def test_lost_minutes_and_alarms_of_each_component(engine: AsyncEngine, ad
                 text("SELECT system_id, id FROM site WHERE slug = '04' AND station_code = '04'")
             )
         ).one()
+        # other tests may have stored this day's figures: put aside, and back at the end
+        stored = "scope_type, scope_id, day, valid, expected, computed_at"
+        kept = [
+            dict(r)
+            for r in (
+                await conn.execute(
+                    text(f"DELETE FROM availability_daily WHERE day = :d RETURNING {stored}"), {"d": day}
+                )
+            ).mappings()
+        ]
         for scope, sid, minus in (
             ("sla", system, 40),
             *(("component", cid, lost.get(k, 0)) for k, cid in comps.items()),
@@ -334,5 +344,10 @@ async def test_lost_minutes_and_alarms_of_each_component(engine: AsyncEngine, ad
             for table, column in (("alarm_event", "name"), ("alarm_name", "name")):
                 await conn.execute(text(f"DELETE FROM {table} WHERE {column} LIKE 'evt\\_%'"))
             await conn.execute(text("DELETE FROM availability_daily WHERE day = :d"), {"d": day})
+            if kept:
+                await conn.execute(
+                    text(f"INSERT INTO availability_daily ({stored}) VALUES (:scope_type, :scope_id, :day, :valid, :expected, :computed_at)"),
+                    kept,
+                )  # fmt: skip
         for k in (key, reports):
             await admin.send("POST", f"{KEYS}/{k['id']}/revoke")
