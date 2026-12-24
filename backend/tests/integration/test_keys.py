@@ -1,4 +1,4 @@
-"""Keys of other applications against a real database (PRD v2.18, FR-INT-001/002, D:KEY)."""
+"""Keys of other applications against a real database (PRD v2.18, v2.21, FR-INT-001 to FR-INT-003, D:KEY, D:EVT)."""
 
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ pytestmark = pytest.mark.integration
 
 KEYS = "/api/v1/admin/keys"
 LAIK = "/api/integration/v1/laik"
+EVENTS = "/api/integration/v1/events"
 LATEST = "/api/v1/systems/WIDN-CAT3/reports/latest"
 
 
@@ -237,3 +238,101 @@ async def test_the_answer_holds_every_component_as_it_stood_on_the_day(
         await admin.send("DELETE", f"/api/v1/admin/calibrations/{cal.json()['id']}")
         await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
         await _drop_parts(engine, [solr["id"]])
+
+
+async def test_lost_minutes_and_alarms_of_each_component(engine: AsyncEngine, admin: Browser) -> None:
+    """FR-INT-003: the split of a day's lost minutes, and only the alarms placed on a component."""
+    comps = {
+        f"{c['site']}:{c['type']}": c["id"] for c in (await admin.get("/api/v1/admin/components")).json()
+    }
+    day = date(2026, 1, 10)
+    lost = {"04:DCP": 100, "04:CEL": 130, "04:ANEM": 100, "22:CEL": 5}
+    names = {"evt_cel": ("component", "CEL"), "evt_site": ("site", None), "evt_station": ("station", None)}
+    changes = [
+        # raised again without an end, then ended; an end after the asked days still counts
+        ("evt_cel", "2026-01-10 01:00Z", "warning", True, True, "Ceilometer 04 Dirty Window"),
+        ("evt_cel", "2026-01-10 02:00Z", "warning", True, True, "No answer from 192.0.2.7"),
+        ("evt_cel", "2026-01-10 02:05Z", "warning", True, False, "acknowledged"),
+        ("evt_cel", "2026-01-12 03:00Z", "warning", False, False, "Ceilometer 04 Dirty Window"),
+        ("evt_cel", "2026-01-13 04:00Z", "error", True, True, "Ceilometer 04 Dirty Window"),
+        ("evt_site", "2026-01-10 05:00Z", "error", True, True, "whole site"),
+        ("evt_station", "2026-01-10 06:00Z", "error", True, True, "whole station"),
+    ]
+    async with engine.begin() as conn:
+        system, site = (
+            await conn.execute(
+                text("SELECT system_id, id FROM site WHERE slug = '04' AND station_code = '04'")
+            )
+        ).one()
+        for scope, sid, minus in (
+            ("sla", system, 40),
+            *(("component", cid, lost.get(k, 0)) for k, cid in comps.items()),
+        ):
+            await conn.execute(
+                text("INSERT INTO availability_daily (scope_type, scope_id, day, valid, expected)"
+                     " VALUES (:t, :i, :d, :v, 1440)"),
+                {"t": scope, "i": sid, "d": day, "v": 1440 - minus},
+            )  # fmt: skip
+        for name, (kind, comp) in names.items():
+            await conn.execute(
+                text("INSERT INTO alarm_name (system_id, name, place_kind, site_id, component_type, source)"
+                     " VALUES (:s, :n, :k, :site, :c, 'seed')"),
+                {"s": system, "n": name, "k": kind, "site": None if kind == "station" else site, "c": comp},
+            )  # fmt: skip
+        for name, at, level, active, raised, message in changes:
+            await conn.execute(
+                text("INSERT INTO alarm_event (system_id, time, name, type, state, active, raised, message, cdp_ids)"
+                     " VALUES (:s, :t, :n, :l, 'pending', :a, :r, :m, '{1}')"),
+                {"s": system, "t": datetime.fromisoformat(at), "n": name, "l": level, "a": active, "r": raised,
+                 "m": message},
+            )  # fmt: skip
+    key, secret = await _make(admin, "Events app", "components")
+    reports, other = await _make(admin, "Events reports app", "reports")
+    try:
+        async with Browser() as app:
+            assert (await app.get(f"{EVENTS}?from={day}&to={day}")).json()["code"] == "invalid_key"
+            assert (await app.get(f"{EVENTS}?from={day}&to={day}", **_auth(other))).status_code == 403
+            for query, code in (
+                (f"from={day}&to={_today() + timedelta(days=1)}", "future_day"),
+                (f"from={day}&to={day - timedelta(days=1)}", "invalid_period"),
+                (f"from={day}&to={day + timedelta(days=31)}", "period_too_long"),
+            ):
+                r = await app.get(f"{EVENTS}?{query}", **_auth(secret))
+                assert (r.status_code, r.json()["code"]) == (422, code), query
+            r = await app.get(f"{EVENTS}?from={day}&to={day}", **_auth(secret))
+            assert r.status_code == 200, r.text
+            assert "192.0.2.7" not in r.text and "whole s" not in r.text
+            body = r.json()
+            assert (body["from"], body["to"]) == (str(day), str(day))
+            assert [(s["code"], s["has_alarms"]) for s in body["systems"]] == [
+                ("WIDN-CAT3", True),
+                ("WIDB-CAT1", True),
+                ("DIGI-AWS", False),
+            ]
+            widn = body["systems"][0]
+            assert (widn["history_from"], widn["counted_to"]) == ("2025-12-24", "2026-01-11T00:00:00Z")
+            split = {f"{d['site']}:{d['type']}": (d["lost_shared"], d["lost_own"]) for d in widn["days"]}
+            assert split == {"04:DCP": (40, 60), "04:CEL": (100, 30), "04:ANEM": (100, 0), "22:CEL": (0, 5)}
+            assert {(d["day"], d["expected"]) for d in widn["days"]} == {(str(day), 1440)}
+            assert [(a["raised"], a["text"], a["status"], a["ended"]) for a in widn["alarms"]] == [
+                ("2026-01-10T01:00:00Z", "Ceilometer 04 Dirty Window", "no_end_logged", None),
+                ("2026-01-10T02:00:00Z", None, "ended", "2026-01-12T03:00:00Z"),
+            ]
+            assert {(a["site"], a["type"], a["name"], a["level"]) for a in widn["alarms"]} == {
+                ("04", "CEL", "evt_cel", "warning")
+            }
+            r = await app.get(f"{EVENTS}?from=2026-01-13&to=2026-01-13", **_auth(secret))
+            [last] = r.json()["systems"][0]["alarms"]
+            assert (last["level"], last["status"], last["ended"]) == ("error", "no_end_logged", None)
+            # before the history: nothing is counted, and nothing is called lost
+            r = await app.get(f"{EVENTS}?from=2020-01-01&to=2020-01-31", **_auth(secret))
+            assert {(s["counted_to"], len(s["days"]), len(s["alarms"])) for s in r.json()["systems"]} == {
+                (None, 0, 0)
+            }
+    finally:
+        async with engine.begin() as conn:
+            for table, column in (("alarm_event", "name"), ("alarm_name", "name")):
+                await conn.execute(text(f"DELETE FROM {table} WHERE {column} LIKE 'evt\\_%'"))
+            await conn.execute(text("DELETE FROM availability_daily WHERE day = :d"), {"d": day})
+        for k in (key, reports):
+            await admin.send("POST", f"{KEYS}/{k['id']}/revoke")

@@ -134,7 +134,7 @@ ADMIN_ROUTES = (
 # Viewer routes that only take POST: the monthly PDF report (R3.5) draws a file and changes no data.
 VIEWER_POSTS = ("/api/v1/systems/{code}/exports/monthly-report",)
 # Read with an application key, only inside the server through Coolify's proxy: the web server answers 404.
-KEY_ROUTES = ("/api/integration/v1/laik",)
+KEY_ROUTES = ("/api/integration/v1/laik", "/api/integration/v1/events")
 AUTH_ROUTES = ("/api/v1/auth/me", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/password")
 # Every state-changing route the API may publish; a new one fails the check until it is reviewed here.
 KNOWN_WRITES = {
@@ -463,7 +463,7 @@ def check_keys(base: str) -> None:
     day = datetime.now(UTC).date().isoformat()
     for path in KEY_ROUTES:
         for headers in ({}, wrong):
-            status, h, _ = http("GET", f"{base}{path}?on={day}", headers)
+            status, h, _ = http("GET", f"{base}{path}?on={day}&from={day}&to={day}", headers)
             shown = "with a wrong key" if headers else "without a key"
             report(
                 status == 404 or by_access(status, h), "keys", f"GET {path} {shown} -> {status} (not served here)"

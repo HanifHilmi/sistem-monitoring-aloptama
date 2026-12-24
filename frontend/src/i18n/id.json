@@ -642,7 +642,7 @@
     },
     "empty": {
       "title": "Belum ada kunci.",
-      "text": "Aplikasi lain butuh kunci untuk membaca kalibrasi, metadata, dan laporan terbaru."
+      "text": "Aplikasi lain butuh kunci untuk membaca data komponen dan laporan terbaru."
     },
     "lastUsed": "Terakhir dipakai",
     "never": "Belum pernah",
@@ -652,10 +652,10 @@
     "way": "Jalur",
     "scope": {
       "components": {
-        "title": "Kalibrasi dan metadata komponen",
-        "short": "kalibrasi dan metadata komponen",
-        "flow": "kalibrasi dan metadata",
-        "text": "Tanggal kalibrasi, masa berlaku, hasil sertifikat, laik operasi, jenis sensor, nomor seri dan nomor part, untuk semua sistem.",
+        "title": "Data komponen",
+        "short": "data komponen (kalibrasi, metadata, menit hilang, alarm)",
+        "flow": "kalibrasi, metadata, menit hilang, alarm",
+        "text": "Tanggal kalibrasi, masa berlaku, hasil sertifikat, laik operasi, jenis sensor, nomor seri dan nomor part. Juga menit hilang per hari dan alarm AWOS tiap komponen. Untuk semua sistem.",
         "from": "Hanya dari dalam server ini.",
         "way": "Di dalam server",
         "wayNote": "tidak lewat internet"

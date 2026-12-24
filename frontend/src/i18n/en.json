@@ -642,7 +642,7 @@
     },
     "empty": {
       "title": "No keys yet.",
-      "text": "Other applications need a key to read calibrations, metadata and the latest reports."
+      "text": "Other applications need a key to read component data and the latest reports."
     },
     "lastUsed": "Last used",
     "never": "Never",
@@ -652,10 +652,10 @@
     "way": "Way in",
     "scope": {
       "components": {
-        "title": "Component calibrations and metadata",
-        "short": "component calibrations and metadata",
-        "flow": "calibrations and metadata",
-        "text": "Calibration date, validity, certificate result, fit for operation, sensor type, serial and part numbers, for every system.",
+        "title": "Component data",
+        "short": "component data (calibrations, metadata, lost minutes, alarms)",
+        "flow": "calibrations, metadata, lost minutes, alarms",
+        "text": "Calibration date, validity, certificate result, fit for operation, sensor type, serial and part numbers. Also each component's lost minutes per day and AWOS alarms. For every system.",
         "from": "Only from inside this server.",
         "way": "Inside the server",
         "wayNote": "not over the internet"

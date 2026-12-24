@@ -1,10 +1,11 @@
-# Runbook: other applications that read SIMOLA (PRD v2.18, FR-INT)
+# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, FR-INT)
 
 An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). A key reads one thing:
 
 | A key for | Reads | Way in |
 |---|---|---|
-| Component calibrations and metadata | `GET /api/integration/v1/laik?on=<UTC day>` | only inside the server, through Coolify's proxy |
+| Component data: calibrations and metadata | `GET /api/integration/v1/laik?on=<UTC day>` | only inside the server, through Coolify's proxy |
+| (the same key) lost minutes and AWOS alarms | `GET /api/integration/v1/events?from=<UTC day>&to=<UTC day>`, at most 31 days | the same |
 | The latest reports | `GET /api/v1/systems/<system>/reports/latest` | SIMOLA's public address |
 
 Both send the key as `Authorization: Bearer <key>`.
@@ -46,6 +47,7 @@ The application's address for SIMOLA is `http://<SIMOLA_APPS_HOST>`. It must rea
 | 401 `invalid_key` | no key, a wrong one, or one that was turned off |
 | 403 `key_not_allowed` | the key is for the other thing |
 | 422 `future_day` | a day after today (UTC) was asked for |
+| 422 `invalid_period`, `period_too_long` | `from` is after `to`, or more than 31 days |
 | 403 from the proxy, without a code | called from outside Docker's range, such as the station LAN |
 | 404 from the proxy | wrong name, or the labels don't match (above) |
 | 404 from the web server | `/api/integration/` was asked for at the public address |

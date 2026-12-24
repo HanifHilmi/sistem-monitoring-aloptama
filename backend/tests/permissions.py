@@ -62,11 +62,12 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("PATCH", "/api/v1/admin/users/{user_id}"): "admin",
     ("POST", "/api/v1/admin/users/{user_id}/reset-password"): "admin",
     ("GET", "/api/v1/admin/audit"): "admin",
-    # Keys of other applications (FR-INT-001), and what they read inside the server (FR-INT-002)
+    # Keys of other applications (FR-INT-001), and what they read inside the server (FR-INT-002, FR-INT-003)
     ("GET", "/api/v1/admin/keys"): "admin",
     ("POST", "/api/v1/admin/keys"): "admin",
     ("POST", "/api/v1/admin/keys/{key_id}/revoke"): "admin",
     ("GET", "/api/integration/v1/laik"): "key",
+    ("GET", "/api/integration/v1/events"): "key",
     ("GET", "/api/v1/admin/jobs"): "admin",
     ("POST", "/api/v1/admin/jobs"): "admin",
     ("GET", "/api/v1/admin/jobs/{job_id}"): "admin",
