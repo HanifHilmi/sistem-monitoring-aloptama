@@ -1,7 +1,8 @@
 # SIMOLA design: data-quality checks (FR-DQ revision)
 
 **Status:** D1–D8 decided by the Product Owner, 2026-12-21. PRD v2.11 and the screens approved from mockups the same day, and built that day
-(migration 0018). The rule review of §1 finished on 2026-12-22: the agreed values are in §10.
+(migration 0018). The rule review of §1 finished on 2026-12-22: the agreed values are in §10. D9 (turning them on together) was
+decided on 2026-12-24, PRD v2.19.
 **Source:** PRD v2.10 §7.5 (FR-DQ-001…008). Facts in §2 and §3 come from read-only queries of production's database
 and from SIMOLA's own rule code run over one year of WIDN's minutes (24 Dec 2025, where the data starts, to 21 Dec 2026).
 
@@ -158,6 +159,7 @@ minutes.
 | D6 | Spatial | **Minute differences are suspects** like other rules. **Drift is a warning only** (on Health and in the Problems panel, with the offset and since when), not a suspect: a confirmed drift would take months out of the figures, and a slowly drifting sensor still measures, it needs calibrating. Refined 2026-12-21: minute mode on temperature, humidity, dew point and QNH (first idea 3 °C / 15 points / 4 °C / 1 hPa held 15 minutes: 16 events in the year, 12 at Runway 04's humidity and dew point); drift on QNH, temperature and humidity, a daily average beyond a limit on 3 days running (first idea 0.3 hPa, 1 °C, 8 points: in the year only Runway 04's QNH, 18 Jul to 5 Oct 2026, which ends at the calibration; the warning also takes 3 days within the limit to end, or it would have switched off and on again on 22–26 Jul, when the offset sat at 0.29–0.31 hPa); the warning is Minor, like *Calibration overdue*, and names the last calibration of the sensor. Fields all three sites get wrong at once (12 Jul) are left to range and spike. *Decided 2026-12-21: as refined.* |
 | D7 | Error | Changed 2026-12-21 after checking the alarms' durations (§3.5) and the pairs (§3.4); the first draft made a component suspect while an *Error* alarm was active, and added four consistency pairs. **(a) Alarms are evidence, not suspects:** the review queue shows the sensor's alarms raised during a suspect or in the hour before it; an alarm in the history can open the flag form with its sensor and start filled in, and the Admin sets the end. FR-ALM-004 stays (no acknowledging or annotating). **(b) No consistency check:** the pairs never fail for more than 3 minutes in a row, and they miss AWS Digi's real fault. This narrows check 7 of D1. *Decided 2026-12-21: as changed.* |
 | D8 | Order | **Build all of it, then finish the review** with the full set, sensor by sensor, the new checks' values from a backtest. In order: (1) the PRD revision and the screen mockups, for approval; (2) the build and its tests; (3) commit, staging, production, each on its own approval, none on 30–31 Dec; (4) the backtest of the new checks and the rule review from step 1. New rules arrive switched off, so the release changes no figure. *Decided 2026-12-21: as proposed.* |
+| D9 | Turning on the agreed rules (2026-12-24) | **One button per station** on the rules page instead of 67 separate saves: count over the whole history first, show it on a check sheet, then turn on the ticked sensors with one check of the history. The two rules that are on with older limits (18 and 29 of §10) get their agreed ones with it. A rule an Admin saved after the agreement is left alone. Counted on production's data on 2026-12-24: 139 suspects on 20 days at WIDN (869 minutes of mandatory fields at most) and one open QNH suspect withdrawn; 2 suspects at Tambelan. *Decided 2026-12-24 from the mockup: as drawn.* |
 
 ## 6. What gets built (sketch)
 
@@ -252,8 +254,8 @@ Also tested:
 The Product Owner went through all eight sensors, one step at a time, and closed each step the same day. The values
 are for production, which has this version since 2026-12-22. `#` is the rule's number in production; 34 to 42 were
 added there that day with `simola propose-rules`. **Bold** differs from the proposal.
-[rules/WIDN-CAT3.json](rules/WIDN-CAT3.json) holds the values for `simola import-rules`; they were loaded on production on 2026-12-23,
-except 18 and 29, which are on and are changed in the screens.
+[WIDN-CAT3.json](../../backend/simola/dq/agreed_rules/WIDN-CAT3.json) holds the values for `simola import-rules`; they were loaded on production on 2026-12-23,
+except 18 and 29, which are on and get their limits when the agreed rules are turned on together (D9).
 
 | Sensor | Field | # | Check | Agreed | Proposed |
 |---|---|---|---|---|---|
@@ -319,7 +321,7 @@ ceilometers disagree on cloud or no cloud in 18 % of minutes, so comparing them 
 ## 11. The agreed rules for WIDB, Tambelan (2026-12-23)
 
 **Status:** the Product Owner went through all five sensors, one step at a time, and closed each step on 2026-12-23 with the values
-below. They are on staging and production since that day, all switched off until an Admin turns them on. [rules/WIDB-CAT1.json](rules/WIDB-CAT1.json) holds
+below. They are on staging and production since that day, all switched off until an Admin turns them on. [WIDB-CAT1.json](../../backend/simola/dq/agreed_rules/WIDB-CAT1.json) holds
 them for `simola import-rules`.
 
 **Method:** all of WIDB's minutes from 1 May 2025 to 22 Dec 2026 (about 835,000 per field, 597 days with data), read-only, run

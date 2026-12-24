@@ -177,24 +177,26 @@ function advance(j: Job, now: number) {
         ? `reprocessed ${days} day(s)`
         : j.type === 'detect'
           ? `checked ${days} day(s)`
-          : `recomputed ${days} day(s)`
+          : j.type === 'count_rules'
+            ? 'counted; nothing changed'
+            : `recomputed ${days} day(s)`
   }
 }
 
 function enqueue(
   s: State,
-  type: 'reprocess' | 'recompute' | 'detect',
+  type: 'reprocess' | 'recompute' | 'detect' | 'count_rules',
   from: string,
   to: string,
   by: string,
   now: number,
-  sources?: JobSource[],
+  extra: Partial<JobRow['params']> = {},
 ): Job {
   const days = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
   const j: Job = {
     id: Math.max(0, ...s.jobs.map((x) => x.id)) + 1,
     type,
-    params: { system: SYSTEM.code, from, to, ...(sources ? { sources } : {}) },
+    params: { system: SYSTEM.code, from, to, ...extra },
     status: 'queued',
     progress: 0,
     message: null,
@@ -203,7 +205,11 @@ function enqueue(
     started_at: null,
     finished_at: null,
     log: '',
-    span: Math.min(90_000, 4_000 + days * (type === 'reprocess' ? 300 : type === 'detect' ? 40 : 80)),
+    // a detection run of the agreed rules, or their count, is short here: the tests wait for it
+    span:
+      type === 'count_rules' || extra.rule_ids
+        ? 5_000
+        : Math.min(90_000, 4_000 + days * (type === 'reprocess' ? 300 : type === 'detect' ? 40 : 80)),
   }
   s.jobs.push(j)
   return j
@@ -236,17 +242,30 @@ export function enqueueRecompute(from: string, to: string, user: string, now: nu
 
 /** Queues a job: a recompute after a flag or decision, a detection run after a rule change (R2.4). */
 export function enqueueJob(
-  type: 'recompute' | 'detect',
+  type: 'recompute' | 'detect' | 'count_rules',
   from: string,
   to: string,
   user: string,
   now: number,
+  extra?: Partial<JobRow['params']>,
 ): JobRow {
   const s = load(now)
   s.jobs.forEach((j) => advance(j, now))
-  const j = enqueue(s, type, from, to, user, now)
+  const j = enqueue(s, type, from, to, user, now, extra)
   save(s)
   return row(j)
+}
+
+/** A job as it stands now, and only while it is waiting or running. */
+export function jobRow(id: number, now: number): JobRow | null {
+  const j = load(now).jobs.find((x) => x.id === id)
+  if (!j) return null
+  advance(j, now)
+  return row(j)
+}
+export function runningJob(id: number, now: number): JobRow | null {
+  const j = jobRow(id, now)
+  return j && (j.status === 'queued' || j.status === 'running') ? j : null
 }
 
 /** Days whose figures are still being recalculated: queued and running recompute jobs. */
@@ -300,7 +319,7 @@ export function adminRoute(
             String(b.to),
             user,
             now,
-            type === 'reprocess' ? sources : undefined,
+            type === 'reprocess' && sources ? { sources } : {},
           ),
         ),
         201,

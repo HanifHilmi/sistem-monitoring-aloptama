@@ -92,6 +92,9 @@ audit log itself stays Admin-only.
 |  | `POST /api/v1/admin/rules` | Admin |
 |  | `PUT /api/v1/admin/rules/{rule_id}` | Admin |
 |  | `DELETE /api/v1/admin/rules/{rule_id}` | Admin |
+|  | `GET /api/v1/admin/rules/agreed` | Admin |
+|  | `POST /api/v1/admin/rules/agreed/count` | Admin |
+|  | `POST /api/v1/admin/rules/agreed/turn-on` | Admin |
 | Edit registry, metadata, calibration records, alarm mapping | `GET /api/v1/admin/components` | Admin |
 |  | `PATCH /api/v1/admin/components/{component_id}` | Admin |
 |  | `GET /api/v1/admin/station` | Admin |

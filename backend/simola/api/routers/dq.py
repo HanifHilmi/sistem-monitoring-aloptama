@@ -25,7 +25,7 @@ from simola.api.security import client_ip, csrf, principal, require_admin
 from simola.auth import audit
 from simola.auth.sessions import Principal
 from simola.core.db import connection, get_engine
-from simola.dq import detect, drift, history, store
+from simola.dq import agreed, detect, drift, history, store
 from simola.dq import rules as R
 from simola.registry import Component, System
 
@@ -36,6 +36,7 @@ admin_router = APIRouter(
 
 MAX_LIST_SPAN = timedelta(days=366)
 DRY_RUN_DAYS = 30
+COUNT_HOLDS = timedelta(hours=1)  # a count of the agreed rules is asked again after this
 
 DETECTION_SELECT = """
     SELECT d.id, d.rule_id, d.rule_version, d.component_id, d.field_code, d.type, d.params, d.start_at, d.end_at,
@@ -214,29 +215,12 @@ async def _counts(conn: AsyncConnection) -> dict[int, tuple[int, int]]:
 
 
 async def _enqueue_detect(
-    conn: AsyncConnection, system: System, by: str, rule_ids: list[int]
+    conn: AsyncConnection, system: System, by: str, rule_ids: list[int], extra: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """A detection run over the whole history (FR-DQ-003: on a rule change, default full history)."""
-    params: dict[str, Any] = {
-        "system": system.code,
-        "from": system.coverage_start.date().isoformat(),
-        "to": _today().isoformat(),
-    }
-    params |= {"rule_id": rule_ids[0]} if len(rule_ids) == 1 else {"rule_ids": rule_ids}
-    row = (
-        (
-            await conn.execute(
-                text(
-                    f"INSERT INTO job (type, params, created_by) VALUES ('detect', CAST(:p AS jsonb), :by) "
-                    f"RETURNING {JOB_COLUMNS}"
-                ),
-                {"p": json.dumps(params), "by": by},
-            )
-        )
-        .mappings()
-        .one()
-    )
-    return _job(row)
+    which = {"rule_id": rule_ids[0]} if len(rule_ids) == 1 else {"rule_ids": rule_ids}
+    first = system.coverage_start.date()
+    return await _enqueue(conn, "detect", system.code, first, _today(), by, {**which, **(extra or {})})
 
 
 @admin_router.get("/rules")
@@ -360,6 +344,137 @@ async def dry_run(
         "overlapping": overlapping,
         "overlapping_types": sorted(overlap_types),
     }
+
+
+# ------------------------------------------------------------------------------------------ the agreed rules
+class AgreedCountBody(BaseModel):
+    system: str = DEFAULT_SYSTEM
+
+
+class AgreedOnBody(BaseModel):
+    system: str = DEFAULT_SYSTEM
+    component_types: list[str] = Field(min_length=1, max_length=40)
+    key: str = Field(max_length=40)  # of the count the Admin looked at
+
+
+async def _last_job(conn: AsyncConnection, where: str, params: dict[str, Any]) -> dict[str, Any] | None:
+    row = (
+        (
+            await conn.execute(
+                text(f"SELECT {JOB_COLUMNS}, result FROM job WHERE {where} ORDER BY id DESC LIMIT 1"), params
+            )
+        )
+        .mappings()
+        .first()
+    )
+    return _job(row) if row else None
+
+
+async def _agreed_view(conn: AsyncConnection, sy: System) -> dict[str, Any] | None:
+    """The station's agreed rules beside the stored ones, the newest count of them when it still holds, and the
+    detection run that follows turning them on while it goes. None for a station without a list."""
+    doc = agreed.document(sy.code)
+    if doc is None:
+        return None
+    rules = await detect.load_rules(conn, sy)
+    key = agreed.fingerprint(doc, rules)
+    count = await _last_job(
+        conn,
+        "type = 'count_rules' AND params->>'system' = :s AND params->>'key' = :k",
+        {"s": sy.code, "k": key},
+    )
+    result = _json(count.pop("result")) if count else None
+    if count and count["status"] == "done" and datetime.now(UTC) - count["finished_at"] > COUNT_HOLDS:
+        count = result = None  # days of data have come in since, or may have: count again
+    run = await _last_job(
+        conn,
+        "type = 'detect' AND params->>'system' = :s AND params->>'agreed' = 'true' "
+        "AND status IN ('queued', 'running')",
+        {"s": sy.code},
+    )
+    if run:
+        run.pop("result")
+    return {
+        "system": sy.code,
+        "agreed_on": doc.agreed_on,
+        "from": sy.coverage_start.date(),
+        "to": _today(),
+        "key": key,
+        "rules": [
+            {
+                "component_type": i.component_type,
+                "field": i.field,
+                "site": store.slug(sy, i.site_id),
+                "type": i.type,
+                "params": i.params,
+                "action": i.action,
+                "old": i.old.params if i.old and i.old.params != i.params else None,
+            }
+            for i in agreed.review(sy, doc, rules)
+        ],
+        "count": count,
+        "result": result,
+        "run": run,
+    }
+
+
+@admin_router.get("/rules/agreed")
+async def agreed_rules(system: str = DEFAULT_SYSTEM) -> dict[str, Any] | None:
+    async with get_engine().connect() as conn:
+        return await _agreed_view(conn, await _system(conn, system))
+
+
+@admin_router.post("/rules/agreed/count", status_code=201)
+async def count_agreed_rules(
+    body: AgreedCountBody, admin: Principal = Depends(require_admin)
+) -> dict[str, Any]:
+    """Asks for a count of what the waiting rules would raise (FR-DQ-010); it changes nothing. A count that is
+    going on, or still holds, is not asked for twice."""
+    async with get_engine().begin() as conn:
+        sy = await _system(conn, body.system)
+        view = await _agreed_view(conn, sy)
+        if view is None or not any(r["action"] in ("on", "limit") for r in view["rules"]):
+            raise ApiError(409, "nothing_waiting", "no agreed rule of this station is waiting")
+        if not view["count"] or view["count"]["status"] not in ("queued", "running", "done"):
+            view["count"] = await _enqueue(
+                conn, "count_rules", sy.code, view["from"], view["to"], admin.username, {"key": view["key"]}
+            )
+    return view
+
+
+@admin_router.post("/rules/agreed/turn-on")
+async def turn_on_agreed_rules(
+    body: AgreedOnBody, request: Request, admin: Principal = Depends(require_admin)
+) -> dict[str, Any]:
+    """Turns on the waiting rules of these sensors, all or none, each a new version under the Admin's name, and
+    starts one detection run over the whole history (FR-DQ-010)."""
+    async with get_engine().begin() as conn:
+        sy = await _system(conn, body.system)
+        if agreed.document(sy.code) is None:
+            raise ApiError(409, "nothing_waiting", "no agreed rule of this station is waiting")
+        counted = await conn.scalar(
+            text(
+                "SELECT 1 FROM job WHERE type = 'count_rules' AND status = 'done' AND params->>'key' = :k LIMIT 1"
+            ),
+            {"k": body.key},
+        )
+        if not counted:
+            raise ApiError(409, "not_counted", "count what these rules would raise first")
+        try:
+            ids, withdrawn = await agreed.turn_on(
+                conn,
+                sy,
+                body.component_types,
+                body.key,
+                actor=admin.username,
+                source_ip=client_ip(request),
+            )
+        except agreed.RulesChanged as exc:
+            raise ApiError(409, "rules_changed", "a rule changed after the count: count again") from exc
+        if not ids:
+            raise ApiError(409, "nothing_waiting", "none of these sensors has an agreed rule waiting")
+        job = await _enqueue_detect(conn, sy, admin.username, ids, {"agreed": True})
+    return {"rules": len(ids), "withdrawn": withdrawn, "job": job}
 
 
 async def _rule_or_404(conn: AsyncConnection, sy: System, rule_id: int) -> R.RuleRow:

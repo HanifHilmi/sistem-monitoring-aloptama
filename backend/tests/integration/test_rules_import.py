@@ -18,11 +18,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simola.cli import _cmd_import_rules
+from simola.dq.agreed import FILES
 from tests.integration.browser import Browser, _add_user
 
 pytestmark = pytest.mark.integration
 
-FILES = Path(__file__).parents[3] / "docs" / "design" / "rules"
 WIDB = {"system": "WIDB-CAT1"}
 RULES = "/api/v1/admin/rules"
 

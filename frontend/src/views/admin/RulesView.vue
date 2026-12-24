@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import type { Rule, SystemInfo } from '@/api/types'
+import AgreedRules from '@/components/detections/AgreedRules.vue'
 import RuleForm from '@/components/detections/RuleForm.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
@@ -14,7 +15,7 @@ import { ruleText } from '@/utils/rules'
 
 // Validity rules (FR-DQ-001/002): per field of a component type, optionally for one site. A rule only raises
 // suspects; nothing changes a figure until an Admin confirms (FR-DQ-004). Rules proposed from the history stay
-// off until approved (OPEN-08).
+// off until approved (OPEN-08): one by one, or a station's agreed ones together (FR-DQ-010).
 const { t, locale } = useI18n()
 const systemCode = useAdminSystem()
 const lc = computed(() => locale.value as Locale)
@@ -85,17 +86,16 @@ function done() {
       <p class="text-sm text-ink-2">{{ t('rules.subtitle') }}</p>
     </header>
 
-    <div
-      v-if="proposed"
-      class="flex flex-wrap items-center gap-3 rounded-lg border border-accent/40 bg-accent-soft px-4 py-3 text-sm"
-      data-testid="proposed-banner"
-    >
-      <span class="min-w-0 flex-1">{{ t('rules.proposedBanner', { n: proposed }, proposed) }}</span>
-      <label class="flex items-center gap-2 text-xs text-ink-2">
-        <input v-model="onlyProposed" type="checkbox" class="h-4 w-4 accent-[var(--s-accent)]" />
-        {{ t('rules.onlyProposed') }}
-      </label>
-    </div>
+    <AgreedRules
+      v-if="info"
+      :info="info"
+      :rules="loader.data.value"
+      :refresh="() => loader.load({ silent: true })"
+    />
+    <label v-if="proposed" class="flex items-center gap-2 text-xs text-ink-2">
+      <input v-model="onlyProposed" type="checkbox" class="h-4 w-4 accent-[var(--s-accent)]" />
+      {{ t('rules.onlyProposed') }}
+    </label>
 
     <p v-if="loader.error.value" class="text-sm text-warn" role="alert">{{ t('common.error') }}</p>
     <div

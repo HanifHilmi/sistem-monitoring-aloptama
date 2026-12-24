@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
 
 import pytest
@@ -14,10 +13,10 @@ from pydantic import ValidationError
 
 from simola.cli import build_parser
 from simola.dq import rules as R
+from simola.dq.agreed import FILES
 from simola.dq.rules_import import RulesDoc, RulesRefused, Step, counts, plan, report
 from simola.registry import Component, MetricField, Site, System
 
-FILES = Path(__file__).parents[3] / "docs" / "design" / "rules"
 T0 = datetime(2026, 12, 1, tzinfo=UTC)
 FIELDS: dict[str, tuple[str, ...]] = {
     "DCP": (),

@@ -111,6 +111,9 @@ ADMIN_ROUTES = (
     "/api/v1/admin/rules/dry-run",
     "/api/v1/admin/rules/{rule_id}",
     "/api/v1/admin/rules/{rule_id}/versions",
+    "/api/v1/admin/rules/agreed",  # a station's agreed rules, counted and turned on together (FR-DQ-010)
+    "/api/v1/admin/rules/agreed/count",
+    "/api/v1/admin/rules/agreed/turn-on",
     "/api/v1/admin/detections",
     "/api/v1/admin/detections/decide",
     "/api/v1/admin/station",
@@ -154,6 +157,8 @@ KNOWN_WRITES = {
     "POST /api/v1/admin/rules",
     "PUT /api/v1/admin/rules/{rule_id}",
     "DELETE /api/v1/admin/rules/{rule_id}",
+    "POST /api/v1/admin/rules/agreed/count",
+    "POST /api/v1/admin/rules/agreed/turn-on",
     "POST /api/v1/admin/detections/decide",
     "PUT /api/v1/admin/station",
     "PUT /api/v1/admin/sites/{slug}",

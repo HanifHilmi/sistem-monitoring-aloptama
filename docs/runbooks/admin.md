@@ -26,6 +26,8 @@ SIMOLA is built to monitor several systems; AWOS CAT. III is the only one in it 
 |---|---|---|
 | Reprocess from CDP files | Reads both CDPs' files again for the chosen UTC days. *1-minute data* replaces the stored minutes and recomputes the figures; *alarms* and *reports* add any alarm row or report line not stored yet and change no figure. All are ticked by default | After a share outage or a corrected file; once after R3.2 is deployed, *reports* only, from 24 December 2025 to today, to load the report history |
 | Recompute figures | Recomputes the daily figures from the stored minutes, without reading files | After a rule change (queued automatically) |
+| Run validity rules | Checks the whole history with the rules that changed and raises their suspects; changes no figure | After a validity rule is turned on or changed (queued automatically) |
+| Count suspects of the agreed rules | Counts what a station's agreed rules would raise; changes nothing | *Check and turn on* on the rules page |
 
 - Jobs run on the system chosen at the top of the Admin menu; the list shows that system's jobs (and any job that
   belongs to no system).
@@ -259,11 +261,22 @@ have no rules. Missing data itself needs no rule: it always counts.
   kinds a field doesn't have yet. The rules page shows them in blue. Open one: the history box shows the usual range, the extremes, the
   longest unchanged run and the largest minute-to-minute change; the dry run shows what it would have raised over
   the last 30 days. Adjust, then tick *Approve and turn on*.
+- **Turning on the agreed rules together** (AWOS CAT.III and AWOS CAT.I; FR-DQ-010): the bar above the list says how
+  many agreed rules are still off, and how many are on with an older limit. *Check and turn on* does it in two steps:
+  1. **Count:** a job goes through the whole history, one to two minutes, and changes nothing. You may close the page.
+  2. **Check sheet:** how many suspects come, on which days, per sensor and per rule, and how many minutes would become
+     unavailable if you confirmed them all. Untick a sensor to leave it out; it stays in the bar for later. *Approve
+     and turn on* saves all ticked rules at once, under your name, and checks the history in one job. After that the
+     suspects are in the review queue.
+  - A rule an Admin saved **after** the agreement, on or off, is left alone and not offered again.
+  - A count holds for an hour, and only while no rule changes. After that SIMOLA counts again.
+  - Turning off stays one rule at a time.
 - **Loading agreed values:** `simola import-rules <file.json> --actor <name> [--dry-run]` (in the worker container; `-` reads
   standard input) fills in a list of rules, so nobody has to type them in. The agreed lists are in
-  [docs/design/rules](../design/rules/): one file per station, and each names its own station.
+  [backend/simola/dq/agreed_rules](../../backend/simola/dq/agreed_rules/): one file per station, and each names its own station and the
+  day it was agreed (`agreed_on`). They ship with SIMOLA, so *Check and turn on* needs no import first.
   - It never turns a rule on. Rules it adds are off and shown as proposed; rules it changes stay off. Approve and turn them on in
-    the screens.
+    the screens, one by one or together.
   - A rule that is **on** is left alone, and the command says which values the file has for it. Change it in the screens.
   - Rules the file doesn't name stay as they are, and a second run changes nothing.
   - Everything is checked first; one wrong entry stops the import and nothing is written. `--dry-run` only lists what would

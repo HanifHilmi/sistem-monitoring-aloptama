@@ -119,10 +119,7 @@ async def run(
                 continue
             for f in checked_fields(system, comp):
                 here = [r for r in R.effective(all_rules, comp.type_code, site.id, f) if r.type != "spatial"]
-                chosen = [r for r in here if only is None or r.id in only]
-                if any(r.type in _EVENT_TYPES for r in chosen):
-                    chosen = [r for r in here if r in chosen or r.type in _EVENT_TYPES]
-                if chosen:
+                if chosen := together(here, only):
                     await _run_field(conn, system, comp, f, chosen, (a_m, b_m), result)
     if result.decided_changed:
         await sync_invalid(conn, system)
@@ -130,6 +127,49 @@ async def run(
 
 
 _EVENT_TYPES = ("step", "spike")
+
+
+async def field_hits(
+    conn: AsyncConnection,
+    system: System,
+    comp: Component,
+    field_code: str,
+    chosen: list[R.RuleRow],
+    window: tuple[int, int],
+) -> tuple[list[tuple[R.RuleRow, list[R.Hit]]], list[R.Hit]]:
+    """What the rules that check one field at one site find in the window: each rule's hits, and the field's spikes.
+    A count of rules that are not on yet asks the same (dq/agreed.py)."""
+    a_m, b_m = window
+    lb = max(R.lookback(r.type, r.params) for r in chosen)
+    start, end = at(a_m - lb), at(b_m)
+    minutes, values = await field_values(conn, system, comp.site_id, field_code, start, end)
+    spike = next((r for r in chosen if r.type == "spike"), None)
+    spikes = R.apply("spike", spike.params, minutes, values) if spike else []
+    out = []
+    for rule in chosen:
+        if rule.type == "spike":
+            hits = spikes
+        else:
+            other = rule.params.get("with")
+            second = (
+                await field_values(conn, system, comp.site_id, str(other), start, end)
+                if other in comp.fields
+                else None
+            )
+            hits = R.apply(rule.type, rule.params, minutes, values, second)
+        if rule.type == "step":
+            hits = R.without_spikes(hits, spikes, int(rule.params.get("window", 1)))
+        out.append((rule, [h for h in hits if R.is_new(rule.type, h, a_m)]))
+    return out, spikes
+
+
+def together(here: list[R.RuleRow], only: set[int] | None) -> list[R.RuleRow]:
+    """The rules to run of the ones that check a field: all, or ``only`` these. The step and the spike rule of a
+    field always go together."""
+    chosen = [r for r in here if only is None or r.id in only]
+    if any(r.type in _EVENT_TYPES for r in chosen):
+        chosen = [r for r in here if r in chosen or r.type in _EVENT_TYPES]
+    return chosen
 
 
 async def _run_field(
@@ -144,24 +184,8 @@ async def _run_field(
     """One field at one site under the rules that check it there."""
     a_m, b_m = window
     lb = max(R.lookback(r.type, r.params) for r in chosen)
-    start, end = at(a_m - lb), at(b_m)
-    minutes, values = await field_values(conn, system, comp.site_id, field_code, start, end)
-    spike = next((r for r in chosen if r.type == "spike"), None)
-    spikes = R.apply("spike", spike.params, minutes, values) if spike else []
-    for rule in chosen:
-        if rule.type == "spike":
-            hits = spikes
-        else:
-            other = rule.params.get("with")
-            second = (
-                await field_values(conn, system, comp.site_id, str(other), start, end)
-                if other in comp.fields
-                else None
-            )
-            hits = R.apply(rule.type, rule.params, minutes, values, second)
-        if rule.type == "step":
-            hits = R.without_spikes(hits, spikes, int(rule.params.get("window", 1)))
-        hits = [h for h in hits if R.is_new(rule.type, h, a_m)]
+    found, spikes = await field_hits(conn, system, comp, field_code, chosen, window)
+    for rule, hits in found:
         await _store(conn, rule, comp, field_code, hits, window, lb, result)
         if rule.type == "step" and spikes:
             await _drop_spiked_steps(conn, rule, comp, spikes, (a_m - lb, b_m), result)

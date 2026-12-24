@@ -7,7 +7,7 @@
                {"component_type": "BARO", "field": "QNH", "type": "stuck", "params": {"minutes": 180}}, ...]}
 
 - It never turns a rule on: a rule it adds is off and proposed, and a rule it changes stays off. Approving and
-  turning on is an Admin's decision, in the screens (OPEN-08).
+  turning on is an Admin's decision, in the screens (OPEN-08, dq/agreed.py).
 - A rule that is on is left alone, also when the file has other values: changing it would withdraw its open
   suspects and check the whole history again. The report names it.
 - Rules the file doesn't name stay as they are. A second run of the same file changes nothing.
@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -43,6 +44,7 @@ class RulesDoc(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     system: str = Field(max_length=40)
+    agreed_on: date | None = None  # the day the Product Owner agreed the values (FR-DQ-010)
     note: str | None = Field(None, max_length=500)
     rules: list[RuleEntry] = Field(min_length=1)
 

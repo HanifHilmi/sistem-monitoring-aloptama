@@ -1,4 +1,5 @@
-"""Persistent jobs (FR-ING-010, FR-ADM-002): reprocess and recompute. Claimed with SKIP LOCKED."""
+"""Persistent jobs (FR-ING-010, FR-ADM-002): reprocess, fetch, recompute, detection runs and rule counts. Claimed
+with SKIP LOCKED."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simola.core.timeutil import DAY, day_start, iter_days
-from simola.dq import detect
+from simola.dq import agreed, detect
 from simola.ingestion.cat3 import Cat3Ingestor
 from simola.ingestion.digi import DigiIngestor, history_message
 from simola.kpi.engine import recompute_days
@@ -274,6 +275,25 @@ async def run_detect(ctx: JobContext, engine: AsyncEngine, system: System, param
     return f"checked {len(days)} day(s); {found}"
 
 
+async def run_count_rules(
+    ctx: JobContext, engine: AsyncEngine, system: System, params: dict[str, Any]
+) -> str:
+    """What the station's waiting agreed rules would raise (FR-DQ-010). It goes through the days as run_detect does
+    and changes nothing; the check sheet reads the stored result."""
+    days = _days(params)
+    result = await agreed.count(
+        engine, system, month_chunks(days[0], days[-1]), str(params["key"]), ctx.progress
+    )
+    async with engine.begin() as conn:
+        await conn.execute(
+            text("UPDATE job SET result = CAST(:r AS jsonb) WHERE id = :id"),
+            {"r": json.dumps(result), "id": ctx.job_id},
+        )
+    rules = [r for s in result["sensors"] for r in s["rules"]]
+    suspects = sum(r["suspects"] for r in rules)
+    return f"counted {len(rules)} rule(s) over {len(days)} day(s): {suspects} suspect(s); nothing changed"
+
+
 async def run_recompute(ctx: JobContext, engine: AsyncEngine, system: System, params: dict[str, Any]) -> str:
     days = _days(params)
     stored = 0
@@ -306,6 +326,10 @@ async def execute(
             async with engine.connect() as conn:
                 system = await load_system(conn, params["system"]) or ingestor.system
             message = await run_detect(ctx, engine, system, params)
+        elif job["type"] == "count_rules":
+            async with engine.connect() as conn:
+                system = await load_system(conn, params["system"]) or ingestor.system
+            message = await run_count_rules(ctx, engine, system, params)
         else:
             raise ValueError(f"unsupported job type {job['type']}")
         await ctx.finish("done", message)

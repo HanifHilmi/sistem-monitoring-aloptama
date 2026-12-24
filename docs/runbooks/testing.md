@@ -32,8 +32,8 @@ Against a deployed site, tests that need a session sign in with `SIMOLA_E2E_USER
 Viewer account made for testing; they are skipped without it). The session cookie is Secure, so the test browser
 treats the container's plain-http address as secure (`playwright.config.ts`).
 
-The flag, detection and records tests (`e2e/flags.spec.ts`, `e2e/detections.spec.ts`, `e2e/records.spec.ts`)
-change data, so they run on sample data only and are skipped against a deployed site: staging must not get test
+The flag, detection, agreed-rules and records tests (`e2e/flags.spec.ts`, `e2e/detections.spec.ts`,
+`e2e/agreed-rules.spec.ts`, `e2e/records.spec.ts`) change data, so they run on sample data only and are skipped against a deployed site: staging must not get test
 flags, decisions or calibrations from a test run (see [admin.md](admin.md)). On a deployed site, U5 is checked by
 the backend's integration test (`tests/integration/test_records.py`, in CI) and by hand.
 

@@ -90,6 +90,10 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("POST", "/api/v1/admin/rules"): "admin",
     ("PUT", "/api/v1/admin/rules/{rule_id}"): "admin",
     ("DELETE", "/api/v1/admin/rules/{rule_id}"): "admin",
+    # A station's agreed rules, counted and turned on together (FR-DQ-010)
+    ("GET", "/api/v1/admin/rules/agreed"): "admin",
+    ("POST", "/api/v1/admin/rules/agreed/count"): "admin",
+    ("POST", "/api/v1/admin/rules/agreed/turn-on"): "admin",
     ("GET", "/api/v1/admin/detections"): "admin",
     ("POST", "/api/v1/admin/detections/decide"): "admin",
     ("GET", "/api/v1/admin/station"): "admin",

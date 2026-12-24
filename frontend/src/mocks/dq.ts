@@ -14,6 +14,7 @@ import type {
 } from '@/api/types'
 import { currentUser, signedIn } from './accounts'
 import { enqueueJob, enqueueRecompute } from './admin'
+import { agreedRoute } from './agreed'
 import { sampleValues, SYSTEM } from './data'
 import { dqState, MANDATORY, saveDq, type StoredDetection, type StoredRule } from './dqStore'
 
@@ -483,6 +484,8 @@ export function dqRoute(
       r.synced = true
       saveDq()
     }
+  const agreed = agreedRoute(path, method, q, b, user, now)
+  if (agreed) return agreed
   if (path === '/admin/rules' && method === 'GET')
     return json(
       st.rules

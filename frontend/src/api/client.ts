@@ -1,4 +1,5 @@
 import type {
+  AgreedRules,
   ActiveAlarms,
   DailyValuesResponse,
   DataQualitySummary,
@@ -316,6 +317,15 @@ export const api = {
   createRule: (draft: RuleDraft) => send<RuleChange>('POST', '/admin/rules', draft),
   updateRule: (id: number, draft: RuleDraft) => send<RuleChange>('PUT', `/admin/rules/${id}`, draft),
   deleteRule: (id: number) => send<{ deleted: number }>('DELETE', `/admin/rules/${id}`),
+  // A station's agreed rules, counted and turned on together (FR-DQ-010); null for a station without a list
+  agreedRules: (system: string) => get<AgreedRules | null>('/admin/rules/agreed', { system }),
+  countAgreedRules: (system: string) => send<AgreedRules>('POST', '/admin/rules/agreed/count', { system }),
+  turnOnAgreedRules: (system: string, componentTypes: string[], key: string) =>
+    send<{ rules: number; withdrawn: number; job: JobRow }>('POST', '/admin/rules/agreed/turn-on', {
+      system,
+      component_types: componentTypes,
+      key,
+    }),
 
   // Records and calibration (R2.5)
   station: (system: string) => get<StationMeta>('/admin/station', { system }),

@@ -564,13 +564,21 @@ export interface AuditFilter {
 
 // ---------------------------------------------------------------- admin operations (R2.2, FR-ADM-002/003, FR-REG-003/006)
 
-export type JobType = 'reprocess' | 'recompute' | 'import_legacy' | 'detect'
+export type JobType = 'reprocess' | 'recompute' | 'import_legacy' | 'detect' | 'fetch' | 'count_rules'
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed' | 'cancelled' | 'interrupted'
 
 export interface JobRow {
   id: number
   type: JobType
-  params: { system?: string; from?: string; to?: string; sources?: JobSource[] }
+  params: {
+    system?: string
+    from?: string
+    to?: string
+    sources?: JobSource[]
+    /** detect only: the rules it checks */
+    rule_id?: number
+    rule_ids?: number[]
+  }
   status: JobStatus
   progress: number
   message: string | null
@@ -986,6 +994,47 @@ export interface RuleDraft {
   type: RuleType
   params: RuleParams
   enabled: boolean
+}
+
+/** One rule of a station's agreed list beside the stored one (FR-DQ-010). */
+export interface AgreedRule {
+  component_type: string
+  field: string
+  site: string | null
+  type: RuleType
+  params: RuleParams
+  /** on: to turn on; limit: on already, gets the agreed value; none: on with it; kept: an Admin's later decision */
+  action: 'on' | 'limit' | 'none' | 'kept'
+  /** the values it has now, when they differ */
+  old: RuleParams | null
+}
+
+/** What the waiting rules would raise over the history, sensor by sensor. */
+export interface AgreedCount {
+  from: string
+  to: string
+  sensors: {
+    component_type: string
+    rules: { field: string; type: RuleType; site: string | null; suspects: number; withdrawn: number }[]
+    /** suspects by the UTC day they start on */
+    days: [string, number][]
+    /** unavailable if every suspect were confirmed */
+    minutes: number
+  }[]
+}
+
+export interface AgreedRules {
+  system: string
+  agreed_on: string
+  from: string
+  to: string
+  /** names the state of the rules; a count holds for one */
+  key: string
+  rules: AgreedRule[]
+  count: JobRow | null
+  result: AgreedCount | null
+  /** the detection run after turning them on, while it goes */
+  run: JobRow | null
 }
 
 /** What the history says about a field (OPEN-08), and the starting values proposed from it. */

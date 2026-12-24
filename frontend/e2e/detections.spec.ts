@@ -43,7 +43,7 @@ test.describe('Review queue and rules', () => {
   test('a proposed rule shows its history and a dry run before it is approved', async ({ page, t }) => {
     await page.goto('/login?next=/admin/rules')
     await signIn(page, t)
-    await expect(page.getByTestId('proposed-banner')).toBeVisible()
+    await expect(page.getByTestId('agreed-banner')).toBeVisible()
     await page
       .getByTestId('rule-chip')
       .filter({ hasText: t('rules.state.proposed') })

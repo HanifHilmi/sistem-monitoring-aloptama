@@ -1,5 +1,6 @@
 {
   "system": "WIDN-CAT3",
+  "agreed_on": "2026-12-22",
   "note": "Agreed with the Product Owner on 2026-12-22 (docs/design/dq-checks.md, section 10).",
   "rules": [
     {"component_type": "ANEM", "field": "WD", "type": "range", "params": {"min": 0, "max": 360}},
