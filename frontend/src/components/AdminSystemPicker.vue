@@ -23,7 +23,7 @@ const TONE = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' } as const
 const tone = computed(() => live.toneFor(admin.system))
 
 function choose(code: string, close: () => void) {
-  admin.system = code
+  admin.choose(code)
   close()
 }
 </script>

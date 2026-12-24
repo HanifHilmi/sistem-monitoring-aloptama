@@ -5,12 +5,14 @@ import { RouterLink } from 'vue-router'
 import type { Detection, FieldInfo } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { formatDuration, formatRange } from '@/utils/flags'
+import { adminPath } from '@/utils/paths'
 import { evidenceText, markedFields, ruleText } from '@/utils/rules'
 import { formatUtc } from '@/utils/time'
 
 // Detections touching a chart window or a day (FR-DQ-007): confirmed ones for everyone; suspect and rejected ones
 // reach signed-in users only (the API leaves them out for the public). Admins get a link to the review queue.
 const props = defineProps<{
+  systemCode: string
   detections: Detection[]
   fields: Record<string, FieldInfo>
   canReview?: boolean
@@ -63,7 +65,7 @@ const withUnit = (d: Detection) => props.fields[d.params.with ?? '']?.unit ?? nu
       </span>
       <RouterLink
         v-if="canReview"
-        :to="`/admin/review?status=${d.status}&id=${d.id}`"
+        :to="adminPath(systemCode, 'review', { status: d.status, id: d.id })"
         class="shrink-0 text-accent hover:underline"
         >{{ d.status === 'suspect' ? t('detections.review') : t('detections.open') }}</RouterLink
       >

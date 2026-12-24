@@ -7,18 +7,20 @@ figures in the background. Accounts and the audit log: [accounts.md](accounts.md
 
 ## Which system you are changing (top of the Admin menu)
 
-SIMOLA is built to monitor several systems; AWOS CAT. III is the only one in it so far (PRD FR-ADM-001, v1.6).
+SIMOLA monitors several systems: AWOS CAT. III, AWOS CAT.I (Tambelan) and AWS Digi (PRD FR-ADM-001).
 
 - **The system chooser** ("Sistem yang sedang diatur" / "System being edited") at the top of the Admin menu
-  shows the system the Admin pages change, with its live status dot. AWOS CAT.I, AWS Digi and AWS / ARG are listed
-  as *coming soon* and cannot be chosen yet.
+  shows the system the Admin pages change, with its live status dot. AWS / ARG is listed as *coming soon* and cannot
+  be chosen yet.
 - **Sections for that system**, in the box under the chooser: review queue, flags, validity rules, jobs (Data
   quality); registry and metadata, calibration, alarm mapping, mandatory fields (Station). Their pages start with a
   highlighted chip naming the system: "changes on this page apply to this system only".
 - **Sections for all of SIMOLA**, under *All systems*: settings, users, audit log and system health. Their pages
   start with a "SIMOLA" chip: "applies to every system in SIMOLA".
-- Once a second system is added, choosing it opens the same pages for that system; the server already takes the
-  system on every Admin request.
+- **Your browser remembers the choice** (PRD v2.20): opening or reloading an Admin page keeps the system you chose
+  last. Another browser or computer starts on AWOS CAT. III. Look at the chip when in doubt.
+- **Links open their own system:** a suspect, a flag or a job opened from a system's pages, or *waiting for review* in
+  the Problems list, opens the Admin page of that system, whatever was chosen before.
 
 ## Jobs (Admin → Jobs)
 

@@ -8,9 +8,16 @@ import { RouterLink } from 'vue-router'
 import type { MinuteInterval } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
+import { adminPath } from '@/utils/paths'
 import { duration } from '@/utils/weather'
 
-const props = defineProps<{ intervals: MinuteInterval[]; day: string; isAdmin: boolean; codes?: string }>()
+const props = defineProps<{
+  systemCode: string
+  intervals: MinuteInterval[]
+  day: string
+  isAdmin: boolean
+  codes?: string
+}>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 
@@ -197,14 +204,17 @@ const ariaOf = (iv: MinuteInterval) =>
             · {{ t(`rules.type.${d.type}`) }} {{ d.field }}
             <RouterLink
               v-if="isAdmin"
-              :to="`/admin/review?status=confirmed&id=${d.id}`"
+              :to="adminPath(systemCode, 'review', { status: 'confirmed', id: d.id })"
               class="num text-accent hover:underline"
               >#{{ d.id }}</RouterLink
             >
           </template>
           <template v-for="f in focus.flags ?? []" :key="f.id">
             · {{ t(`flags.reason.${f.reason}`) }}
-            <RouterLink v-if="isAdmin" :to="`/admin/flags?id=${f.id}`" class="num text-accent hover:underline"
+            <RouterLink
+              v-if="isAdmin"
+              :to="adminPath(systemCode, 'flags', { id: f.id })"
+              class="num text-accent hover:underline"
               >#{{ f.id }}</RouterLink
             >
           </template>

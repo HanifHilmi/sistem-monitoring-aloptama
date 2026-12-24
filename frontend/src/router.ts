@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { Role } from '@/api/types'
+import { useAdminStore } from '@/stores/admin'
 import { useAuthStore } from '@/stores/auth'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 import { boardPath, sitePath } from '@/utils/paths'
@@ -153,5 +154,11 @@ router.beforeEach(async (to) => {
   if (!need) return true
   if (!auth.me) return { name: 'login', query: { next: to.fullPath } }
   if (need === 'admin' && !auth.isAdmin) return { name: 'forbidden' }
+  // A link that names a system chooses it for the Admin area; the address goes on without it (FR-ADM-001).
+  if (to.path.startsWith('/admin') && to.query.system !== undefined) {
+    const { system, ...query } = to.query
+    if (typeof system === 'string') useAdminStore().choose(system)
+    return { path: to.path, query, hash: to.hash }
+  }
   return true
 })

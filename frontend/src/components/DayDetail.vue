@@ -372,11 +372,17 @@ reload()
 
       <section v-if="detections.length" :aria-label="t('day.detectionsTitle')">
         <h3 class="eyebrow mb-1.5">{{ t('day.detectionsTitle') }}</h3>
-        <DetectionList :detections="detections" :fields="fields ?? {}" :can-review="auth.isAdmin" />
+        <DetectionList
+          :system-code="systemCode"
+          :detections="detections"
+          :fields="fields ?? {}"
+          :can-review="auth.isAdmin"
+        />
       </section>
 
       <!-- the lost intervals as lanes on a 24-hour axis, one per cause (UX-013) -->
       <LostTimeLanes
+        :system-code="systemCode"
         :intervals="loader.data.value.intervals"
         :day="day"
         :is-admin="auth.isAdmin"

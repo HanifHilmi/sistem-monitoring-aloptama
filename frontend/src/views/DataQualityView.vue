@@ -11,6 +11,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 import { int, num } from '@/utils/format'
+import { adminPath } from '@/utils/paths'
 import { formatUtc } from '@/utils/time'
 
 // FR-DQ-008: what manual flags and confirmed detections cost a period, by sensor and by reason. Public; the number
@@ -122,7 +123,10 @@ const hours = (m: number) => (m >= 120 ? t('quality.hours', { h: num(m / 60, lc.
           <p class="num mt-1 text-2xl font-semibold">{{ int(summary.pending_suspects, lc) }}</p>
           <p class="text-xs text-ink-3">
             {{ t('quality.suspectsNote') }}
-            <RouterLink v-if="auth.isAdmin" to="/admin/review" class="text-accent hover:underline"
+            <RouterLink
+              v-if="auth.isAdmin"
+              :to="adminPath(code, 'review')"
+              class="text-accent hover:underline"
               >{{ t('quality.review') }} →</RouterLink
             >
           </p>

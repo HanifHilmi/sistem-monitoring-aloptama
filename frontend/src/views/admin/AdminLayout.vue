@@ -8,8 +8,8 @@ import { useAdminStore } from '@/stores/admin'
 import { useDisplayStore } from '@/stores/display'
 
 // Admin area (FR-ADM-001). Most sections belong to one monitored system, chosen at the top of the menu and named
-// above each of their pages; the last group is for all of SIMOLA. Only AWOS CAT. III is in SIMOLA so far: the
-// other systems are listed in the chooser as "coming soon".
+// above each of their pages; the last group is for all of SIMOLA. Systems still to come are listed in the chooser as
+// "coming soon".
 const { t, locale } = useI18n()
 const route = useRoute()
 const admin = useAdminStore()

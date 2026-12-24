@@ -8,6 +8,7 @@ import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { formatDays, formatRange } from '@/utils/flags'
+import { adminPath } from '@/utils/paths'
 import { formatUtc } from '@/utils/time'
 
 // Figure change trace (FR-AUD-003): the changes that moved a component's figures in a period, from the audit log:
@@ -61,9 +62,10 @@ function describe(e: TraceEvent): string {
 }
 function link(e: TraceEvent): string | null {
   if (!auth.isAdmin) return null
-  if (e.entity_type === 'flag') return `/admin/flags?id=${e.entity_id}`
-  if (e.entity_type === 'detection') return `/admin/review?status=${s(e.detail.status)}&id=${e.entity_id}`
-  if (e.entity_type === 'job') return '/admin/jobs'
+  if (e.entity_type === 'flag') return adminPath(props.systemCode, 'flags', { id: s(e.entity_id) })
+  if (e.entity_type === 'detection')
+    return adminPath(props.systemCode, 'review', { status: s(e.detail.status), id: s(e.entity_id) })
+  if (e.entity_type === 'job') return adminPath(props.systemCode, 'jobs')
   return null
 }
 </script>

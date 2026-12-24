@@ -151,7 +151,10 @@ async def test_u3_suspects_change_nothing_confirmed_ones_cost_exactly_their_minu
         assert "s" not in hidden["codes"]
         assert await _daily(engine, "04", "ATRH") == before
         problems = (await admin.get(f"{SYS}/problems")).json()["problems"]
-        assert any(p["code"] == "suspects_pending" and p["link"] == "/admin/review" for p in problems)
+        assert any(
+            p["code"] == "suspects_pending" and p["link"] == "/admin/review?system=WIDN-CAT3"
+            for p in problems
+        )
         assert not any(
             p["code"] == "suspects_pending" for p in (await visitor.get(f"{SYS}/problems")).json()["problems"]
         )

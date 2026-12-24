@@ -234,7 +234,7 @@ function route(url: URL, method: string, body: unknown): Response {
               {
                 code: 'suspects_pending',
                 severity: 'info',
-                link: isAdmin() ? '/admin/review' : '/systems/WIDN-CAT3',
+                link: isAdmin() ? '/admin/review?system=WIDN-CAT3' : '/systems/WIDN-CAT3',
                 params: { n: pendingSuspects() },
               },
             ]

@@ -301,7 +301,7 @@ export const api = {
 
   // Rules and detections (R2.4)
   rules: (system: string) => get<Rule[]>('/admin/rules', { system }),
-  ruleVersions: (id: number) => get<RuleVersion[]>(`/admin/rules/${id}/versions`),
+  ruleVersions: (system: string, id: number) => get<RuleVersion[]>(`/admin/rules/${id}/versions`, { system }),
   fieldHistory: (system: string, componentType: string, field: string) =>
     get<FieldHistory>('/admin/rules/history', { system, component_type: componentType, field }),
   dryRun: (draft: RuleDraft, ruleId?: number) =>
@@ -316,7 +316,8 @@ export const api = {
     }),
   createRule: (draft: RuleDraft) => send<RuleChange>('POST', '/admin/rules', draft),
   updateRule: (id: number, draft: RuleDraft) => send<RuleChange>('PUT', `/admin/rules/${id}`, draft),
-  deleteRule: (id: number) => send<{ deleted: number }>('DELETE', `/admin/rules/${id}`),
+  deleteRule: (system: string, id: number) =>
+    send<{ deleted: number }>('DELETE', `/admin/rules/${id}?system=${encodeURIComponent(system)}`),
   // A station's agreed rules, counted and turned on together (FR-DQ-010); null for a station without a list
   agreedRules: (system: string) => get<AgreedRules | null>('/admin/rules/agreed', { system }),
   countAgreedRules: (system: string) => send<AgreedRules>('POST', '/admin/rules/agreed/count', { system }),

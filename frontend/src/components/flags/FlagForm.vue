@@ -15,6 +15,7 @@ import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
 import { formatDays, formatDuration, fromInput, toInput } from '@/utils/flags'
+import { adminPath } from '@/utils/paths'
 import { formatUtc } from '@/utils/time'
 
 // Create or edit a manual flag (FR-DQ-006): components, a UTC range to the minute, a reason and a note. Before
@@ -195,7 +196,7 @@ const errorText = (code: string) =>
     </p>
     <p v-if="result.change.job" class="text-sm text-ink-2">
       {{ t('flags.form.recalc', { days: jobDays(result.change) }) }}
-      <RouterLink to="/admin/jobs" class="text-accent hover:underline">{{
+      <RouterLink :to="adminPath(system, 'jobs')" class="text-accent hover:underline">{{
         t('mandatory.jobLink', { id: result.change.job.id })
       }}</RouterLink>
     </p>

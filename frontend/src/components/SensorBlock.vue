@@ -471,7 +471,12 @@ function stateShares(f: SeriesField) {
           :aria-label="t('detections.inWindow')"
         >
           <h4 class="eyebrow mb-1.5">{{ t('detections.inWindow') }}</h4>
-          <DetectionList :detections="fieldDetections(f.code)" :fields="fields" :can-review="auth.isAdmin" />
+          <DetectionList
+            :system-code="systemCode"
+            :detections="fieldDetections(f.code)"
+            :fields="fields"
+            :can-review="auth.isAdmin"
+          />
         </section>
       </div>
     </div>

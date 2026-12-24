@@ -223,7 +223,9 @@ async def get_problems(
                 {
                     "code": "suspects_pending",
                     "severity": "info",
-                    "link": "/admin/review" if user.is_admin else f"/systems/{system.code}",
+                    "link": f"/admin/review?system={system.code}"
+                    if user.is_admin
+                    else f"/systems/{system.code}",
                     "params": {"n": n},
                 }
             )

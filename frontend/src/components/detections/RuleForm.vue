@@ -247,7 +247,7 @@ watch(
 onBeforeUnmount(() => clearTimeout(timer))
 
 // ---- versions, save --------------------------------------------------------------------------------------
-const versions = useLoader<RuleVersion[]>(() => api.ruleVersions(props.rule!.id))
+const versions = useLoader<RuleVersion[]>(() => api.ruleVersions(props.system, props.rule!.id))
 if (props.rule) void versions.load()
 const busy = ref(false)
 const error = ref<string | null>(null)
@@ -272,7 +272,7 @@ async function remove() {
   busy.value = true
   error.value = null
   try {
-    await api.deleteRule(props.rule.id)
+    await api.deleteRule(props.system, props.rule.id)
     emit('done', null)
   } catch (e) {
     error.value = e instanceof ApiProblem ? e.code : 'network_error'
