@@ -25,6 +25,7 @@ import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM } from '@/stores/live'
 import { changeLabel, placeLabel, stateLabel } from '@/utils/alarms'
 import { chartBase, token } from '@/utils/theme'
+import { decodeDays } from '@/utils/time'
 
 // AWOS alarms (FR-ALM-001…004, signed-in users): what the AWOS reported itself, from both CDPs' alarm files.
 // Shown as reported; SIMOLA never acknowledges or annotates an alarm.
@@ -78,8 +79,8 @@ function placeFromScope(v: string): { place: string; sensor: string } {
   return { place: v, sensor: '' }
 }
 const f = reactive({
-  from: dayBefore(29),
-  to: today,
+  // A link may name the days and the place, as LOGTEK's do (FR-ALM-002); otherwise the last 30 days, everywhere
+  ...(decodeDays(route.query.from, route.query.to, today) ?? { from: dayBefore(29), to: today }),
   type: '' as AlarmType | '',
   // Where: a site (then optionally one of its sensors), the station, or not assigned
   ...placeFromScope(typeof route.query.scope === 'string' ? route.query.scope : ''),
@@ -94,6 +95,11 @@ watch(
   () => f.place,
   () => (f.sensor = ''),
 )
+// The address follows the days and the place, so it can be passed on.
+watch([() => f.from, () => f.to, scope], () => {
+  const days = decodeDays(f.from, f.to, today)
+  if (days) void router.replace({ query: { ...route.query, ...days, scope: scope.value || undefined } })
+})
 const preset = (days: number) => Object.assign(f, { from: dayBefore(days - 1), to: today })
 const filter = computed<AlarmFilter>(() => ({
   from: `${f.from}T00:00:00Z`,

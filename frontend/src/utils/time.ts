@@ -106,6 +106,26 @@ export function decodePeriod(raw: unknown, fallback: Period): Period {
   return periodContaining(kind as Exclude<PeriodKind, 'custom'>, anchor)
 }
 
+/**
+ * The days a link asks for (UTC days, both included), ending today at the latest. Null when a page can't show them:
+ * not real days, the wrong way round, all after today, or more than `max` days.
+ */
+export function decodeDays(
+  from: unknown,
+  to: unknown,
+  today: string,
+  max = 366,
+): { from: string; to: string } | null {
+  const isDay = (v: unknown): v is string => {
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false
+    const d = new Date(`${v}T00:00:00Z`)
+    return !Number.isNaN(d.getTime()) && formatUtcDate(d) === v
+  }
+  if (!isDay(from) || !isDay(to) || from > to || from > today) return null
+  const last = to > today ? today : to
+  return (Date.parse(last) - Date.parse(from)) / DAY < max ? { from, to: last } : null
+}
+
 // ---- chart windows (FR-DSH-008) -------------------------------------------------------------
 export const WINDOW_PRESETS = ['1h', '3h', '6h', '12h', '24h', '3d', '7d', '31d'] as const
 export type WindowPreset = (typeof WINDOW_PRESETS)[number]

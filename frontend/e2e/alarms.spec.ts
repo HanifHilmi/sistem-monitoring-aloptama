@@ -42,6 +42,44 @@ test.describe('AWOS alarms', () => {
     await expectNoPageScroll(page)
   })
 
+  test('a link opens the history on its own days and sensor, and the address follows', async ({
+    page,
+    t,
+  }) => {
+    const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10)
+    const from = page.getByLabel(t('jobs.from'), { exact: true })
+    const to = page.getByLabel(t('jobs.to'), { exact: true })
+    const link = (a: string, b: string) => `${ALARMS}?tab=history&scope=component:22:DCP&from=${a}&to=${b}`
+
+    // yesterday the sample's DCP 22 dropped and came back; someone not signed in signs in first
+    await page.goto(link(day(1), day(1)))
+    await signIn(page, t)
+    await expect(from).toHaveValue(day(1))
+    await expect(to).toHaveValue(day(1))
+    await expect(page.getByTestId('alarm-place')).toHaveValue('site:22')
+    await expect(page.getByTestId('alarm-sensor')).toHaveValue('DCP')
+    const groups = page.getByTestId('alarm-history').locator(':scope > li')
+    await expect(groups).toHaveCount(1)
+    expect(await groups.locator(':scope > ol > li').count()).toBeGreaterThanOrEqual(2)
+
+    // other days and another place change the address, and it opens the same view again
+    await page
+      .getByRole('button', { name: t('alarms.filter.lastDays').split('|')[1]!.replace('{n}', '7').trim() })
+      .click()
+    await expect(page).toHaveURL(new RegExp(`from=${day(6)}&to=${day(0)}`))
+    await page.getByTestId('alarm-place').selectOption('site:04')
+    await expect(page).toHaveURL(/scope=site:04/)
+    await page.reload()
+    await expect(from).toHaveValue(day(6))
+    await expect(page.getByTestId('alarm-place')).toHaveValue('site:04')
+
+    // days that can't be shown: the last 30 days, as without a link
+    await page.goto(link('2026-02-30', '2026-03-02'))
+    await expect(from).toHaveValue(day(29))
+    await expect(to).toHaveValue(day(0))
+    await expectNoPageScroll(page)
+  })
+
   // OPEN-13, changed 2026-11-13: the public sees no alarms, not even how many are active.
   test('the public sees no alarms, not even how many; signed-in users see the count', async ({ page, t }) => {
     const words = t('problems.code.alarms_active').split('|')[1]!.replace('{n}', '').trim()

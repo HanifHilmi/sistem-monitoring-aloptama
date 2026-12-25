@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { decodePeriod, decodeWindow, encodePeriod, periodContaining, shiftPeriod } from './time'
+import { decodeDays, decodePeriod, decodeWindow, encodePeriod, periodContaining, shiftPeriod } from './time'
 
 const at = (iso: string) => new Date(iso)
 
@@ -38,6 +38,34 @@ describe('UTC periods (FR-KPI-002)', () => {
     const fb = periodContaining('month', at('2026-11-04T00:00:00Z'))
     expect(decodePeriod('custom:2026-11-04T00:00:00Z~2026-11-01T00:00:00Z', fb)).toBe(fb)
     expect(decodePeriod('nonsense', fb)).toBe(fb)
+  })
+})
+
+describe('the days a link asks for (FR-ALM-002)', () => {
+  const days = (from: unknown, to: unknown) => decodeDays(from, to, '2026-12-25')
+
+  it('takes both days, also when they are the same', () => {
+    expect(days('2026-09-11', '2026-09-13')).toEqual({ from: '2026-09-11', to: '2026-09-13' })
+    expect(days('2026-12-25', '2026-12-25')).toEqual({ from: '2026-12-25', to: '2026-12-25' })
+  })
+
+  it('ends today at the latest', () => {
+    expect(days('2026-12-20', '2026-12-31')).toEqual({ from: '2026-12-20', to: '2026-12-25' })
+    expect(days('2026-12-26', '2026-12-31')).toBeNull()
+  })
+
+  it('takes at most 366 days, as the alarm history does', () => {
+    expect(days('2025-12-25', '2026-12-25')).not.toBeNull()
+    expect(days('2025-12-24', '2026-12-25')).toBeNull()
+  })
+
+  it('refuses anything else', () => {
+    expect(days('2026-09-13', '2026-09-11')).toBeNull()
+    expect(days('2026-02-30', '2026-03-02')).toBeNull()
+    expect(days('2026-09-11T00:00:00Z', '2026-09-13')).toBeNull()
+    expect(days('2026-09-11', undefined)).toBeNull()
+    expect(days(['2026-09-11', '2026-09-12'], '2026-09-13')).toBeNull()
+    expect(days('', '')).toBeNull()
   })
 })
 
