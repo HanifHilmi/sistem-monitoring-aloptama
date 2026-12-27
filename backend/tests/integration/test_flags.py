@@ -6,6 +6,8 @@ appears, and removing the flag restores them. Every test removes its flags, so l
 
 from __future__ import annotations
 
+import csv
+import io
 from collections.abc import AsyncIterator
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
@@ -15,6 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simola.kpi.engine import recompute_days
+from simola.kpi.status import running_marks
 from tests.integration.browser import Browser, _add_user
 from tests.integration.test_admin_ops import _daily, _ingestor, run_queued
 
@@ -231,6 +234,95 @@ async def test_overlapping_flags_count_each_minute_once(engine: AsyncEngine, fla
         assert await _daily(engine, "04", "ATRH") == before
 
 
+async def _recount_the_day(engine: AsyncEngine) -> None:
+    """The day's figures as they are now. A running flag queues every day up to today; those have no data here, and
+    their stored figures would be in the way of other tests, so its job is put aside."""
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE job SET status = 'cancelled' WHERE status = 'queued'"))
+        await recompute_days(conn, (await _ingestor(engine)).system, [DAY], NOW)
+
+
+async def test_a_flag_without_an_end_runs_until_it_is_ended(engine: AsyncEngine, flagger: str) -> None:
+    """PRD v2.23 [D:MARK]: a sensor that stays broken loses every minute from the start on, until an Admin ends it."""
+    start = await _valid_hour(engine)
+    before = await _daily(engine, "04", "ATRH")
+    today = datetime.now(UTC).date().isoformat()
+    async with Browser() as admin, Browser() as visitor:
+        await admin.login(flagger)
+        atrh = (await _ids(admin))["04:ATRH"]
+        codes = (await _figures(visitor))["minutes"]["codes"]
+        after_start = codes[int((start - DAY_START).total_seconds()) // 60 :].count("v")
+        assert after_start > 60
+
+        preview = await admin.get(
+            "/api/v1/admin/flags/preview", params={"components": str(atrh), "from": iso(start)}
+        )
+        assert preview.status_code == 200, preview.text
+        assert preview.json()["components"][0]["lost"] >= after_start
+        assert preview.json()["days"] == {"from": DAY.isoformat(), "to": today}
+
+        draft = {
+            "component_ids": [atrh],
+            "start": iso(start),
+            "end": None,
+            "reason": "sensor_fault",
+            "note": "No spare part at the station.",
+        }
+        no_end = {k: v for k, v in draft.items() if k != "end"}
+        assert (await admin.send("POST", "/api/v1/admin/flags", no_end)).status_code == 422
+        created = await admin.send("POST", "/api/v1/admin/flags", draft)
+        assert created.status_code == 201, created.text
+        flag, job = created.json()["flag"], created.json()["job"]
+        assert flag["end"] is None and (job["params"]["from"], job["params"]["to"]) == (
+            DAY.isoformat(),
+            today,
+        )
+
+        await _recount_the_day(engine)
+        assert await _daily(engine, "04", "ATRH") == (before[0] - after_start, before[1])
+        figures = await _figures(visitor)
+        assert figures["minutes"]["codes"].count("g") == after_start
+        assert figures["outages"]["by_cause"]["flagged"] == after_start
+
+        # Everyone sees that it runs, and why, in a period after its start; not in one before it.
+        public = (await visitor.get(f"{SYS}/flags", params={**PERIOD, "scope": SCOPE})).json()
+        assert [(f["id"], f["end"], f["reason"]) for f in public] == [(flag["id"], None, "sensor_fault")]
+        assert "note" not in public[0]
+        later = {"from": "2026-11-04T00:00:00Z", "to": "2026-11-05T00:00:00Z", "scope": SCOPE}
+        assert [f["id"] for f in (await visitor.get(f"{SYS}/flags", params=later)).json()] == [flag["id"]]
+        earlier = {"from": "2026-11-02T00:00:00Z", "to": "2026-11-03T00:00:00Z", "scope": SCOPE}
+        assert (await visitor.get(f"{SYS}/flags", params=earlier)).json() == []
+        system = (await _ingestor(engine)).system
+        async with engine.connect() as conn:
+            assert await running_marks(conn, system) == {atrh: "sensor_fault"}
+
+        # The file: no end, its minutes up to now. The trace names it as well.
+        q = "from=2026-11-04T00:00:00Z&to=2026-11-05T00:00:00Z"
+        file = (await admin.get(f"{SYS}/exports/quality.csv?{q}")).content.decode("utf-8-sig")
+        row = next(r for r in csv.DictReader(io.StringIO(file)) if r["id"] == str(flag["id"]))
+        assert row["end_utc"] == "" and int(row["minutes"]) > 1440
+        trace = await admin.get(f"{SYS}/trace", params={**PERIOD, "scope": SCOPE})
+        mine = [e for e in trace.json() if e["entity_type"] == "flag" and e["entity_id"] == str(flag["id"])]
+        assert mine and mine[0]["detail"]["end"] is None
+
+        # Ended: the minutes from its end on count as before, and only the days from then on are recalculated.
+        end = start + timedelta(hours=1)
+        ended = await admin.send("PATCH", f"/api/v1/admin/flags/{flag['id']}", {**draft, "end": iso(end)})
+        assert ended.status_code == 200, ended.text
+        assert ended.json()["flag"]["end"] is not None
+        assert ended.json()["job"]["params"]["from"] == end.date().isoformat()
+        change = (await _audit(admin, "flag_updated"))[0]
+        assert change["before"] == {"end": None} and list(change["after"]) == ["end"]
+        await _recount_the_day(engine)
+        assert await _daily(engine, "04", "ATRH") == (before[0] - 60, before[1])
+        async with engine.connect() as conn:
+            assert await running_marks(conn, system) == {}
+
+        assert (await admin.send("DELETE", f"/api/v1/admin/flags/{flag['id']}")).status_code == 200
+        await _recount_the_day(engine)
+        assert await _daily(engine, "04", "ATRH") == before
+
+
 async def test_flags_that_are_refused(engine: AsyncEngine, flagger: str) -> None:
     async with Browser() as admin:
         await admin.login(flagger)
@@ -239,6 +331,7 @@ async def test_flags_that_are_refused(engine: AsyncEngine, flagger: str) -> None
         base = {"component_ids": [atrh], "reason": "other", "note": "Refusal test."}
         for change, code in (
             ({"start": iso(soon - timedelta(hours=1)), "end": iso(soon)}, "flag_in_future"),
+            ({"start": iso(soon), "end": None}, "flag_in_future"),
             ({"start": "2025-01-01T00:00:00Z", "end": "2025-01-01T01:00:00Z"}, "before_coverage"),
             ({"start": "2026-11-03T02:00:00Z", "end": "2026-11-03T01:00:00Z"}, "invalid_period"),
             ({"start": "2026-11-03T01:00:00Z", "end": "2026-11-03T02:00:00Z", "note": "x"}, "note_required"),

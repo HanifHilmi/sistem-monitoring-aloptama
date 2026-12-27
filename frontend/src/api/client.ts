@@ -292,7 +292,7 @@ export const api = {
       system: draft.system,
       components: draft.component_ids.join(','),
       from: draft.start,
-      to: draft.end,
+      to: draft.end ?? undefined,
       exclude,
     }),
   createFlag: (draft: FlagDraft) => send<FlagChange>('POST', '/admin/flags', draft),

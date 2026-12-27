@@ -296,7 +296,15 @@ def _between(first: date | None, last: date | None) -> list[date]:
 
 
 async def problems(conn: AsyncConnection, system: System) -> list[dict[str, Any]]:
-    """Problems panel, signed-in users: one minor item per sensor that is drifting (FR-DSH-010)."""
+    """Problems panel, signed-in users: one minor item per sensor that is drifting (FR-DSH-010).
+
+    A sensor under a flag that is still running has none: it is known to be broken, and with its minutes left out no
+    new day could end its last warning (PRD v2.23, D:MARK).
+    """
+    from simola.kpi.status import running_marks  # the live status reads the engine, which reads this module
+
+    marks = await running_marks(conn, system)
+    broken = {(s.code, c.type_code) for s in system.sites for c in s.components if c.id in marks}
     return [
         {
             "code": "sensor_drifting",
@@ -314,5 +322,5 @@ async def problems(conn: AsyncConnection, system: System) -> list[dict[str, Any]
         }
         for f in (await view(conn, system))["fields"]
         for s in f["sites"]
-        if s["drifting_since"] is not None
+        if s["drifting_since"] is not None and (s["site_code"], f["component"]) not in broken
     ]

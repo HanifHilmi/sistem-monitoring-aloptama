@@ -15,7 +15,7 @@ import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
-import { formatDuration, formatRange } from '@/utils/flags'
+import { formatDuration, formatRange, formatSince } from '@/utils/flags'
 import { figureLevel, int, LEVEL_TEXT, num, pct } from '@/utils/format'
 import { partModel, sortParts, usualParts } from '@/utils/parts'
 import type { ChartWindow } from '@/utils/time'
@@ -86,6 +86,8 @@ watch(
   { immediate: true },
 )
 const flags = computed(() => flagLoader.data.value ?? [])
+const runningFlag = computed(() => flags.value.find((f) => !f.end) ?? null)
+const otherFlags = computed(() => flags.value.filter((f) => f !== runningFlag.value))
 
 // ---- detections in the window (R2.4): confirmed for everyone, suspect and rejected for signed-in users ----
 const detLoader = useLoader<Detection[]>(() =>
@@ -209,13 +211,22 @@ function stateShares(f: SeriesField) {
       <span class="num text-[0.6875rem] text-ink-3">{{ component.type }}</span>
       <StatusPill :status="status" />
       <span
-        v-if="flags.length"
+        v-if="runningFlag"
         class="inline-flex items-center gap-1 rounded-full border border-flag/50 bg-flag/10 px-2 py-px text-[0.6875rem] text-flag"
-        :title="flags.map((f) => t(`flags.reason.${f.reason}`)).join(', ')"
+        data-testid="flag-running-chip"
+        ><span class="flag-hatch h-2 w-2 rounded-[1px]" aria-hidden="true" />{{
+          t(`flags.reason.${runningFlag.reason}`)
+        }}
+        {{ t('flags.since', { time: formatSince(runningFlag.start, lc) }) }}</span
+      >
+      <span
+        v-if="otherFlags.length"
+        class="inline-flex items-center gap-1 rounded-full border border-flag/50 bg-flag/10 px-2 py-px text-[0.6875rem] text-flag"
+        :title="otherFlags.map((f) => t(`flags.reason.${f.reason}`)).join(', ')"
         data-testid="flag-chip"
       >
         <span class="flag-hatch h-2 w-2 rounded-[1px]" aria-hidden="true" />
-        {{ t('flags.chip', { n: flags.length }, flags.length) }}
+        {{ t('flags.chip', { n: otherFlags.length }, otherFlags.length) }}
       </span>
       <span
         v-if="suspects"

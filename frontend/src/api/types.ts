@@ -101,7 +101,8 @@ export interface KpiResponse {
   pooled: Availability
 }
 
-export type ComponentStatus = 'valid' | 'field_missing' | 'no_data' | 'stale' | 'not_in_service' | 'unknown'
+export type ComponentStatus =
+  'valid' | 'field_missing' | 'no_data' | 'stale' | 'not_in_service' | 'unknown' | 'flagged'
 
 export interface StatusResponse {
   generated_at: string
@@ -136,7 +137,14 @@ export interface StatusResponse {
     no_data: boolean
     components_online: number
     components_total: number
-    components: { type: string; is_dcp: boolean; status: ComponentStatus; last_valid_minute: string | null }[]
+    components: {
+      type: string
+      is_dcp: boolean
+      status: ComponentStatus
+      last_valid_minute: string | null
+      /** status flagged: why, from the mark that is still running */
+      reason?: FlagReason
+    }[]
   }[]
   last_data_minute: string | null
 }
@@ -877,8 +885,8 @@ export interface FlagRef {
 /** A flag as charts and the minute view show it. Note and author are for signed-in users only. */
 export interface Flag extends FlagRef {
   start: string
-  /** exclusive */
-  end: string
+  /** exclusive; null while the mark is still running */
+  end: string | null
   components: { site: string; type: string }[]
   note?: string
   created_by?: string
@@ -901,7 +909,7 @@ export interface FlagDraft {
   system: string
   component_ids: number[]
   start: string
-  end: string
+  end: string | null
   reason: FlagReason
   note: string
 }

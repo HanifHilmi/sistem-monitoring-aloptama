@@ -16,7 +16,7 @@ import type {
   SystemSummary,
 } from '@/api/types'
 import { confirmedSpans, detectedValue, dqState, suspectSpans } from './dqStore'
-import { activeSpans, reasonOf } from './flagStore'
+import { activeSpans, reasonOf, runningOn } from './flagStore'
 import * as sensors from './sensors'
 
 const DAY = 86_400_000
@@ -610,6 +610,7 @@ export function outages(
 }
 
 export function status(now: number): StatusResponse {
+  const missing = (site: string, type: string) => site === '04' && type === 'PWX'
   const last = new Date(Math.floor(now / 60_000) * 60_000 - 2 * 60_000).toISOString()
   return {
     generated_at: new Date(now).toISOString(),
@@ -634,13 +635,15 @@ export function status(now: number): StatusResponse {
       slug: s.slug,
       last_data_minute: last,
       no_data: false,
-      components_online: s.components.length - (s.slug === '04' ? 1 : 0),
+      components_online: s.components.filter((c) => !missing(s.slug, c.type) && !runningOn(s.slug, c.type))
+        .length,
       components_total: s.components.length,
       components: s.components.map((c) => ({
         type: c.type,
         is_dcp: c.is_dcp,
-        status: s.slug === '04' && c.type === 'PWX' ? 'field_missing' : 'valid',
+        status: runningOn(s.slug, c.type) ? 'flagged' : missing(s.slug, c.type) ? 'field_missing' : 'valid',
         last_valid_minute: last,
+        ...(runningOn(s.slug, c.type) ? { reason: runningOn(s.slug, c.type)!.reason } : {}),
       })),
     })),
     last_data_minute: last,

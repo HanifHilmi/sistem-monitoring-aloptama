@@ -116,6 +116,12 @@ const sites = computed(() =>
 )
 const valid = computed(() => sites.value.reduce((n, s) => n + (s.online ?? 0), 0))
 const total = computed(() => sites.value.reduce((n, s) => n + s.total, 0))
+/** sensors under a mark that is still running: known faults, not new problems */
+const marked = computed(() =>
+  sites.value.reduce((n, s) => n + s.components.filter((c) => c.status === 'flagged').length, 0),
+)
+const newlyLost = (s: { online: number | null; total: number; components: { status: string }[] }) =>
+  s.online !== null && s.online + s.components.filter((c) => c.status === 'flagged').length < s.total
 
 // UX-002: colour and a sign, never colour alone.
 const CHIP: Record<ComponentStatus, { tone: string; sign: string }> = {
@@ -125,7 +131,10 @@ const CHIP: Record<ComponentStatus, { tone: string; sign: string }> = {
   no_data: { tone: 'bg-bad/15 text-bad font-medium', sign: '×' },
   not_in_service: { tone: 'bg-sunken text-ink-3', sign: '–' },
   unknown: { tone: 'bg-sunken text-ink-3', sign: '?' },
+  flagged: { tone: 'bg-flag/15 text-flag font-medium', sign: '⚑' },
 }
+const chipText = (c: { status: ComponentStatus; reason?: string }) =>
+  c.status === 'flagged' && c.reason ? t(`flags.reason.${c.reason}`) : t(`status.${c.status}`)
 const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink-3' } as const
 </script>
 
@@ -150,6 +159,12 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
           ? t('overview.problems', { n: problems.length }, problems.length)
           : `✓ ${t('overview.normal')}`
       }}</span>
+      <span
+        v-if="marked"
+        class="rounded-full bg-flag/12 px-2.5 py-0.5 text-xs font-medium text-flag"
+        data-testid="system-marked"
+        >⚑ {{ t('overview.marked', { n: marked }, marked) }}</span
+      >
       <RouterLink
         :to="boardPath(summary.code)"
         class="ml-auto rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90"
@@ -326,7 +341,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
             :key="s.slug"
             :to="sitePath(summary.code, s.slug)"
             class="flex min-w-0 flex-col gap-1.5 rounded-md border px-2.5 py-2 hover:bg-sunken/60"
-            :class="s.online !== null && s.online < s.total ? 'border-warn/70' : 'border-line'"
+            :class="newlyLost(s) ? 'border-warn/70' : 'border-line'"
             data-testid="site-card"
           >
             <span class="flex items-baseline gap-2 text-sm font-semibold">
@@ -341,11 +356,11 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
                 :key="c.type"
                 class="inline-flex items-center gap-1 rounded px-1.5 py-px text-[0.6875rem]"
                 :class="CHIP[c.status].tone"
-                :title="t(`status.${c.status}`)"
+                :title="chipText(c)"
               >
                 <i v-if="c.status === 'valid'" class="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
                 <template v-else>{{ CHIP[c.status].sign }}</template>
-                {{ c.type }}<template v-if="c.status !== 'valid'"> · {{ t(`status.${c.status}`) }}</template>
+                {{ c.type }}<template v-if="c.status !== 'valid'"> · {{ chipText(c) }}</template>
               </span>
             </span>
             <span v-if="s.month !== null" class="num text-[0.6875rem] text-ink-3">{{

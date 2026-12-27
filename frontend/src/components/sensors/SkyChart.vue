@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { CloudBand, Cover, Flag, SeriesField } from '@/api/types'
 import type { Locale } from '@/i18n'
+import { endMs } from '@/utils/flags'
 import { int, num } from '@/utils/format'
 import { formatUtc, type ChartWindow } from '@/utils/time'
 
@@ -152,12 +153,7 @@ const pct0 = (n: number) => num(share(n), lc.value, share(n) < 10 && share(n) > 
         <rect
           :x="x(Math.max(from, Date.parse(f.start)))"
           :y="Y0"
-          :width="
-            Math.max(
-              1.5,
-              x(Math.min(from + span, Date.parse(f.end))) - x(Math.max(from, Date.parse(f.start))),
-            )
-          "
+          :width="Math.max(1.5, x(Math.min(from + span, endMs(f))) - x(Math.max(from, Date.parse(f.start))))"
           :height="Y1 - Y0"
           fill="url(#sky-flag)"
           stroke="var(--s-flag)"

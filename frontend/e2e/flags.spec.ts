@@ -45,6 +45,70 @@ test.describe('Manual flags', () => {
     await expect(rows).toHaveCount(before + 1)
   })
 
+  test('a broken sensor: a flag without an end, on the dashboard until it is ended', async ({ page, t }) => {
+    test.slow() // six pages, one after the other
+    await page.goto('/login?next=/admin/flags')
+    await signIn(page, t)
+    await page.getByRole('button', { name: t('flags.new') }).click()
+    const d = page.getByRole('dialog')
+    await d
+      .getByRole('button', { name: /\(BARO\)/ })
+      .first()
+      .click()
+    const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+    await d.getByLabel(t('flags.form.from')).fill(`${day}T06:00`)
+    await expect(d.getByLabel(t('flags.form.to'))).toBeVisible()
+    await d.getByTestId('flag-running').check()
+    await expect(d.getByLabel(t('flags.form.to'))).toHaveCount(0) // no end to fill in any more
+    await expect(d.getByText(t('flags.form.running'), { exact: true })).toBeVisible()
+    await d.getByRole('radio', { name: t('flags.reason.sensor_fault') }).click()
+    await d.getByLabel(t('flags.form.note')).fill('No spare part at the station.')
+    await expect(d.getByTestId('flag-effect-running')).toBeVisible() // every new minute counts as lost too
+    await expectNoPageScroll(page)
+    await d.getByRole('button', { name: t('flags.form.save'), exact: true }).click()
+    await d
+      .getByTestId('flag-result')
+      .getByRole('button', { name: t('flags.form.done') })
+      .click()
+
+    // first in the list, whatever month it began in
+    const first = page.getByTestId('flag-row').first()
+    await expect(first).toContainText('No spare part at the station.')
+    await expect(first.getByTestId('flag-end')).toBeVisible()
+    await expect(page.getByTestId('flag-end')).toHaveCount(1)
+
+    // the dashboard names it as known, and the sensor isn't called valid
+    await page.goto('/')
+    const panel = page.getByTestId('system-panel').first()
+    await expect(panel.getByTestId('system-marked')).toContainText('1')
+    const card = panel
+      .getByTestId('site-card')
+      .filter({ hasText: `BARO · ${t('flags.reason.sensor_fault')}` })
+    await expect(card).toHaveCount(1)
+    await expectNoPageScroll(page)
+    await card.click()
+    await expect(page.getByTestId('flag-running-chip')).toContainText(t('flags.reason.sensor_fault'))
+    await expect(page.getByText(t('status.flagged'), { exact: true }).first()).toBeVisible()
+    await expectNoPageScroll(page)
+
+    // ending it asks only from when the sensor is good again, and the note
+    await page.goto('/admin/flags')
+    await page.getByTestId('flag-end').click()
+    await expect(d.getByTestId('flag-ending')).toBeVisible()
+    await expect(d.getByRole('radio')).toHaveCount(0)
+    await expect(d.getByLabel(t('flags.form.good'))).not.toHaveValue('')
+    await expect(d.getByTestId('flag-end-effect')).toBeVisible()
+    await d.getByRole('button', { name: t('flags.form.end'), exact: true }).click()
+    await d
+      .getByTestId('flag-result')
+      .getByRole('button', { name: t('flags.form.done') })
+      .click()
+    await expect(page.getByTestId('flag-end')).toHaveCount(0)
+    await page.goto('/')
+    await expect(page.getByTestId('system-panel').first()).toBeVisible()
+    await expect(page.getByTestId('system-marked')).toHaveCount(0)
+  })
+
   test('a flagged day: minute map, the day’s flags and the cause', async ({ page, t }) => {
     await page.goto(`${BOARD}?p=month:2026-10-01`)
     const grid = page.getByRole('grid', { name: t('board.matrix') })

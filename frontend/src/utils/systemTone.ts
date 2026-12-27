@@ -9,7 +9,9 @@ export type SystemTone = 'ok' | 'warn' | 'bad'
  */
 export function systemTone(status: StatusResponse): SystemTone {
   if (status.cdps.some((c) => c.data_flow === 'not_producing' || c.contact?.state === 'lost')) return 'bad'
-  const valid = status.sites.reduce((n, s) => n + s.components.filter((c) => c.status === 'valid').length, 0)
+  // a sensor under a mark that is still running is a known fault: amber stays for something new
+  const fine = (s: string) => s === 'valid' || s === 'flagged'
+  const valid = status.sites.reduce((n, s) => n + s.components.filter((c) => fine(c.status)).length, 0)
   const total = status.sites.reduce((n, s) => n + s.components.length, 0)
   return valid < total ? 'warn' : 'ok'
 }

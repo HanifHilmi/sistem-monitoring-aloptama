@@ -1,6 +1,6 @@
 """Current status and the Problems panel (FR-DSH-003/004/010, FR-ING-013).
 
-Status vocabulary (UX-002): valid, field_missing, no_data, stale, not_in_service, unknown.
+Status vocabulary (UX-002): valid, field_missing, no_data, stale, not_in_service, unknown, flagged.
 """
 
 from __future__ import annotations
@@ -56,6 +56,48 @@ def _in_service(comp: Component, now: datetime) -> bool:
     if comp.in_service_from is not None and now < comp.in_service_from:
         return False
     return not (comp.in_service_to is not None and now >= comp.in_service_to)
+
+
+def component_state(
+    *,
+    is_dcp: bool,
+    in_service: bool,
+    lost: bool,
+    stale: bool,
+    site_no_data: bool,
+    fresh: bool,
+    marked: bool,
+) -> str:
+    """A component's word now. A mark that is still running (D:MARK) says the sensor is known to be broken, so it
+    comes before whether its fields are there: nothing new to look into. No contact, stale files and a site without
+    data come first, because they are about more than this sensor."""
+    if not in_service:
+        return "not_in_service"
+    if lost:
+        return "unknown"  # no contact: what the sensors do now is unknown
+    if stale:
+        return "stale"
+    if site_no_data:
+        return "no_data"
+    if marked and not is_dcp:
+        return "flagged"
+    if fresh:
+        return "valid"
+    return "no_data" if is_dcp else "field_missing"
+
+
+async def running_marks(conn: AsyncConnection, system: System) -> dict[int, str]:
+    """The components under a mark that is still running, with its reason; the oldest mark's when there are two."""
+    rows = await conn.execute(
+        text("""
+        SELECT DISTINCT ON (fc.component_id) fc.component_id, f.reason
+        FROM flag f JOIN flag_component fc ON fc.flag_id = f.id
+        WHERE f.system_id = :s AND f.end_at IS NULL AND f.removed_at IS NULL
+        ORDER BY fc.component_id, f.start_at, f.id
+    """),
+        {"s": system.id},
+    )
+    return {int(r[0]): str(r[1]) for r in rows}
 
 
 async def system_status(conn: AsyncConnection, system: System, now: datetime) -> dict[str, Any]:
@@ -184,6 +226,7 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
         .mappings()
         .one()
     )
+    marks = await running_marks(conn, system)
     sites = []
     for s in system.sites:
         last_rec = row[f"s{s.id}"]
@@ -191,30 +234,23 @@ async def system_status(conn: AsyncConnection, system: System, now: datetime) ->
         comp_out = []
         for comp in s.components:
             last_valid = row[f"c{comp.id}"]
-            if not _in_service(comp, now):
-                status = "not_in_service"
-            elif lost:
-                status = "unknown"  # no contact: what the sensors do now is unknown
-            elif ingestion_stale:
-                status = "stale"
-            elif site_no_data:
-                status = "no_data"
-            elif comp.is_dcp:
-                ok = last_valid is not None and last_valid >= base - timedelta(
-                    minutes=g + th.site_no_data_min
-                )
-                status = "valid" if ok else "no_data"
-            else:
-                ok = last_valid is not None and last_valid >= base - timedelta(
-                    minutes=g + th.field_missing_min
-                )
-                status = "valid" if ok else "field_missing"
+            late = g + (th.site_no_data_min if comp.is_dcp else th.field_missing_min)
+            status = component_state(
+                is_dcp=comp.is_dcp,
+                in_service=_in_service(comp, now),
+                lost=lost,
+                stale=ingestion_stale,
+                site_no_data=site_no_data,
+                fresh=last_valid is not None and last_valid >= base - timedelta(minutes=late),
+                marked=comp.id in marks,
+            )
             comp_out.append(
                 {
                     "type": comp.type_code,
                     "is_dcp": comp.is_dcp,
                     "status": status,
                     "last_valid_minute": last_valid,
+                    **({"reason": marks[comp.id]} if status == "flagged" else {}),
                 }
             )
         online = sum(1 for c in comp_out if c["status"] == "valid")

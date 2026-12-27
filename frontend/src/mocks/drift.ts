@@ -4,6 +4,7 @@ import type { SiteDrift } from '@/api/types'
 import { signedIn } from './accounts'
 import { SYSTEM } from './data'
 import { dqState } from './dqStore'
+import { runningOn } from './flagStore'
 import { calibrations } from './records'
 
 const DAY = 86_400_000
@@ -108,7 +109,7 @@ export function driftProblems(now: number) {
   if (!signedIn()) return []
   return siteDrift(SYSTEM.code, now).fields.flatMap((f) =>
     f.sites
-      .filter((s) => s.drifting_since)
+      .filter((s) => s.drifting_since && !runningOn(s.site, f.component))
       .map((s) => ({
         code: 'sensor_drifting',
         severity: 'minor',

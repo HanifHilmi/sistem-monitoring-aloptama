@@ -14,7 +14,7 @@ import {
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
-import { formatDays, formatDuration, fromInput, toInput } from '@/utils/flags'
+import { formatDays, formatDuration, formatSince, fromInput, toInput } from '@/utils/flags'
 import { adminPath } from '@/utils/paths'
 import { formatUtc } from '@/utils/time'
 
@@ -28,6 +28,8 @@ const props = defineProps<{
   alarm?: { message: string; time: string } | null
   /** a new flag started from a sensor chart, the minute map or an alarm */
   initial?: { components?: { site: string; type: string }[]; start?: string; end?: string }
+  /** opened with End on a running mark: the end is filled in with now */
+  ending?: boolean
 }>()
 const emit = defineEmits<{ done: [change: FlagChange | null]; cancel: [] }>()
 const { t, locale } = useI18n()
@@ -38,7 +40,11 @@ void comps.load()
 
 const selected = ref<number[]>([...(props.flag?.component_ids ?? [])].sort((a, b) => a - b))
 const from = ref(toInput(props.flag?.start ?? props.initial?.start))
-const to = ref(toInput(props.flag?.end ?? props.initial?.end))
+const nowMinute = () => new Date(Math.floor(Date.now() / 60_000) * 60_000).toISOString()
+const to = ref(toInput(props.ending ? nowMinute() : (props.flag?.end ?? props.initial?.end)))
+// a mark without an end runs on: every new minute counts as lost until an Admin ends it
+const running = ref(!!props.flag && !props.flag.end && !props.ending)
+const until = computed(() => (running.value ? toInput(nowMinute()) : to.value))
 const reason = ref<FlagReason | null>(props.flag?.reason ?? null)
 const note = ref(props.flag?.note ?? '')
 watch(
@@ -76,17 +82,18 @@ function toggle(id: number) {
 
 // ---- range ------------------------------------------------------------------------------------------
 const startMs = computed(() => (from.value ? Date.parse(fromInput(from.value)) : NaN))
-const endMs = computed(() => (to.value ? Date.parse(fromInput(to.value)) : NaN))
+const endMs = computed(() => (until.value ? Date.parse(fromInput(until.value)) : NaN))
 const issue = computed<'order' | 'future' | null>(() => {
-  if (!from.value || !to.value) return null
+  if (!from.value || !until.value) return null
   if (endMs.value <= startMs.value) return 'order'
   if (endMs.value > Math.ceil(Date.now() / 60_000) * 60_000) return 'future'
   return null
 })
 const minutes = computed(() =>
-  from.value && to.value && !issue.value ? (endMs.value - startMs.value) / 60_000 : 0,
+  from.value && until.value && !issue.value ? (endMs.value - startMs.value) / 60_000 : 0,
 )
-const long = computed(() => minutes.value > 31 * 1440)
+const long = computed(() => !running.value && !props.ending && minutes.value > 31 * 1440)
+const minutesSoFar = computed(() => (Math.floor(Date.now() / 60_000) * 60_000 - startMs.value) / 60_000)
 const noteOk = computed(() => note.value.trim().length >= 3)
 const ready = computed(() => selected.value.length > 0 && minutes.value > 0 && !!reason.value && noteOk.value)
 const unchanged = computed(() => {
@@ -95,7 +102,7 @@ const unchanged = computed(() => {
     !!f &&
     [...f.component_ids].sort((x, y) => x - y).join() === selected.value.join() &&
     toInput(f.start) === from.value &&
-    toInput(f.end) === to.value &&
+    (running.value ? !f.end : toInput(f.end) === to.value) &&
     f.reason === reason.value &&
     f.note === note.value.trim()
   )
@@ -106,10 +113,11 @@ const preview = ref<FlagPreview | 'loading' | 'error' | null>(null)
 let timer: ReturnType<typeof setTimeout> | undefined
 let seq = 0
 watch(
-  () => `${selected.value.join()}|${from.value}|${to.value}|${issue.value}`,
+  () => `${selected.value.join()}|${from.value}|${until.value}|${running.value}|${issue.value}`,
   () => {
     clearTimeout(timer)
-    if (!selected.value.length || !minutes.value) {
+    // ending shows no effect, so the long count over the whole range isn't asked for
+    if (props.ending || !selected.value.length || !minutes.value) {
       preview.value = null
       return
     }
@@ -127,7 +135,7 @@ async function loadPreview() {
         system: props.system,
         component_ids: selected.value,
         start: fromInput(from.value),
-        end: fromInput(to.value),
+        end: fromInput(until.value),
       },
       props.flag?.id,
     )
@@ -170,7 +178,7 @@ function save() {
     system: props.system,
     component_ids: selected.value,
     start: fromInput(from.value),
-    end: fromInput(to.value),
+    end: running.value ? null : fromInput(to.value),
     reason: reason.value!,
     note: note.value.trim(),
   }
@@ -218,7 +226,23 @@ const errorText = (code: string) =>
       }}</span>
       {{ t('flags.form.alarmEnd') }}
     </p>
-    <fieldset class="flex flex-col gap-2">
+    <!-- ending a running mark: what it is, as text; only its end and note can change here -->
+    <div
+      v-if="ending && flag"
+      class="flex gap-3 rounded-md border border-line bg-sunken/60 px-3 py-2.5 text-sm"
+      data-testid="flag-ending"
+    >
+      <span class="flag-hatch w-1 shrink-0 rounded-full border border-flag/60" aria-hidden="true" />
+      <span class="min-w-0">
+        <span class="font-semibold">{{ t(`flags.reason.${flag.reason}`) }}</span>
+        <span class="block">{{ selected.map(label).join('; ') }}</span>
+        <span class="num block text-xs text-ink-2"
+          >{{ t('flags.since', { time: formatSince(flag.start, lc) }) }} ·
+          {{ t('flags.soFar', { d: formatDuration(minutesSoFar, t) }) }}</span
+        >
+      </span>
+    </div>
+    <fieldset v-else class="flex flex-col gap-2">
       <legend class="label mb-1.5">{{ t('flags.form.components') }}</legend>
       <div v-if="!comps.data.value" class="h-24 animate-pulse rounded-md bg-sunken" aria-busy="true" />
       <div
@@ -256,25 +280,57 @@ const errorText = (code: string) =>
     </fieldset>
 
     <div class="grid gap-3 sm:grid-cols-2">
-      <label class="flex flex-col gap-1.5">
+      <label v-if="!ending" class="flex flex-col gap-1.5">
         <span class="label">{{ t('flags.form.from') }}</span>
         <input v-model="from" type="datetime-local" step="60" class="input num py-1.5" />
       </label>
-      <label class="flex flex-col gap-1.5">
-        <span class="label">{{ t('flags.form.to') }}</span>
-        <input v-model="to" type="datetime-local" step="60" class="input num py-1.5" />
-      </label>
+      <div class="flex flex-col gap-1.5">
+        <span id="flag-until" class="label">{{ t(ending ? 'flags.form.good' : 'flags.form.to') }}</span>
+        <input
+          v-if="!running"
+          v-model="to"
+          type="datetime-local"
+          step="60"
+          class="input num py-1.5"
+          aria-labelledby="flag-until"
+        />
+        <span
+          v-else
+          class="flex items-center gap-2 rounded-md border border-flag bg-flag/10 px-3 py-1.5 text-sm font-medium"
+          ><span class="flag-hatch h-3 w-3 rounded-[2px] border border-flag" aria-hidden="true" />{{
+            t('flags.form.running')
+          }}</span
+        >
+      </div>
     </div>
+    <label v-if="!ending" class="-mt-1 flex items-start gap-2 text-sm">
+      <input
+        v-model="running"
+        type="checkbox"
+        class="mt-0.5 h-4 w-4 accent-[var(--s-flag)]"
+        data-testid="flag-running"
+      />
+      <span
+        >{{ t('flags.form.runningLabel') }}
+        <span class="block text-xs text-ink-3">{{ t('flags.form.runningHint') }}</span></span
+      >
+    </label>
     <p v-if="issue" class="-mt-2 text-xs text-bad">{{ t(`flags.form.${issue}`) }}</p>
+    <p v-else-if="ending && minutes" class="-mt-2 text-xs text-ink-2" data-testid="flag-end-effect">
+      {{ t('flags.form.endEffect') }}
+    </p>
     <p v-else-if="minutes" class="-mt-2 text-xs text-ink-2">
-      {{ t('flags.form.duration', { d: formatDuration(minutes, t) }) }} ·
-      <span class="text-ink-3">{{ t('flags.form.toHint') }}</span>
+      <template v-if="running">{{ t('flags.form.soFar', { d: formatDuration(minutes, t) }) }}</template>
+      <template v-else
+        >{{ t('flags.form.duration', { d: formatDuration(minutes, t) }) }} ·
+        <span class="text-ink-3">{{ t('flags.form.toHint') }}</span></template
+      >
     </p>
     <p v-if="long" class="-mt-2 rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-xs">
       {{ t('flags.form.long') }}
     </p>
 
-    <fieldset>
+    <fieldset v-if="!ending">
       <legend class="label mb-1.5">{{ t('flags.form.reason') }}</legend>
       <div class="flex flex-wrap gap-1.5" role="radiogroup" :aria-label="t('flags.form.reason')">
         <button
@@ -307,7 +363,7 @@ const errorText = (code: string) =>
     </label>
 
     <section
-      v-if="preview"
+      v-if="preview && !ending"
       class="rounded-md border border-line bg-sunken/60 p-3 text-xs"
       :aria-label="t('flags.form.effect')"
       data-testid="flag-effect"
@@ -334,7 +390,7 @@ const errorText = (code: string) =>
             <div
               class="flex h-3.5 overflow-hidden rounded-[2px] border border-line bg-empty"
               role="img"
-              :aria-label="`${label(c.id)}: ${int(c.lost, lc)} ${t('flags.form.effectLost')}, ${int(c.already, lc)} ${t('flags.form.effectAlready')}`"
+              :aria-label="`${label(c.id)}: ${int(c.lost, lc)} ${t('flags.form.effectLost')}, ${int(c.already, lc)} ${t('flags.form.effectLostBefore')}`"
             >
               <span
                 class="flag-hatch h-full border-r border-flag"
@@ -344,7 +400,7 @@ const errorText = (code: string) =>
             </div>
             <span class="num text-[0.6875rem] text-ink-3"
               >{{ t('flags.form.effectInRange', { n: int(c.minutes, lc) }) }} · {{ int(c.already, lc) }}
-              {{ t('flags.form.effectAlready') }}</span
+              {{ t('flags.form.effectLostBefore') }}</span
             >
           </li>
         </ul>
@@ -356,7 +412,7 @@ const errorText = (code: string) =>
           >
           <span class="flex items-center gap-1.5"
             ><span class="hatch h-2.5 w-3 rounded-[1px] border border-line" />{{
-              t('flags.form.effectAlready')
+              t('flags.form.effectLostBefore')
             }}</span
           >
           <span class="flex items-center gap-1.5"
@@ -374,16 +430,19 @@ const errorText = (code: string) =>
             )
           }}
         </p>
+        <p v-if="running" class="mt-1 text-ink-2" data-testid="flag-effect-running">
+          {{ t('flags.form.effectRunning') }}
+        </p>
         <p v-if="alreadyTotal" class="mt-1 text-ink-3">{{ t('flags.form.effectAlready') }}</p>
       </template>
     </section>
 
     <div class="flex flex-wrap items-center gap-2 border-t border-line pt-4">
       <button type="submit" class="btn-primary" :disabled="!ready || unchanged || busy">
-        {{ flag ? t('flags.form.saveEdit') : t('flags.form.save') }}
+        {{ ending ? t('flags.form.end') : flag ? t('flags.form.saveEdit') : t('flags.form.save') }}
       </button>
       <button type="button" class="btn" @click="emit('cancel')">{{ t('flags.form.cancel') }}</button>
-      <template v-if="flag">
+      <template v-if="flag && !ending">
         <button
           v-if="!confirming"
           type="button"

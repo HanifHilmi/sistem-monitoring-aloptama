@@ -11,6 +11,7 @@ const DOT: Record<string, string> = {
   stale: 'bg-ink-3',
   not_in_service: 'bg-ink-3',
   unknown: 'bg-ink-3',
+  flagged: 'bg-flag',
 }
 </script>
 

@@ -243,7 +243,8 @@
     "no_data": "Tidak ada data",
     "stale": "Tidak terbaru",
     "not_in_service": "Tidak beroperasi",
-    "unknown": "Tidak diketahui"
+    "unknown": "Tidak diketahui",
+    "flagged": "Ditandai"
   },
   "window": {
     "label": "Rentang grafik",
@@ -396,7 +397,8 @@
       "pdf": "PDF · {lang}",
       "none": "Bulan pertama data masih berjalan.",
       "open": "Semua ekspor"
-    }
+    },
+    "marked": "{n} sensor ditandai"
   },
   "gust": {
     "title": "Gust",
@@ -1035,7 +1037,7 @@
       "duration": "Durasi {d}",
       "toHint": "menit \"sampai\" itu sendiri tidak termasuk",
       "order": "\"Sampai\" harus setelah \"Dari\".",
-      "future": "Penanda hanya untuk waktu yang sudah lewat. Tandai pekerjaan yang masih berjalan setelah selesai.",
+      "future": "Waktu selesai tidak boleh di masa depan. Kalau belum selesai, centang \"Belum tahu kapan selesai\".",
       "long": "Lebih dari 31 hari. Untuk sensor yang tidak beroperasi, atur periode operasinya di Registri.",
       "reason": "Alasan",
       "note": "Catatan",
@@ -1058,7 +1060,17 @@
       "effectNone": "tidak dihitung",
       "effectInRange": "{n} mnt dalam rentang",
       "fromAlarm": "Dari alarm AWOS: {message}, muncul {time}.",
-      "alarmEnd": "AWOS sering tidak mencatat kapan alarm berakhir, jadi isi sendiri waktu selesainya, misalnya dari grafik sensor."
+      "alarmEnd": "AWOS sering tidak mencatat kapan alarm berakhir, jadi isi sendiri waktu selesainya, misalnya dari grafik sensor.",
+      "running": "Masih berlangsung",
+      "runningLabel": "Belum tahu kapan selesai",
+      "runningHint": "Untuk sensor yang rusak dan belum bisa diperbaiki. Berlaku sampai Anda mengakhirinya.",
+      "soFar": "Sudah {d} sampai sekarang",
+      "effectRunning": "Setiap menit baru juga dihitung hilang, sampai penanda ini diakhiri.",
+      "titleEnd": "Akhiri penanda #{id}",
+      "end": "Akhiri penanda",
+      "effectLostBefore": "sudah hilang",
+      "good": "Sensor baik lagi sejak (UTC)",
+      "endEffect": "Menit sebelum waktu ini tetap dihitung hilang. Menit sejak waktu ini dihitung seperti biasa."
     },
     "error": {
       "no_components": "Pilih minimal satu komponen.",
@@ -1072,7 +1084,11 @@
       "note_too_long": "Catatan lebih dari 500 karakter.",
       "flag_removed": "Penanda ini sudah dihapus.",
       "flag_not_found": "Penanda ini sudah tidak ada."
-    }
+    },
+    "running": "Masih berlangsung",
+    "since": "sejak {time}",
+    "soFar": "sudah {d}",
+    "end": "Akhiri"
   },
   "rules": {
     "title": "Aturan validitas",
@@ -1896,8 +1912,8 @@
       "q_id": "Nomor penandaan atau deteksi di SIMOLA.",
       "q_field": "Baris deteksi: field yang diperiksa aturan.",
       "q_start": "Mulai, UTC.",
-      "q_end": "Selesai, UTC (tidak termasuk).",
-      "q_minutes": "Panjangnya dalam menit.",
+      "q_end": "Selesai, UTC (tidak termasuk). Kosong selama penanda masih berlangsung.",
+      "q_minutes": "Panjangnya dalam menit; untuk penanda yang masih berlangsung, sampai file dibuat.",
       "q_reason": "Penandaan: alasannya. Deteksi: jenis aturan (range, step, stuck, spike atau spatial).",
       "q_status": "Penandaan: active. Deteksi: confirmed, suspect atau rejected.",
       "q_counts": "true bila mengurangi menit dari angka: penandaan, atau deteksi yang dikonfirmasi pada field wajib.",

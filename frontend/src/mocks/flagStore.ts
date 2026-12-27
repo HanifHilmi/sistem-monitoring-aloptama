@@ -6,7 +6,8 @@ export interface StoredFlag {
   id: number
   components: { site: string; type: string }[]
   start: string
-  end: string
+  /** null: still running */
+  end: string | null
   reason: FlagReason
   note: string
   created_by: string
@@ -171,11 +172,18 @@ export function activeSpans(
     if (f.removed_at || f.id === excluded) continue
     if (!f.components.some((c) => c.site === site && c.type === type)) continue
     const start = Date.parse(f.start)
-    const end = Date.parse(f.end)
+    const end = f.end ? Date.parse(f.end) : Infinity
     if (end > from && start < to) out.push({ start, end, id: f.id, reason: f.reason })
   }
   return out.sort((a, b) => a.id - b.id)
 }
+
+/** The flag still running on a component, the oldest when there are two. */
+export const runningOn = (site: string, type: string): StoredFlag | undefined =>
+  current()
+    .flags.filter((f) => !f.end && !f.removed_at)
+    .filter((f) => f.components.some((c) => c.site === site && c.type === type))
+    .sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0]
 
 export function reasonOf(id: number): FlagReason {
   return current().flags.find((f) => f.id === id)?.reason ?? 'other'

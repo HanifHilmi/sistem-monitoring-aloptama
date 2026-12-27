@@ -429,7 +429,8 @@ async def quality_rows(
                    EXISTS (SELECT 1 FROM invalid_interval i
                            WHERE i.source = 'flag' AND i.source_id = f.id AND i.component_id = x.component_id)
             FROM flag f JOIN flag_component x ON x.flag_id = f.id
-            WHERE f.system_id = :sys AND f.removed_at IS NULL AND f.end_at > :a AND f.start_at < :b
+            WHERE f.system_id = :sys AND f.removed_at IS NULL AND (f.end_at IS NULL OR f.end_at > :a)
+              AND f.start_at < :b
         """),
                 {"sys": system.id, "a": start, "b": end},
             )
@@ -449,7 +450,8 @@ async def quality_rows(
                         "",
                         iso(a),
                         iso(b),
-                        str(_minutes(a, b)),
+                        # still running: no end yet, its minutes up to when the file is made
+                        str(_minutes(a, b or floor_minute(stamp.generated_at))),
                         reason,
                         "active",
                         number_cell(bool(counts)),

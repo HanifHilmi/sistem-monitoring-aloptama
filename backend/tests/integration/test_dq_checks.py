@@ -338,6 +338,28 @@ async def test_drift_warns_signed_in_users_and_changes_no_figure(
         public = (await visitor.get(f"{SYS}/problems")).json()["problems"]
         assert not any(p["code"] == "sensor_drifting" for p in public)
 
+        # A sensor known to be broken, under a flag that is still running, has no warning (PRD v2.23, D:MARK).
+        async with engine.begin() as conn:
+            fid = await conn.scalar(
+                text("""
+                WITH f AS (
+                    INSERT INTO flag (system_id, start_at, end_at, reason, note, created_by)
+                    SELECT system_id, '2026-03-06T00:00Z', NULL, 'sensor_fault', 'drift test', 'test'
+                    FROM site WHERE slug = '22' RETURNING id
+                ), fc AS (
+                    INSERT INTO flag_component (flag_id, component_id)
+                    SELECT f.id, c.id FROM f, component c JOIN site s ON s.id = c.site_id
+                    WHERE s.slug = '22' AND c.type_code = 'ATRH'
+                )
+                SELECT id FROM f
+            """)
+            )
+        known = (await viewer.get(f"{SYS}/problems")).json()["problems"]
+        async with engine.begin() as conn:
+            await conn.execute(text("DELETE FROM flag_component WHERE flag_id = :id"), {"id": fid})
+            await conn.execute(text("DELETE FROM flag WHERE id = :id"), {"id": fid})
+        assert not any(p["code"] == "sensor_drifting" for p in known)
+
         # A warning only: nothing is raised by it, and flagged minutes are left out of the average.
         await run_queued(engine)
         async with engine.begin() as conn:

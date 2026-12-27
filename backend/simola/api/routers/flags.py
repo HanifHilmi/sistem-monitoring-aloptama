@@ -6,6 +6,8 @@
   reads) and the audit entry in one transaction, and queues a recompute of the days it touches (FR-KPI-008).
 - A flag covers the past only, never a DCP, and only otherwise-valid minutes count as lost: a minute already lost
   for another reason keeps that reason (kpi/outages.py, kpi/minutes.py).
+- A flag without an end is still running (PRD v2.23, D:MARK): every new minute counts as lost too, until an Admin
+  ends it. ``end_at`` is NULL then, and its invalidating intervals end in the year 9999.
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ from simola.registry import Component, System
 REASONS = ("sensor_fault", "maintenance", "calibration", "environmental", "other")
 NOTE_MIN, NOTE_MAX = 3, 500
 MAX_LIST_SPAN = timedelta(days=366)
-MAX_PREVIEW_SPAN = timedelta(days=366)
+MAX_PREVIEW_SPAN = timedelta(days=3660)  # a broken sensor may stay marked for years
+RUNNING_UNTIL = datetime(9999, 1, 1, tzinfo=UTC)  # where the intervals of a running flag end
 
 router = APIRouter(prefix="/api/v1", tags=["flags"])
 admin_router = APIRouter(
@@ -51,7 +54,7 @@ FLAG_SELECT = """
 class Draft:
     components: tuple[Component, ...]
     start: datetime
-    end: datetime
+    end: datetime | None  # None: still running
     reason: str
     note: str
 
@@ -60,7 +63,7 @@ class FlagBody(BaseModel):
     system: str = DEFAULT_SYSTEM
     component_ids: list[int] = Field(default_factory=list, max_length=100)
     start: datetime
-    end: datetime
+    end: datetime | None  # null: still running; it must be sent, so that a forgotten end is refused
     reason: str = Field(max_length=40)
     note: str = Field(default="", max_length=2000)
 
@@ -76,12 +79,12 @@ def check_flag(system: System, body: FlagBody, now: datetime) -> Draft:
     comps = tuple(sorted((by_id[i] for i in ids), key=lambda c: c.id))
     if any(c.is_dcp for c in comps):
         raise ApiError(422, "dcp_cannot_be_flagged", "a DCP cannot be flagged")
-    if body.start.tzinfo is None or body.end.tzinfo is None:
+    if body.start.tzinfo is None or (body.end is not None and body.end.tzinfo is None):
         raise ApiError(422, "invalid_time", "start and end need a UTC offset")
-    start, end = floor_minute(body.start), floor_minute(body.end)
-    if start >= end:
+    start, end = floor_minute(body.start), floor_minute(body.end) if body.end is not None else None
+    if end is not None and start >= end:
         raise ApiError(422, "invalid_period", "start must be before end")
-    if end > ceil_minute(now):
+    if start >= ceil_minute(now) or (end is not None and end > ceil_minute(now)):
         raise ApiError(422, "flag_in_future", "flags cover the past only")
     if start < floor_minute(system.coverage_start):
         raise ApiError(422, "before_coverage", "the range starts before SIMOLA has data")
@@ -95,10 +98,28 @@ def check_flag(system: System, body: FlagBody, now: datetime) -> Draft:
     return Draft(comps, start, end, body.reason, note)
 
 
-def flag_days(start: datetime, end: datetime, coverage: date, today: date) -> tuple[date, date] | None:
+def flag_days(start: datetime, end: datetime | None, coverage: date, today: date) -> tuple[date, date] | None:
     """The UTC days whose figures a flag over [start, end) changes, up to today."""
-    first, last = max(start.date(), coverage), min((end - MINUTE).date(), today)
+    first = max(start.date(), coverage)
+    last = min((end - MINUTE).date(), today) if end is not None else today
     return (first, last) if first <= last else None
+
+
+def changed_days(
+    old: tuple[datetime, datetime | None], new: tuple[datetime, datetime | None], coverage: date, today: date
+) -> tuple[date, date] | None:
+    """The days whose figures change when a flag's range moves on the same components: the parts only one of the
+    two ranges covers. Ending a flag that ran for months changes the days after its end, not the months."""
+    (a0, b0), (a1, b1) = old, new
+    if (b0 is not None and b0 <= a1) or (b1 is not None and b1 <= a0):  # apart: both places
+        return union_days(flag_days(a0, b0, coverage, today), flag_days(a1, b1, coverage, today))
+    parts = []
+    if a0 != a1:
+        parts.append(flag_days(min(a0, a1), max(a0, a1), coverage, today))
+    if b0 != b1:
+        ends = [b for b in (b0, b1) if b is not None]
+        parts.append(flag_days(min(ends), max(ends) if len(ends) == 2 else None, coverage, today))
+    return union_days(*parts)
 
 
 def union_days(*spans: tuple[date, date] | None) -> tuple[date, date] | None:
@@ -140,7 +161,7 @@ def flag_row(system: System, row: Any) -> dict[str, Any]:
 
 
 def audit_view(
-    system: System, comp_ids: list[int], start: datetime, end: datetime, reason: str, note: str
+    system: System, comp_ids: list[int], start: datetime, end: datetime | None, reason: str, note: str
 ) -> dict[str, Any]:
     refs = [_component_ref(system, i) for i in sorted(comp_ids)]
     return {
@@ -180,7 +201,8 @@ async def list_flags(
         await conn.execute(
             text(
                 FLAG_SELECT
-                + f"""WHERE f.system_id = :sys AND f.removed_at IS NULL AND f.end_at > :a AND f.start_at < :b {where}
+                + f"""WHERE f.system_id = :sys AND f.removed_at IS NULL AND (f.end_at IS NULL OR f.end_at > :a)
+                  AND f.start_at < :b {where}
                 GROUP BY f.id ORDER BY f.start_at, f.id LIMIT 500"""
             ),
             params,
@@ -212,7 +234,8 @@ async def _write_components(conn: AsyncConnection, flag_id: int, draft: Draft) -
     await conn.execute(
         text("DELETE FROM invalid_interval WHERE source = 'flag' AND source_id = :id"), {"id": flag_id}
     )
-    rows = [{"id": flag_id, "c": c.id, "a": draft.start, "b": draft.end} for c in draft.components]
+    until = draft.end if draft.end is not None else RUNNING_UNTIL
+    rows = [{"id": flag_id, "c": c.id, "a": draft.start, "b": until} for c in draft.components]
     await conn.execute(text("INSERT INTO flag_component (flag_id, component_id) VALUES (:id, :c)"), rows)
     await conn.execute(
         text("""
@@ -225,7 +248,7 @@ async def _write_components(conn: AsyncConnection, flag_id: int, draft: Draft) -
 
 @admin_router.get("/flags")
 async def admin_flags(system: str = DEFAULT_SYSTEM, removed: bool = False) -> list[dict[str, Any]]:
-    """Every flag of the system, newest first; removed ones only when asked for."""
+    """Every flag of the system, the ones still running first, then newest first; removed ones only when asked for."""
     async with get_engine().connect() as conn:
         sy = await _system(conn, system)
         rows = (
@@ -233,7 +256,8 @@ async def admin_flags(system: str = DEFAULT_SYSTEM, removed: bool = False) -> li
                 text(
                     FLAG_SELECT
                     + f"""WHERE f.system_id = :sys {"" if removed else "AND f.removed_at IS NULL"}
-                    GROUP BY f.id ORDER BY f.start_at DESC, f.id DESC LIMIT 1000"""
+                    GROUP BY f.id
+                    ORDER BY (f.end_at IS NULL AND f.removed_at IS NULL) DESC, f.start_at DESC, f.id DESC LIMIT 1000"""
                 ),
                 {"sys": sy.id},
             )
@@ -246,15 +270,16 @@ async def preview_flag(
     system: str = DEFAULT_SYSTEM,
     components: str = Query("", pattern=r"^[0-9,]*$"),
     from_: str = Query(alias="from"),
-    to: str = Query(),
+    to: str | None = Query(None),
     exclude: int | None = None,
 ) -> dict[str, Any]:
-    """What a flag would change, per component: valid minutes in the range that would count as lost.
+    """What a flag would change, per component: valid minutes in the range that would count as lost. Without ``to``
+    the flag would keep running: what it costs up to now.
 
     ``exclude`` leaves out the flag being edited, so the effect shown is that of the edited flag on its own.
     """
-    start, end = parse_period(from_, to, max_span=MAX_PREVIEW_SPAN)
     now = datetime.now(UTC)
+    start, end = parse_period(from_, to or ceil_minute(now).isoformat(), max_span=MAX_PREVIEW_SPAN)
     ids = list(dict.fromkeys(int(i) for i in components.split(",") if i))
     async with get_engine().connect() as conn:
         sy = await _system(conn, system)
@@ -411,10 +436,14 @@ async def update_flag(
                 after["start"],
                 after["end"],
             ):
-                days = union_days(
-                    flag_days(old["start_at"], old["end_at"], coverage, today),
-                    flag_days(d.start, d.end, coverage, today),
-                )
+                was, new = (old["start_at"], old["end_at"]), (d.start, d.end)
+                if before["components"] == after["components"]:
+                    days = changed_days(was, new, coverage, today)
+                else:
+                    days = union_days(
+                        flag_days(*was, coverage, today),
+                        flag_days(*new, coverage, today),
+                    )
                 if days:
                     job = await _enqueue(conn, "recompute", sy.code, *days, admin.username)
         row = await _fetch(conn, sy, flag_id)

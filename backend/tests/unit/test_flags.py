@@ -13,12 +13,21 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
 from simola.api.deps import ApiError
-from simola.api.routers.flags import FlagBody, check_flag, flag_days, union_days
+from simola.api.routers.flags import (
+    RUNNING_UNTIL,
+    FlagBody,
+    changed_days,
+    check_flag,
+    flag_days,
+    union_days,
+)
 from simola.kpi.engine import Invalid, component_condition
 from simola.kpi.minutes import apply_invalid, intervals
 from simola.kpi.outages import Outage, flagged_outages
+from simola.kpi.status import component_state
 from tests.unit.test_matrix_minutes import _system
 
 T0 = datetime(2026, 11, 3, tzinfo=UTC)
@@ -79,6 +88,30 @@ def test_flags_that_are_refused(change: dict[str, Any], code: str) -> None:
     assert exc.value.code == code and exc.value.status_code == 422
 
 
+def test_a_flag_may_run_without_an_end() -> None:
+    """PRD v2.23 [D:MARK]: a sensor that stays broken. The end must be said to be open, never just left out."""
+    d = check_flag(_system(), body(end=None), NOW)
+    assert (d.start, d.end) == (m(600), None)
+    sent = body().model_dump(mode="json")
+    del sent["end"]
+    with pytest.raises(ValidationError):
+        FlagBody.model_validate(sent)
+
+
+@pytest.mark.parametrize(
+    ("start", "code"),
+    [
+        ("2026-11-05T12:31:00Z", "flag_in_future"),
+        ("2025-12-23T23:00:00Z", "before_coverage"),
+        ("2026-11-03T10:00:00", "invalid_time"),
+    ],
+)
+def test_a_running_flag_meets_the_same_rules(start: str, code: str) -> None:
+    with pytest.raises(ApiError) as exc:
+        check_flag(_system(), body(start=start, end=None), NOW)
+    assert exc.value.code == code
+
+
 COVERAGE, TODAY = date(2025, 12, 24), date(2026, 11, 5)
 
 
@@ -98,9 +131,10 @@ COVERAGE, TODAY = date(2025, 12, 24), date(2026, 11, 5)
             datetime(2025, 12, 25, tzinfo=UTC),
             (COVERAGE, date(2025, 12, 24)),
         ),
+        (m(600), None, (date(2026, 11, 3), TODAY)),  # still running: every day up to today
     ],
 )
-def test_the_days_a_flag_recalculates(start: datetime, end: datetime, days: tuple[date, date]) -> None:
+def test_the_days_a_flag_recalculates(start: datetime, end: datetime | None, days: tuple[date, date]) -> None:
     assert flag_days(start, end, COVERAGE, TODAY) == days
 
 
@@ -109,6 +143,47 @@ def test_moving_a_flag_recalculates_both_places() -> None:
     b = (date(2026, 10, 20), date(2026, 10, 21))
     assert union_days(a, b) == (date(2026, 10, 2), date(2026, 10, 21))
     assert union_days(None, b) == b and union_days(None, None) is None
+
+
+SPRING = datetime(2026, 4, 9, 1, 43, tzinfo=UTC)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "days"),
+    [
+        # ended after months: only the days from its end on count as usual again
+        ((SPRING, None), (SPRING, m(600)), (date(2026, 11, 3), TODAY)),
+        ((SPRING, m(600)), (SPRING, None), (date(2026, 11, 3), TODAY)),
+        # its start moved while it runs: the days between the two starts
+        ((SPRING, None), (SPRING + timedelta(days=2), None), (date(2026, 4, 9), date(2026, 4, 11))),
+        ((m(0), m(60)), (m(0), m(90)), (date(2026, 11, 3), date(2026, 11, 3))),
+        # moved somewhere else: both places
+        ((SPRING, SPRING + timedelta(hours=1)), (m(0), m(60)), (date(2026, 4, 9), date(2026, 11, 3))),
+        ((m(0), None), (SPRING, SPRING + timedelta(hours=1)), (date(2026, 4, 9), TODAY)),
+        ((m(0), m(60)), (m(0), m(60)), None),
+    ],
+)
+def test_the_days_that_change_when_a_range_moves(
+    old: tuple[datetime, datetime | None],
+    new: tuple[datetime, datetime | None],
+    days: tuple[date, date] | None,
+) -> None:
+    assert changed_days(old, new, COVERAGE, TODAY) == days
+
+
+@settings(max_examples=300, deadline=None)
+@given(*[st.tuples(st.integers(0, 8000), st.one_of(st.none(), st.integers(1, 4000))) for _ in range(2)])
+def test_no_day_that_changes_is_left_out(x: tuple[int, int | None], y: tuple[int, int | None]) -> None:
+    """Every minute that only one of the two ranges covers lies on a day that is recalculated."""
+    now = m(2 * 1440 + 750)
+    ranges = [(m(a), None if n is None else m(a + n)) for a, n in (x, y)]
+    days = changed_days(ranges[0], ranges[1], COVERAGE, TODAY)
+    t = T0
+    while t < now:
+        inside = [a <= t and (b is None or t < b) for a, b in ranges]
+        if inside[0] != inside[1]:
+            assert days is not None and days[0] <= t.date() <= days[1], t
+        t += timedelta(minutes=7)
 
 
 # ---------------------------------------------------------------------------- the validity clause
@@ -134,6 +209,45 @@ def test_a_flagged_component_leaves_out_the_merged_ranges() -> None:
     )
     assert (params["iv11_0a"], params["iv11_0b"], params["iv11_1a"]) == (m(0), m(90), m(200))
     assert "iv" not in component_condition(system, dcp, {}, {10: [flag(1, 0, 60)]})  # DCPs are never flagged
+
+
+def test_a_running_flag_leaves_out_every_minute_from_its_start() -> None:
+    """Its interval ends in the year 9999, so the engine reads it like any other (also after a rollback)."""
+    running = Invalid(m(5), RUNNING_UNTIL, "flag", 7, "sensor_fault")
+    params: dict[str, Any] = {}
+    system = _system()
+    component_condition(system, system.sites[0].components[1], params, {11: [running, flag(1, 0, 10)]})
+    assert (params["iv11_0a"], params["iv11_0b"]) == (m(0), RUNNING_UNTIL)
+    codes, owners = apply_invalid(T0, "vvvvvvnvvu", [running])
+    assert codes == "vvvvvgnggu" and owners == [0, 0, 0, 0, 0, 7, 0, 7, 7, 0]
+    got = flagged_outages(window=(m(0), m(1440)), lost=[], invalid=[running], site="04", component="ATRH")
+    assert [(o.start, o.end, o.flag, o.reason) for o in got] == [(m(5), m(1440), 7, "sensor_fault")]
+
+
+# ---------------------------------------------------------------------------- live status
+def test_a_running_flag_names_the_sensors_status() -> None:
+    now: dict[str, bool] = {
+        "is_dcp": False,
+        "in_service": True,
+        "lost": False,
+        "stale": False,
+        "site_no_data": False,
+        "fresh": True,
+        "marked": False,
+    }
+
+    def state(**kw: bool) -> str:
+        return component_state(**(now | kw))
+
+    assert (state(), state(fresh=False)) == ("valid", "field_missing")
+    # known to be broken, whether or not it still sends a value
+    assert (state(marked=True), state(marked=True, fresh=False)) == ("flagged", "flagged")
+    # what is about more than this sensor comes first
+    assert state(marked=True, in_service=False) == "not_in_service"
+    assert state(marked=True, lost=True) == "unknown"
+    assert state(marked=True, stale=True) == "stale"
+    assert state(marked=True, site_no_data=True) == "no_data"
+    assert (state(is_dcp=True, marked=True), state(is_dcp=True, fresh=False)) == ("valid", "no_data")
 
 
 # ---------------------------------------------------------------------------- minute view

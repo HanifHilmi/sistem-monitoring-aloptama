@@ -48,7 +48,7 @@ const option = computed<EChartsCoreOption | null>(() => {
         itemStyle: { color: `${flag}24`, borderColor: `${flag}80`, borderWidth: 1 },
         label: { color: flag },
       },
-      { xAxis: Date.parse(f.end) },
+      { xAxis: f.end ? Date.parse(f.end) : props.window.to.getTime() },
     ]),
     ...(props.detections ?? [])
       .filter((d) => d.status !== 'rejected')
@@ -161,7 +161,7 @@ const flagSpans = computed(() => {
   const to = props.window.to.getTime()
   return (props.flags ?? []).map((f) => {
     const a = Math.max(from, Date.parse(f.start))
-    const b = Math.min(to, Date.parse(f.end))
+    const b = f.end ? Math.min(to, Date.parse(f.end)) : to
     return {
       id: f.id,
       left: `${((a - from) / span.value) * 100}%`,

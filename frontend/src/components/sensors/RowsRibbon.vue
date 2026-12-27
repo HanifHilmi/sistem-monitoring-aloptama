@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Flag, Segment } from '@/api/types'
+import { endMs } from '@/utils/flags'
 import type { ChartWindow } from '@/utils/time'
 
 // Rows of time segments over the chart window (present weather, lightning). Darker = heavier or closer.
@@ -64,7 +65,7 @@ const place = (s: Segment) => {
           v-for="f in flags"
           :key="f.id"
           class="flag-hatch absolute inset-y-0 border-x border-flag"
-          :style="place([Date.parse(f.start), Date.parse(f.end), 0, ''])"
+          :style="place([Date.parse(f.start), endMs(f), 0, ''])"
           :title="t(`flags.reason.${f.reason}`)"
         />
       </div>

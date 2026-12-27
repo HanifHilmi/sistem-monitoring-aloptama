@@ -165,7 +165,7 @@ export function exportFile(kind: string, q: URLSearchParams, now: number): Sampl
     const rows: [number, string][] = []
     if (records.includes('flags'))
       for (const f of allFlags())
-        if (!f.removed_at && Date.parse(f.end) > from && Date.parse(f.start) < to)
+        if (!f.removed_at && (!f.end || Date.parse(f.end) > from) && Date.parse(f.start) < to)
           for (const c of f.components)
             rows.push([
               Date.parse(f.start),
@@ -176,8 +176,8 @@ export function exportFile(kind: string, q: URLSearchParams, now: number): Sampl
                 c.type,
                 '',
                 iso(f.start),
-                iso(f.end),
-                String((Date.parse(f.end) - Date.parse(f.start)) / MIN),
+                f.end ? iso(f.end) : '',
+                String(Math.floor(((f.end ? Date.parse(f.end) : now) - Date.parse(f.start)) / MIN)),
                 f.reason,
                 'active',
                 c.type === 'DCP' ? 'false' : 'true',

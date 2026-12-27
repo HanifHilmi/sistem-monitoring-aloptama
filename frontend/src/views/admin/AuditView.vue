@@ -57,6 +57,7 @@ const ENTITIES = [
 ]
 const fieldLabel = (k: string) => (te(`audit.fieldName.${k}`) ? t(`audit.fieldName.${k}`) : k)
 function showValue(key: string, v: unknown): string {
+  if (key === 'end' && v === null) return t('flags.running') // a flag without an end (FR-DQ-006)
   if (v === undefined || v === null || v === '') return '—'
   if (typeof v === 'boolean') return v ? t('audit.yes') : t('audit.no')
   if (key === 'role' && (v === 'viewer' || v === 'admin')) return t(`role.${v}`)

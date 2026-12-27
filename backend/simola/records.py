@@ -859,7 +859,7 @@ async def trace(
         for r in await conn.execute(
             text("""
             SELECT DISTINCT f.id, f.reason, f.start_at, f.end_at FROM flag f JOIN flag_component fc ON fc.flag_id = f.id
-            WHERE fc.component_id = :c AND f.end_at > :a AND f.start_at < :b
+            WHERE fc.component_id = :c AND (f.end_at IS NULL OR f.end_at > :a) AND f.start_at < :b
         """),
             params,
         )

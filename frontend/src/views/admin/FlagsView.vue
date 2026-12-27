@@ -10,7 +10,7 @@ import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { useAdminSystem } from '@/stores/admin'
-import { formatDuration, formatRange } from '@/utils/flags'
+import { endMs, formatDuration, formatFlagTime } from '@/utils/flags'
 import { sitePath } from '@/utils/paths'
 import { formatUtc } from '@/utils/time'
 
@@ -46,7 +46,11 @@ const monthFmt = computed(
 )
 const months = computed(() => {
   const out: { key: string; label: string; flags: FlagRow[] }[] = []
+  // the marks still running come first, whatever month they began in
+  const on = rows.value.filter((f) => !f.end && !f.removed_at)
+  if (on.length) out.push({ key: 'running', label: t('flags.running'), flags: on })
   for (const f of rows.value) {
+    if (on.includes(f)) continue
     const key = f.start.slice(0, 7)
     let m = out.find((x) => x.key === key)
     if (!m) out.push((m = { key, label: monthFmt.value.format(new Date(f.start)), flags: [] }))
@@ -60,21 +64,25 @@ const compName = (s: string, type: string) => {
   const c = x?.components.find((v) => v.type === type)
   return x && c ? `${x.name[lc.value]} · ${c.name[lc.value]}` : `${s} · ${type}`
 }
-const minutes = (f: FlagRow) => (Date.parse(f.end) - Date.parse(f.start)) / 60_000
+/** Its length, up to now while it runs, or up to when it was removed. */
+const minutes = (f: FlagRow) =>
+  Math.floor((endMs({ end: f.end ?? f.removed_at }) - Date.parse(f.start)) / 60_000)
 /** The flagged range on the site's charts, with an hour either side. */
 function chartLink(f: FlagRow) {
   const pad = 3_600_000
   const from = new Date(Date.parse(f.start) - pad).toISOString()
-  const to = new Date(Math.min(Date.parse(f.end) + pad, Date.parse(f.start) + 31 * 86_400_000)).toISOString()
+  const to = new Date(Math.min(endMs(f) + pad, Date.parse(f.start) + 31 * 86_400_000)).toISOString()
   return `${sitePath(systemCode, f.components[0]!.site)}?w=custom:${from}~${to}`
 }
 
 // ---- panel ------------------------------------------------------------------------------------------
-const panel = ref<{ kind: 'new' } | { kind: 'edit'; flag: FlagRow } | null>(null)
+const panel = ref<{ kind: 'new' } | { kind: 'edit' | 'end'; flag: FlagRow } | null>(null)
 const title = computed(() =>
-  panel.value?.kind === 'edit'
-    ? t('flags.form.titleEdit', { id: panel.value.flag.id })
-    : t('flags.form.titleNew'),
+  !panel.value || panel.value.kind === 'new'
+    ? t('flags.form.titleNew')
+    : t(panel.value.kind === 'end' ? 'flags.form.titleEnd' : 'flags.form.titleEdit', {
+        id: panel.value.flag.id,
+      }),
 )
 function done() {
   panel.value = null
@@ -155,10 +163,17 @@ watch(
               <span class="font-semibold" :class="f.removed_at ? 'text-ink-3 line-through' : ''">{{
                 t(`flags.reason.${f.reason}`)
               }}</span>
-              <span class="num text-ink-2" :class="f.removed_at ? 'line-through' : ''"
-                >{{ formatRange(f.start, f.end, lc, true) }} UTC</span
+              <span class="num text-ink-2" :class="f.removed_at ? 'line-through' : ''">{{
+                formatFlagTime(f, lc, t, true)
+              }}</span>
+              <span class="num text-xs text-ink-3"
+                >{{
+                  f.end || f.removed_at
+                    ? formatDuration(minutes(f), t)
+                    : t('flags.soFar', { d: formatDuration(minutes(f), t) })
+                }}
+                · #{{ f.id }}</span
               >
-              <span class="num text-xs text-ink-3">{{ formatDuration(minutes(f), t) }} · #{{ f.id }}</span>
               <span
                 v-if="f.removed_at"
                 class="rounded bg-sunken px-1.5 py-0.5 text-[0.6875rem] text-ink-2"
@@ -180,6 +195,15 @@ watch(
           <div class="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-start">
             <RouterLink :to="chartLink(f)" class="btn py-1 text-xs">{{ t('flags.openChart') }}</RouterLink>
             <button
+              v-if="!f.end && !f.removed_at"
+              type="button"
+              class="btn py-1 text-xs"
+              data-testid="flag-end"
+              @click="panel = { kind: 'end', flag: f }"
+            >
+              {{ t('flags.end') }}
+            </button>
+            <button
               v-if="!f.removed_at"
               type="button"
               class="btn py-1 text-xs"
@@ -195,9 +219,10 @@ watch(
     <SidePanel :open="panel !== null" :title="title" @close="panel = null">
       <FlagForm
         v-if="panel"
-        :key="panel.kind === 'edit' ? panel.flag.id : 'new'"
+        :key="panel.kind === 'new' ? 'new' : `${panel.kind}${panel.flag.id}`"
         :system="systemCode"
-        :flag="panel.kind === 'edit' ? panel.flag : null"
+        :flag="panel.kind === 'new' ? null : panel.flag"
+        :ending="panel.kind === 'end'"
         @done="done"
         @cancel="panel = null"
       />

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Flag, SystemInfo } from '@/api/types'
 import type { Locale } from '@/i18n'
-import { formatDuration, formatRange } from '@/utils/flags'
+import { endMs, formatDuration, formatFlagTime } from '@/utils/flags'
 import { formatUtc } from '@/utils/time'
 
 // Flags touching a chart window or a day (FR-DQ-007): reason and time for everyone; note and author only reach
@@ -24,7 +24,7 @@ const compName = (site: string, type: string) => {
   const c = s?.components.find((x) => x.type === type)
   return s && c ? `${s.name[lc.value]} · ${c.name[lc.value]}` : `${site} · ${type}`
 }
-const minutes = (f: Flag) => (Date.parse(f.end) - Date.parse(f.start)) / 60_000
+const minutes = (f: Flag) => (endMs(f) - Date.parse(f.start)) / 60_000
 </script>
 
 <template>
@@ -37,7 +37,10 @@ const minutes = (f: Flag) => (Date.parse(f.end) - Date.parse(f.start)) / 60_000
       <span class="min-w-0 flex-1 leading-snug">
         <span class="font-medium text-ink">{{ t(`flags.reason.${f.reason}`) }}</span>
         <span class="num text-ink-2">
-          · {{ formatRange(f.start, f.end, lc) }} UTC · {{ formatDuration(minutes(f), t) }}</span
+          · {{ formatFlagTime(f, lc, t) }} ·
+          {{
+            f.end ? formatDuration(minutes(f), t) : t('flags.soFar', { d: formatDuration(minutes(f), t) })
+          }}</span
         >
         <span v-if="withComponents" class="block text-ink-2">{{
           f.components.map((c) => compName(c.site, c.type)).join('; ')

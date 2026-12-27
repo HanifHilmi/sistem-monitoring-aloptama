@@ -243,7 +243,8 @@
     "no_data": "No data",
     "stale": "Stale",
     "not_in_service": "Not in service",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "flagged": "Flagged"
   },
   "window": {
     "label": "Chart window",
@@ -396,7 +397,8 @@
       "pdf": "PDF · {lang}",
       "none": "The first month of data is still running.",
       "open": "All exports"
-    }
+    },
+    "marked": "{n} sensor flagged | {n} sensors flagged"
   },
   "gust": {
     "title": "Gusts",
@@ -1035,7 +1037,7 @@
       "duration": "Duration {d}",
       "toHint": "the \"until\" minute itself is not included",
       "order": "\"Until\" must be later than \"From\".",
-      "future": "Flags cover the past only. Flag work that is still going on once it is finished.",
+      "future": "The end can't be in the future. If it isn't over yet, tick \"No end known yet\".",
       "long": "Longer than 31 days. For a sensor that is out of service, set its in-service period in Registry instead.",
       "reason": "Reason",
       "note": "Note",
@@ -1058,7 +1060,17 @@
       "effectNone": "not counted",
       "effectInRange": "{n} min in the range",
       "fromAlarm": "From the AWOS alarm: {message}, raised {time}.",
-      "alarmEnd": "The AWOS often does not log when an alarm ends, so set the end yourself, for example from the sensor’s chart."
+      "alarmEnd": "The AWOS often does not log when an alarm ends, so set the end yourself, for example from the sensor’s chart.",
+      "running": "Still running",
+      "runningLabel": "No end known yet",
+      "runningHint": "For a broken sensor that can't be repaired yet. It lasts until you end it.",
+      "soFar": "{d} so far",
+      "effectRunning": "Every new minute counts as lost too, until this flag is ended.",
+      "titleEnd": "End flag #{id}",
+      "end": "End flag",
+      "effectLostBefore": "already lost",
+      "good": "Sensor good again since (UTC)",
+      "endEffect": "Minutes before this time stay lost. Minutes from this time on count as usual."
     },
     "error": {
       "no_components": "Pick at least one component.",
@@ -1072,7 +1084,11 @@
       "note_too_long": "The note is longer than 500 characters.",
       "flag_removed": "This flag was removed in the meantime.",
       "flag_not_found": "This flag no longer exists."
-    }
+    },
+    "running": "Still running",
+    "since": "since {time}",
+    "soFar": "{d} so far",
+    "end": "End"
   },
   "rules": {
     "title": "Validity rules",
@@ -1896,8 +1912,8 @@
       "q_id": "The flag’s or detection’s number in SIMOLA.",
       "q_field": "detection rows: the field the rule checks.",
       "q_start": "Start, UTC.",
-      "q_end": "End, UTC (not included).",
-      "q_minutes": "Its length in minutes.",
+      "q_end": "End, UTC (not included). Empty while a flag is still running.",
+      "q_minutes": "Its length in minutes; for a flag still running, up to when the file was made.",
       "q_reason": "Flags: the reason. Detections: the rule type (range, step, stuck, spike or spatial).",
       "q_status": "Flags: active. Detections: confirmed, suspect or rejected.",
       "q_counts": "true when it takes minutes out of the figures: a flag, or a confirmed detection on a mandatory field.",

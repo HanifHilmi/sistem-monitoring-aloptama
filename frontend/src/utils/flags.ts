@@ -23,6 +23,25 @@ export function formatRange(start: string, end: string, lc: Locale, year = false
   return `${from} – ${fmt.format(new Date(end))} ${hhmm(end)}`
 }
 
+/** "since 9 Apr 2026 01:43 UTC" for a mark that is still running. */
+export const formatSince = (start: string, lc: Locale, year = true) =>
+  `${dayFmt(lc, year).format(new Date(start))} ${hhmm(start)} UTC`
+
+/** A flag's time as one text: its range, or since when it runs. */
+export const formatFlagTime = (
+  f: { start: string; end: string | null },
+  lc: Locale,
+  t: T,
+  year = false,
+): string =>
+  f.end
+    ? `${formatRange(f.start, f.end, lc, year)} UTC`
+    : t('flags.since', { time: formatSince(f.start, lc) })
+
+/** A mark's end, or now while it is still running. */
+export const endMs = (f: { end: string | null }, now = Date.now()) =>
+  f.end ? Date.parse(f.end) : Math.floor(now / 60_000) * 60_000
+
 export function formatDuration(minutes: number, t: T): string {
   const d = Math.floor(minutes / 1440)
   const h = Math.floor((minutes % 1440) / 60)

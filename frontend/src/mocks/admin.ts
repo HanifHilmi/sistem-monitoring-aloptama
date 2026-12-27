@@ -640,7 +640,8 @@ export function trace(scope: string, from: number, to: number, now: number): Tra
     detail: Record<string, unknown>,
   ) => out.push({ id: ++n, time, actor, action, entity_type: entity, entity_id: id, detail })
   for (const f of allFlags()) {
-    if (!f.components.some((c) => c.site === site && c.type === type) || !overlaps(f.start, f.end)) continue
+    if (!f.components.some((c) => c.site === site && c.type === type)) continue
+    if (!overlaps(f.start, f.end ?? new Date(now).toISOString())) continue
     const detail = { flag: f.id, reason: f.reason, start: f.start, end: f.end }
     add(f.created_at, f.created_by, 'flag_created', 'flag', String(f.id), detail)
     if (f.updated_at) add(f.updated_at, f.updated_by, 'flag_updated', 'flag', String(f.id), detail)

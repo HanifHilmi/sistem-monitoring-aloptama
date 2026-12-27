@@ -26,9 +26,9 @@ function view(f: StoredFlag, full: boolean): Flag {
 }
 
 /** The UTC days a range touches, up to today: the days a change recalculates. */
-function days(start: number, end: number, now: number): { from: string; to: string } | null {
+function days(start: number, end: number | null, now: number): { from: string; to: string } | null {
   const a = Math.floor(start / DAY) * DAY
-  const b = Math.min(Math.floor((end - 1) / DAY) * DAY, Math.floor(now / DAY) * DAY)
+  const b = Math.min(Math.floor(((end ?? now + 1) - 1) / DAY) * DAY, Math.floor(now / DAY) * DAY)
   return a <= b ? { from: iso(a).slice(0, 10), to: iso(b).slice(0, 10) } : null
 }
 function union(
@@ -42,7 +42,7 @@ function union(
 interface Draft {
   components: { site: string; type: string }[]
   start: number
-  end: number
+  end: number | null
   reason: FlagReason
   note: string
 }
@@ -53,9 +53,10 @@ function check(b: Record<string, unknown>, now: number): Draft | Response {
   if (comps.some((c) => !c)) return problem(404, 'component_not_found')
   if (comps.some((c) => c!.is_dcp)) return problem(422, 'dcp_cannot_be_flagged')
   const start = Math.floor(Date.parse(String(b.start)) / MIN) * MIN
-  const end = Math.floor(Date.parse(String(b.end)) / MIN) * MIN
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end) return problem(422, 'invalid_period')
-  if (end > Math.ceil(now / MIN) * MIN) return problem(422, 'flag_in_future')
+  const end = b.end === null ? null : Math.floor(Date.parse(String(b.end)) / MIN) * MIN
+  const latest = Math.ceil(now / MIN) * MIN
+  if (!Number.isFinite(start) || (end !== null && !(start < end))) return problem(422, 'invalid_period')
+  if (start >= latest || (end !== null && end > latest)) return problem(422, 'flag_in_future')
   if (start < Date.parse(SYSTEM.coverage_start)) return problem(422, 'before_coverage')
   if (!FLAG_REASONS.includes(b.reason as FlagReason)) return problem(422, 'invalid_reason')
   const note = String(b.note ?? '').trim()
@@ -104,7 +105,7 @@ export function publicFlags(url: URL): Response {
   const full = signedIn()
   return json(
     allFlags()
-      .filter((f) => !f.removed_at && Date.parse(f.end) > from && Date.parse(f.start) < to)
+      .filter((f) => !f.removed_at && (!f.end || Date.parse(f.end) > from) && Date.parse(f.start) < to)
       .filter((f) =>
         scope[0] === 'component'
           ? f.components.some((c) => c.site === scope[1] && c.type === scope[2])
@@ -135,14 +136,15 @@ export function flagsRoute(
     return json(
       allFlags()
         .filter((f) => removed || !f.removed_at)
-        .sort((a, c) => Date.parse(c.start) - Date.parse(a.start))
+        .sort((a, c) => Number(!c.end) - Number(!a.end) || Date.parse(c.start) - Date.parse(a.start))
         .map(row),
     )
   }
   if (path === '/admin/flags/preview' && method === 'GET') {
     const ids = (q.get('components') ?? '').split(',').filter(Boolean).map(Number)
     const start = Math.floor(Date.parse(q.get('from') ?? '') / MIN) * MIN
-    const end = Math.floor(Date.parse(q.get('to') ?? '') / MIN) * MIN
+    const to = q.get('to')
+    const end = to === null ? Math.ceil(now / MIN) * MIN : Math.floor(Date.parse(to) / MIN) * MIN
     if (!Number.isFinite(start) || !Number.isFinite(end) || start >= end)
       return problem(422, 'invalid_period')
     const exclude = q.get('exclude') ? Number(q.get('exclude')) : null
@@ -154,7 +156,7 @@ export function flagsRoute(
     const f = addFlag({
       components: d.components,
       start: iso(d.start),
-      end: iso(d.end),
+      end: d.end === null ? null : iso(d.end),
       reason: d.reason,
       note: d.note,
       created_by: user,
@@ -173,21 +175,25 @@ export function flagsRoute(
     const f = allFlags().find((x) => x.id === Number(m[1]))
     if (!f) return problem(404, 'flag_not_found')
     if (f.removed_at) return problem(409, 'flag_removed')
-    const before = days(Date.parse(f.start), Date.parse(f.end), now)
+    const ended = f.end ? Date.parse(f.end) : null
+    const before = days(Date.parse(f.start), ended, now)
     if (method === 'PATCH') {
       const d = check(b, now)
       if (d instanceof Response) return d
+      // ending a flag that runs changes only the days from its end on, as on the server
+      const ends = ended === null && d.end !== null && Date.parse(f.start) === d.start
+      const same = JSON.stringify(f.components) === JSON.stringify(d.components)
       Object.assign(f, {
         components: d.components,
         start: iso(d.start),
-        end: iso(d.end),
+        end: d.end === null ? null : iso(d.end),
         reason: d.reason,
         note: d.note,
         updated_by: user,
         updated_at: iso(now),
       })
       saveFlags()
-      const range = union(before, days(d.start, d.end, now))
+      const range = ends && same ? days(d.end!, null, now) : union(before, days(d.start, d.end, now))
       return json({ flag: row(f), job: range ? enqueueRecompute(range.from, range.to, user, now) : null })
     }
     if (method === 'DELETE') {

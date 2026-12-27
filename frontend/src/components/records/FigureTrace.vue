@@ -7,7 +7,7 @@ import type { TraceEvent } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
-import { formatDays, formatRange } from '@/utils/flags'
+import { formatDays, formatFlagTime, formatRange } from '@/utils/flags'
 import { adminPath } from '@/utils/paths'
 import { formatUtc } from '@/utils/time'
 
@@ -35,7 +35,9 @@ function describe(e: TraceEvent): string {
       return t(`trace.${e.action}`, {
         id: s(d.flag),
         reason: t(`flags.reason.${s(d.reason)}`),
-        range: formatRange(s(d.start), s(d.end), lc.value, true),
+        range: d.end
+          ? formatRange(s(d.start), s(d.end), lc.value, true)
+          : formatFlagTime({ start: s(d.start), end: null }, lc.value, t),
       })
     case 'detections_decided':
       return t(`trace.detection_${s(d.status)}`, {

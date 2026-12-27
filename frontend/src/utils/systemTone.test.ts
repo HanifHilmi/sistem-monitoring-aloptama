@@ -43,6 +43,10 @@ describe('a system menu’s colour', () => {
   it('is amber when some sensor is not valid', () => {
     expect(systemTone(status([cdp()], ['valid', 'field_missing']))).toBe('warn')
   })
+  it('stays green for a sensor under a flag that is still running: a known fault', () => {
+    expect(systemTone(status([cdp()], ['valid', 'flagged']))).toBe('ok')
+    expect(systemTone(status([cdp()], ['flagged', 'field_missing']))).toBe('warn')
+  })
   it('is red when a CDP isn’t producing data', () => {
     expect(systemTone(status([cdp(), cdp({ code: 'CDP2', data_flow: 'not_producing' })], ['valid']))).toBe(
       'bad',
