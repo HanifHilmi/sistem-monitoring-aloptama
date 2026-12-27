@@ -134,7 +134,11 @@ ADMIN_ROUTES = (
 # Viewer routes that only take POST: the monthly PDF report (R3.5) draws a file and changes no data.
 VIEWER_POSTS = ("/api/v1/systems/{code}/exports/monthly-report",)
 # Read with an application key, only inside the server through Coolify's proxy: the web server answers 404.
-KEY_ROUTES = ("/api/integration/v1/laik", "/api/integration/v1/events")
+KEY_ROUTES = (
+    "/api/integration/v1/laik",
+    "/api/integration/v1/events",
+    "/api/integration/v1/figures",
+)
 AUTH_ROUTES = ("/api/v1/auth/me", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/password")
 # Every state-changing route the API may publish; a new one fails the check until it is reviewed here.
 KNOWN_WRITES = {
