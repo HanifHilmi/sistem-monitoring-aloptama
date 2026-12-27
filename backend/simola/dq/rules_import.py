@@ -34,7 +34,7 @@ class RuleEntry(BaseModel):
     model_config = ConfigDict(extra="forbid")  # "enabled" too: the file can't turn a rule on
 
     component_type: str = Field(max_length=20)
-    field: str = Field(max_length=20)
+    field: str = Field(max_length=40)  # AWS Digi's names are its server's own, up to 30 characters
     type: str = Field(max_length=20)
     params: dict[str, Any]
     site: str | None = Field(None, max_length=40)

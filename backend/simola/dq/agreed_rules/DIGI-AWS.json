@@ -1,0 +1,33 @@
+{
+  "system": "DIGI-AWS",
+  "agreed_on": "2026-12-27",
+  "note": "Agreed with the Product Owner on 2026-12-27 (docs/design/dq-checks.md, section 12).",
+  "rules": [
+    {"component_type": "ANEM", "field": "wind_direction_prevailing_60", "type": "range", "params": {"min": 0, "max": 360}},
+    {"component_type": "ANEM", "field": "wind_direction_prevailing_60", "type": "stuck", "params": {"minutes": 60}},
+    {"component_type": "ANEM", "field": "wind_speed_avg_60", "type": "range", "params": {"min": 0, "max": 20}},
+    {"component_type": "ANEM", "field": "wind_speed_avg_60", "type": "stuck", "params": {"minutes": 15, "ignore": [0], "with": "wind_direction_prevailing_60"}},
+    {"component_type": "ATRH", "field": "temperature_avg_60", "type": "range", "params": {"min": 20, "max": 38}},
+    {"component_type": "ATRH", "field": "temperature_avg_60", "type": "step", "params": {"max_change": 1.5}},
+    {"component_type": "ATRH", "field": "temperature_avg_60", "type": "stuck", "params": {"minutes": 60}},
+    {"component_type": "ATRH", "field": "temperature_avg_60", "type": "spike", "params": {"max_change": 1.5, "back": 30}},
+    {"component_type": "ATRH", "field": "humidity_avg_60", "type": "range", "params": {"min": 35, "max": 100}},
+    {"component_type": "ATRH", "field": "humidity_avg_60", "type": "step", "params": {"max_change": 10}},
+    {"component_type": "ATRH", "field": "humidity_avg_60", "type": "stuck", "params": {"minutes": 300}},
+    {"component_type": "ATRH", "field": "humidity_avg_60", "type": "spike", "params": {"max_change": 10, "back": 30}},
+    {"component_type": "BARO", "field": "pressure_avg_60", "type": "range", "params": {"min": 1000, "max": 1018}},
+    {"component_type": "BARO", "field": "pressure_avg_60", "type": "step", "params": {"max_change": 1}},
+    {"component_type": "BARO", "field": "pressure_avg_60", "type": "stuck", "params": {"minutes": 150}},
+    {"component_type": "BARO", "field": "pressure_avg_60", "type": "spike", "params": {"max_change": 1, "back": 30}},
+    {"component_type": "RAIN", "field": "precipitation_accum_3600", "type": "range", "params": {"min": 0, "max": 100}},
+    {"component_type": "RAIN", "field": "precipitation_accum_3600", "type": "stuck", "params": {"minutes": 150, "ignore": [0]}},
+    {"component_type": "SOLR", "field": "solar_radiation_avg_60", "type": "range", "params": {"min": 0, "max": 1600}},
+    {"component_type": "SOLR", "field": "solar_radiation_avg_60", "type": "stuck", "params": {"minutes": 1200}},
+    {"component_type": "EVTEMP", "field": "ev_water_temperature_avg_60", "type": "range", "params": {"min": 20, "max": 43}},
+    {"component_type": "EVTEMP", "field": "ev_water_temperature_avg_60", "type": "step", "params": {"max_change": 1.5}},
+    {"component_type": "EVTEMP", "field": "ev_water_temperature_avg_60", "type": "stuck", "params": {"minutes": 240}},
+    {"component_type": "EVTEMP", "field": "ev_water_temperature_avg_60", "type": "spike", "params": {"max_change": 1.5, "back": 30}},
+    {"component_type": "EVWIND", "field": "ev_wind_speed_avg_60", "type": "range", "params": {"min": 0, "max": 10}},
+    {"component_type": "EVWIND", "field": "ev_wind_speed_avg_60", "type": "stuck", "params": {"minutes": 1200}}
+  ]
+}

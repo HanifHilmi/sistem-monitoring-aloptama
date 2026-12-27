@@ -15,7 +15,7 @@ from simola.dq import agreed, detect
 from simola.dq import rules as R
 from simola.dq.rules_import import RulesDoc
 from simola.registry import System
-from tests.unit.test_rules_import import WIDB, WIDN, entry
+from tests.unit.test_rules_import import DIGI, WIDB, WIDN, entry
 
 AGREED = date(2026, 12, 23)
 BEFORE, AFTER = datetime(2026, 11, 5, tzinfo=UTC), datetime(2026, 12, 24, 1, tzinfo=UTC)
@@ -62,14 +62,20 @@ def test_which_rules_wait_for_an_admin(rule: R.RuleRow | None, action: str) -> N
     assert items[0].waiting == (action in ("on", "limit"))
 
 
-@pytest.mark.parametrize(("system", "rules", "day"), [(WIDN, 42, 22), (WIDB, 28, 23)])
+@pytest.mark.parametrize(("system", "rules", "day"), [(WIDN, 42, 22), (WIDB, 28, 23), (DIGI, 26, 27)])
 def test_the_lists_ship_with_simola_and_name_the_day_they_were_agreed(
     system: System, rules: int, day: int
 ) -> None:
     d = agreed.document(system.code)
     assert d is not None and d.system == system.code and d.agreed_on == date(2026, 12, day)
     assert [i.action for i in agreed.review(system, d, [])] == ["on"] * rules
-    assert agreed.document("DIGI-AWS") is None
+    assert agreed.document("NEW-STATION") is None
+
+
+def test_the_broken_level_sensor_of_aws_digi_is_not_offered() -> None:
+    """Its values are agreed, but they wait for its repair (docs/design/dq-checks.md, section 12)."""
+    d = agreed.document("DIGI-AWS")
+    assert d is not None and "EVLEVEL" not in {r.component_type for r in d.rules}
 
 
 def test_a_count_holds_until_any_rule_is_saved_added_or_deleted() -> None:

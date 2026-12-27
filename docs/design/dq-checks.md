@@ -2,7 +2,7 @@
 
 **Status:** D1–D8 decided by the Product Owner, 2026-12-21. PRD v2.11 and the screens approved from mockups the same day, and built that day
 (migration 0018). The rule review of §1 finished on 2026-12-22: the agreed values are in §10. D9 (turning them on together) was
-decided on 2026-12-24, PRD v2.19.
+decided on 2026-12-24, PRD v2.19. Tambelan's values are in §11, AWS Digi's in §12.
 **Source:** PRD v2.10 §7.5 (FR-DQ-001…008). Facts in §2 and §3 come from read-only queries of production's database
 and from SIMOLA's own rule code run over one year of WIDN's minutes (24 Dec 2025, where the data starts, to 21 Dec 2026).
 
@@ -389,3 +389,76 @@ first right one. Dew point is not a mandatory field, so confirming them changes 
 - **Q7. The pyranometer reads about a third low.** In steady sun around noon it gives 55 to 73 % of the theoretical clear sky at
   Tambelan (Haurwitz model), in every month since the first data in May 2025, and least in September and October 2026. Possible
   causes: a wrong calibration factor, a dirty dome, a tilted sensor. The range stays at 1450, so that a repaired sensor is not marked.
+
+## 12. The agreed rules for AWS Digi (2026-12-27)
+
+**Status:** the Product Owner went through AWS Digi's sensors in seven steps and closed them on 2026-12-27 with the values below.
+[DIGI-AWS.json](../../backend/simola/dq/agreed_rules/DIGI-AWS.json) holds the 26 rules of steps 2 to 7. Like the other lists they
+stay off until an Admin turns them on (FR-DQ-010).
+
+**Method:** all of AWS Digi's minutes from 8 Aug 2024 to 27 Dec 2026 (about 1.25 million per field), read-only, run through
+SIMOLA's own rule code. Each limit rests on what AWS Digi itself has measured. There is one site, so no spatial check and no drift.
+The values are SIMOLA's one-minute fields in the units of the logger's files.
+
+| Step | Sensor | Field | Check | Value | Seen at AWS Digi |
+|---|---|---|---|---|---|
+| 1 | Pan level | `ev_water_level_avg_60` | Range, step | 8–106.5, 40 in a minute: **not in the list** | broken since 9 Apr 2026, see below |
+| 2 | Pan water thermometer | `ev_water_temperature_avg_60` | Range | 20–43 °C | 22.9 to just under 43; one day above |
+| | | | Step | 1.5 °C | 28 jumps, all at work on the pan |
+| | | | Stuck | 240 min | longest 167 min, at night |
+| | | | Spike | 1.5 °C, back within 30 min | 14 |
+| | Pan wind | `ev_wind_speed_avg_60` | Range | 0–10 m/s | highest 6.17 |
+| | | | Stuck | 1200 min, nothing ignored | longest 956 min, at 0 |
+| 3 | Temperature, humidity | `temperature_avg_60` | Range | 20–38 °C | 21.8–34.3 outside the faults |
+| | | | Step | 1.5 °C | largest 0.83 |
+| | | | Stuck | 60 min | longest 38 min |
+| | | | Spike | 1.5 °C, back within 30 min | none outside the faults |
+| | | `humidity_avg_60` | Range | 35–100 % | lowest 42.85 |
+| | | | Step | 10 points | largest 8.2 |
+| | | | Stuck | 300 min, nothing ignored | longest 268 min |
+| | | | Spike | 10 points, back within 30 min | none outside the faults |
+| 4 | Barometer | `pressure_avg_60` | Range | 1000–1018 hPa | 1001.5–1014.8 |
+| | | | Step | 1 hPa | largest real one 0.66, in a squall |
+| | | | Stuck | 150 min | longest real one 96 min |
+| | | | Spike | 1 hPa, back within 30 min | none |
+| 5 | Wind at 10 m | `wind_speed_avg_60` | Range | 0–20 m/s | highest 10.75 |
+| | | | Stuck | 15 min, ignoring 0, together with the direction | never more than 3 min |
+| | | `wind_direction_prevailing_60` | Range | 0–360° | 0–360 |
+| | | | Stuck | 60 min | longest 28 min, in calm |
+| 6 | Rain gauge | `precipitation_accum_3600` | Range | 0–100 mm in an hour | highest 82.2 |
+| | | | Stuck | 150 min, ignoring 0 | longest 114 min, two real showers |
+| 7 | Pyranometer | `solar_radiation_avg_60` | Range | 0–1600 W/m² | highest 1463 |
+| | | | Stuck | 1200 min, nothing ignored | longest 1032 min, at 0 |
+
+**All 26 together:** 275 suspects on 32 days by SIMOLA's own count (FR-DQ-010) on production's records, 27 Dec 2026: 246 of the
+thermohygrometer in its 16 faults, 25 of the water thermometer on 11 days, 4 of the barometer in its three freezes, none of the others.
+The step suspects that belong to a spike are counted once, as a detection run does, so the numbers in the table add up to more.
+Confirming every one would make 7,926 sensor minutes unavailable.
+
+**Notes**
+- **The pan level sensor is broken** since 9 April 2026 01:43 UTC and has no spare part. A flag without an end keeps it out of the
+  figures (FR-DQ-006, v2.23). Its two rules would raise suspects every day for nothing, so they wait for the repair and are not in
+  the list: loading the list would offer them.
+- **The water's jumps are work on the pan.** All but one lie between 07:28 and 10:10 WIB, mostly on days when the pan was emptied; the
+  other one is the adjustment of 7 Oct 2026.
+- **The thermohygrometer failed 16 times** (29 Oct 2025, then from 16 Jun to 20 Nov 2026): the temperature falls to about −40 °C or
+  climbs as high as 53.6, and the humidity often drops to 0 or stands still. It was replaced around 20 November or 4 December 2026.
+- **The barometer froze three times in December 2026** for 14 to 19 hours, while the other sensors went on.
+- **The 10 m wind sensor (ultrasonic) goes blind in rain:** speed 0 without a direction, 11 times for 46 minutes or longer. The direction is a
+  mandatory field, so these minutes already count as unavailable, and a rule for speed stuck at 0 would add nothing.
+- **Rain is a total per clock hour** that restarts at 0, so a step or a spike rule would fire after every heavy shower, and a value
+  above 0 can stand still for up to about two hours when showers fall on both sides of the hour.
+- **0 by day is not a fault here.** The pyranometer shows nothing below about 30 W/m²: every night is exactly 0 for about 12 hours,
+  and dark storms read 0 too (2 % of the minutes with the sun 15° or higher). The 180 minutes of Tambelan would mark every night;
+  1200 minutes mark a sensor that stays at 0 for a whole day. One stuck rule per field is possible, so a shorter freeze above 0 is
+  not seen.
+- **Gusts and clouds** change wind and light too quickly for step or spike rules.
+
+**What these rules cannot see** (for the station)
+- **Q8. A partly blocked rain gauge** looks like dry weather. Until April 2026 the pan's level confirmed the gauge (0.85 to 0.88 mm of
+  level per mm of rain in every half year, which also says that the level is in millimetres); without the level sensor nothing does.
+- **Q9. The pan wind is slower from the south** since about April 2026 (1.1–1.2 m/s instead of 1.5–1.6 at 3–4 m/s on the 10 m sensor),
+  and unchanged from the north: something south of the pan may shelter it.
+- **Q10. The water thermometer** read 1.4–3.5 °C above the air at night until the adjustment of 7 Oct 2026, and about 0 since: earlier
+  values are probably about 3 °C too high.
+- **Q11. The logger** left no records ten times between 3 and 19 December 2026, for up to almost five hours.

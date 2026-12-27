@@ -154,7 +154,7 @@ async def pending_suspects(conn: AsyncConnection, system: System) -> int:
 class RuleBody(BaseModel):
     system: str = DEFAULT_SYSTEM
     component_type: str = Field(max_length=20)
-    field: str = Field(max_length=20)
+    field: str = Field(max_length=40)
     site: str | None = Field(default=None, max_length=40)
     type: str = Field(max_length=20)
     params: dict[str, Any] = Field(default_factory=dict)

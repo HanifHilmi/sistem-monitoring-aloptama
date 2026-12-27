@@ -29,18 +29,31 @@ FIELDS: dict[str, tuple[str, ...]] = {
     "RVR": ("RVR", "VIS", "ALS"),
     "SOLR": ("SOL",),
 }
+DIGI_FIELDS = {
+    "LOGGER": (),
+    "ANEM": ("wind_speed_avg_60", "wind_direction_prevailing_60"),
+    "ATRH": ("temperature_avg_60", "humidity_avg_60"),
+    "BARO": ("pressure_avg_60",),
+    "RAIN": ("precipitation_accum_3600",),
+    "SOLR": ("solar_radiation_avg_60",),
+    "EVLEVEL": ("ev_water_level_avg_60",),
+    "EVTEMP": ("ev_water_temperature_avg_60",),
+    "EVWIND": ("ev_wind_speed_avg_60",),
+}
 
 
-def station(code: str, sites: dict[str, tuple[str, ...]]) -> System:
+def station(
+    code: str, sites: dict[str, tuple[str, ...]], fields: dict[str, tuple[str, ...]] = FIELDS
+) -> System:
     """The sites with their sensors, as the registry has them."""
     metrics = {
         f: MetricField(f, f.lower(), "text" if f == "PW" else "numeric", None, f, f, i)
-        for i, f in enumerate(sorted({f for fs in FIELDS.values() for f in fs}))
+        for i, f in enumerate(sorted({f for fs in fields.values() for f in fs}))
     }
     made = []
     for n, (slug, types) in enumerate(sites.items(), start=1):
         comps = tuple(
-            Component(n * 100 + i, n, t, t == "DCP", t, t, i, FIELDS[t], (), None, None)
+            Component(n * 100 + i, n, t, t == "DCP", t, t, i, fields[t], (), None, None)
             for i, t in enumerate(types)
         )
         made.append(Site(n, slug, slug, slug, slug, slug, n, comps))
@@ -56,6 +69,7 @@ WIDN = station(
     },
 )
 WIDB = station("WIDB-CAT1", {"21": ("DCP", "ANEM", "ATRH", "BARO", "RAIN", "SOLR")})
+DIGI = station("DIGI-AWS", {"aws": tuple(DIGI_FIELDS)}, DIGI_FIELDS)
 
 
 def doc(*rules: dict[str, Any], system: str = "WIDB-CAT1") -> RulesDoc:
@@ -165,7 +179,7 @@ def test_a_file_names_its_station_and_never_turns_a_rule_on(bad: dict[str, Any])
         RulesDoc.model_validate(bad)
 
 
-@pytest.mark.parametrize(("system", "rules"), [(WIDN, 42), (WIDB, 28)])
+@pytest.mark.parametrize(("system", "rules"), [(WIDN, 42), (WIDB, 28), (DIGI, 26)])
 def test_the_agreed_lists_are_valid_and_loading_one_twice_changes_nothing(system: System, rules: int) -> None:
     d = RulesDoc.model_validate_json((FILES / f"{system.code}.json").read_text(encoding="utf-8"))
     steps = plan(system, d, [])

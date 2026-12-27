@@ -91,3 +91,17 @@ test.describe('Agreed rules', () => {
     await expect(page.getByTestId('agreed-review')).toHaveCount(0)
   })
 })
+
+test("AWS Digi's long field names stay in their column", async ({ page, t }) => {
+  await page.addInitScript(() => localStorage.setItem('simola.admin.system', 'DIGI-AWS'))
+  await page.goto('/login?next=/admin/rules')
+  await signIn(page, t)
+  const rows = page.getByTestId('rule-field')
+  await expect(rows.filter({ hasText: 'wind_direction_prevailing_60' })).toBeVisible(slow)
+  // The name's column is the row's first child; what doesn't fit it runs under the rules beside it.
+  const over = await rows.evaluateAll(
+    (all) =>
+      all.filter((r) => r.firstElementChild!.scrollWidth > r.firstElementChild!.clientWidth + 1).length,
+  )
+  expect(over).toBe(0)
+})

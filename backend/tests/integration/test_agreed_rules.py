@@ -17,6 +17,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from simola.dq import agreed
 from tests.integration.browser import Browser, _add_user
 from tests.integration.test_admin_ops import run_queued
 
@@ -217,8 +218,9 @@ async def test_counting_changes_nothing_and_turning_on_finds_what_was_counted(
 
 
 async def test_a_station_without_an_agreed_list_has_nothing_to_turn_on(
-    engine: AsyncEngine, admin_name: str
+    engine: AsyncEngine, admin_name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(agreed, "document", lambda code: None)  # every station has a list by now
     async with Browser() as admin:
         assert (await admin.login(admin_name)).status_code == 200
         r = await admin.get(AGREED, params={"system": "DIGI-AWS"})

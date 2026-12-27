@@ -143,3 +143,16 @@ async def test_widns_list_fits_its_registry_and_touches_no_other_station(
         assert dry["system"] == "WIDN-CAT3"
         assert dry["added"] + dry["changed"] + dry["same"] + dry["on"] == 42
         assert await _rules(admin, "WIDB-CAT1") == before
+
+
+async def test_aws_digis_list_fits_its_sensors_and_long_names_are_accepted(
+    engine: AsyncEngine, admin_name: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    dry = await _run(FILES / "DIGI-AWS.json", capsys, dry_run=True)
+    assert (dry["added"], len(dry["lines"]), dry["dry_run"]) == (26, 26, True)
+    async with Browser() as admin:
+        assert (await admin.login(admin_name)).status_code == 200
+        assert await _rules(admin, "DIGI-AWS") == {}
+        body = {"system": "DIGI-AWS", "component_type": "ANEM", "field": "wind_direction_prevailing_60"}
+        r = await admin.send("POST", RULES, {**body, "type": "range", "params": {}})
+        assert (r.status_code, r.json()["code"]) == (422, "range_needs_a_limit")  # not refused for its length

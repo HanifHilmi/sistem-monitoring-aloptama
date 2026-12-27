@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { api, ApiProblem } from '@/api/client'
 import type { AgreedRule, AgreedRules, JobRow, Rule, SystemInfo } from '@/api/types'
+import FieldCode from '@/components/FieldCode.vue'
 import { usePolling } from '@/composables/usePolling'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
@@ -399,7 +400,9 @@ const day = (d: string) =>
           <div v-for="f in fields(s)" :key="f.code" class="flex flex-col gap-1.5 sm:flex-row sm:items-start">
             <span class="w-40 shrink-0 text-xs">
               {{ info.fields[f.code]?.name[lc] }}
-              <span class="num text-ink-3">{{ f.code }}{{ mandatory(s.type, f.code) ? '*' : '' }}</span>
+              <span class="num inline-block max-w-full text-ink-3"
+                ><FieldCode :code="f.code" />{{ mandatory(s.type, f.code) ? '*' : '' }}</span
+              >
             </span>
             <span class="flex min-w-0 flex-1 flex-wrap gap-1.5">
               <span

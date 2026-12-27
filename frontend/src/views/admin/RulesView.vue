@@ -6,6 +6,7 @@ import { api } from '@/api/client'
 import type { Rule, SystemInfo } from '@/api/types'
 import AgreedRules from '@/components/detections/AgreedRules.vue'
 import RuleForm from '@/components/detections/RuleForm.vue'
+import FieldCode from '@/components/FieldCode.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
@@ -122,8 +123,10 @@ function done() {
         >
           <span class="w-48 shrink-0 text-sm">
             {{ f.name }}
-            <span class="num text-xs text-ink-3"
-              >{{ f.code }}<span v-if="f.mandatory" :title="t('sensor.mandatory')">*</span></span
+            <span class="num inline-block max-w-full text-xs text-ink-3"
+              ><FieldCode :code="f.code" /><span v-if="f.mandatory" :title="t('sensor.mandatory')"
+                >*</span
+              ></span
             >
             <span class="block text-[0.6875rem]" :class="f.mandatory ? 'text-ink-2' : 'text-ink-3'">{{
               f.mandatory ? t('rules.mandatory') : t('rules.optional')
