@@ -81,7 +81,9 @@ const several = computed(() => (data.data.value?.length ?? 0) > 1)
         <p v-if="s.alarms.not_cleared.length" class="text-xs text-ink-3">
           {{ t('alarms.notCleared.title', { n: s.alarms.not_cleared.length }, s.alarms.not_cleared.length) }}
         </p>
-        <RouterLink :to="`${boardPath(s.code)}/alarms`" class="text-[0.8125rem] text-accent hover:underline"
+        <RouterLink
+          :to="`${boardPath(s.code)}/alarms`"
+          class="tap text-[0.8125rem] text-accent hover:underline"
           >{{ t('overview.alarmsCard.open') }} →</RouterLink
         >
       </div>

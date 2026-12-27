@@ -52,7 +52,7 @@ function choose(code: string, close: () => void) {
             <span class="truncate">{{ name(admin.system) }}</span>
           </span>
         </span>
-        <span class="text-[0.625rem] text-ink-3" aria-hidden="true">▾</span>
+        <span class="text-[0.6875rem] text-ink-3" aria-hidden="true">▾</span>
       </button>
     </template>
     <template #default="{ close }">
@@ -78,7 +78,7 @@ function choose(code: string, close: () => void) {
         data-testid="admin-system-soon"
       >
         {{ t(`nav.upcoming.${u.key}`) }}
-        <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.625rem]">{{ t('nav.comingSoon') }}</span>
+        <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.6875rem]">{{ t('nav.comingSoon') }}</span>
       </div>
       <p class="mt-1 border-t border-line px-3 pb-1.5 pt-2 text-xs text-ink-3">
         {{ t('admin.system.note') }}

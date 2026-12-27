@@ -55,7 +55,7 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
           v-for="(c, ci) in g.cols"
           :key="c.name"
           type="button"
-          class="num max-w-full truncate rounded border px-1.5 py-0.5 text-[0.6875rem]"
+          class="num max-w-full truncate rounded border px-1.5 py-0.5 text-[0.6875rem] max-sm:min-h-9 max-sm:px-2"
           :class="
             offsets[gi]! + ci === focusIdx
               ? 'border-accent bg-accent text-on-accent'

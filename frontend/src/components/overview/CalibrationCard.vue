@@ -110,7 +110,7 @@ const dateFmt = computed(
       <RouterLink
         v-if="auth.isAdmin"
         to="/admin/calibration"
-        class="mt-auto text-[0.8125rem] text-accent hover:underline"
+        class="tap mt-auto text-[0.8125rem] text-accent hover:underline"
         >{{ t('overview.calibrationCard.open') }} →</RouterLink
       >
     </template>

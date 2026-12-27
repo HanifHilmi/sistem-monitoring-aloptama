@@ -126,7 +126,7 @@ const hours = (m: number) => (m >= 120 ? t('quality.hours', { h: num(m / 60, lc.
             <RouterLink
               v-if="auth.isAdmin"
               :to="adminPath(code, 'review')"
-              class="text-accent hover:underline"
+              class="tap text-accent hover:underline"
               >{{ t('quality.review') }} →</RouterLink
             >
           </p>
@@ -230,7 +230,7 @@ const hours = (m: number) => (m >= 120 ? t('quality.hours', { h: num(m / 60, lc.
 
       <p class="max-w-3xl text-xs text-ink-3">
         {{ t('quality.note') }}
-        <RouterLink :to="`/systems/${code}/definitions`" class="text-accent hover:underline"
+        <RouterLink :to="`/systems/${code}/definitions`" class="tap text-accent hover:underline"
           >{{ t('quality.definitionsLink', { v: summary.definitions_version }) }} →</RouterLink
         >
       </p>

@@ -171,7 +171,7 @@ const level = (a: { pct: number | null; missing: number }) => LEVEL_TEXT[figureL
           <div v-else class="flex max-w-xl flex-col gap-1" data-testid="mandatory-preview">
             <div class="grid grid-cols-[minmax(5rem,7.5rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1">
               <span />
-              <span class="relative h-4 text-[0.625rem] text-ink-3" aria-hidden="true">
+              <span class="relative h-4 text-[0.6875rem] text-ink-3" aria-hidden="true">
                 <span
                   v-for="tk in scaleOf(preview[m.type] as MandatoryPreview).ticks"
                   :key="tk.v"
@@ -181,7 +181,7 @@ const level = (a: { pct: number | null; missing: number }) => LEVEL_TEXT[figureL
                   >{{ tk.label }}</span
                 >
               </span>
-              <span class="text-right text-[0.625rem] text-ink-3">%</span>
+              <span class="text-right text-[0.6875rem] text-ink-3">%</span>
               <template v-for="s in (preview[m.type] as MandatoryPreview).sites" :key="s.slug">
                 <span class="truncate text-ink-2">{{ s.name[lc] }}</span>
                 <span class="relative h-6 rounded-[2px] bg-sunken" aria-hidden="true">

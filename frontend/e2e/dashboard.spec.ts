@@ -2,7 +2,7 @@
 import { BOARD, expect, expectNoPageScroll, hasAccount, signIn, site, test } from './fixtures'
 
 test.describe('Dashboard and system menu', () => {
-  test('each system shows right now, the month so far and its sites', async ({ page, t }) => {
+  test('each system shows right now, the month so far and its sites', async ({ page, t, isMobile }) => {
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1 })).toContainText(t('overview.title'))
     const panel = page.getByTestId('system-panel').first()
@@ -11,7 +11,8 @@ test.describe('Dashboard and system menu', () => {
     const month = panel.getByTestId('system-month')
     await expect(month).toContainText(t('overview.slaMonth'))
     await expect(month.getByText(/\d{1,3}[.,]\d{2}/).first()).toBeVisible()
-    await expect(month.getByTestId('strip-sla').first()).toBeVisible()
+    // a link per day on wider screens; on phones the whole strip is one link to the board
+    await expect(month.getByTestId(isMobile ? 'strip-phone' : 'strip-sla').first()).toBeVisible()
     await expect(panel.getByTestId('site-card')).toHaveCount(3)
     // public cards only: calibration, alarms and the monthly report are for signed-in users
     await expect(page.getByTestId('card-outages')).toBeVisible()
@@ -27,14 +28,15 @@ test.describe('Dashboard and system menu', () => {
   test('a day in the month strip opens the board on that day; a site card opens the site', async ({
     page,
     t,
+    isMobile,
   }) => {
     await page.goto('/')
     const panel = page.getByTestId('system-panel').first()
-    const first = panel.getByTestId('strip-sla').first()
+    const first = panel.getByTestId(isMobile ? 'strip-phone' : 'strip-sla').first()
     await expect(first).toBeVisible()
     const day = new Date().toISOString().slice(0, 8) + '01'
     await first.click()
-    await expect(page).toHaveURL(new RegExp(`${BOARD}\\?p=day(:|%3A)${day}$`))
+    await expect(page).toHaveURL(new RegExp(isMobile ? `${BOARD}$` : `${BOARD}\\?p=day(:|%3A)${day}$`))
     await expect(page.getByRole('heading', { level: 1 })).toContainText(t('board.title'))
     await page.goBack()
     await panel.locator(`a[data-testid="site-card"][href="${site('22')}"]`).click()

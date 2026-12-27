@@ -105,11 +105,15 @@ const upcoming = computed(() =>
         class="mx-auto flex h-12 items-center gap-3 px-3 sm:px-5"
         :class="wall ? 'max-w-none' : 'max-w-[100rem]'"
       >
-        <RouterLink to="/" class="flex shrink-0 items-center gap-2" @click="menuOpen = false">
+        <RouterLink to="/" class="flex shrink-0 items-center gap-2 max-sm:min-h-10" @click="menuOpen = false">
           <SimolaMark class="h-5 w-auto text-accent" data-testid="brand-mark" />
           <span class="text-sm font-semibold tracking-tight">SIMOLA</span>
         </RouterLink>
-        <nav v-if="!wall" class="ml-3 hidden items-center gap-1 lg:flex" :aria-label="t('nav.menu')">
+        <nav
+          v-if="!wall"
+          class="ml-3 hidden items-center gap-1 whitespace-nowrap xl:flex"
+          :aria-label="t('nav.menu')"
+        >
           <RouterLink
             to="/"
             class="rounded-md px-2.5 py-1.5 text-sm text-ink-2 hover:bg-sunken hover:text-ink"
@@ -150,7 +154,7 @@ const upcoming = computed(() =>
             <UserMenu />
             <button
               type="button"
-              class="icon-btn"
+              class="icon-btn max-sm:hidden"
               :aria-label="`${t('nav.theme')}: ${t(`nav.themeName.${theme}`)}`"
               :title="t(`nav.themeName.${theme}`)"
               @click="cycleTheme"
@@ -159,7 +163,7 @@ const upcoming = computed(() =>
             </button>
             <button
               type="button"
-              class="icon-btn num"
+              class="icon-btn num max-sm:hidden"
               :aria-label="`${t('nav.language')}: ${t('nav.switchTo')}`"
               @click="setLocale(otherLocale)"
             >
@@ -167,7 +171,7 @@ const upcoming = computed(() =>
             </button>
             <button
               type="button"
-              class="icon-btn lg:hidden"
+              class="icon-btn xl:hidden"
               :aria-expanded="menuOpen"
               aria-controls="mobile-nav"
               :aria-label="t('nav.menu')"
@@ -181,10 +185,10 @@ const upcoming = computed(() =>
       <nav
         v-if="menuOpen && !wall"
         id="mobile-nav"
-        class="border-t border-line px-3 pb-2 pt-1 lg:hidden"
+        class="border-t border-line px-3 pb-2 pt-1 xl:hidden"
         :aria-label="t('nav.menu')"
       >
-        <RouterLink to="/" class="block py-2 text-sm" @click="menuOpen = false">{{
+        <RouterLink to="/" class="block py-3 text-sm" @click="menuOpen = false">{{
           t('nav.dashboard')
         }}</RouterLink>
         <div v-for="m in menus" :key="m.code" class="border-t border-line py-1">
@@ -194,12 +198,12 @@ const upcoming = computed(() =>
             v-for="i in m.items"
             :key="i.to"
             :to="i.to"
-            class="block py-2 pl-3 text-sm"
+            class="block py-3 pl-3 text-sm"
             @click="menuOpen = false"
             >{{ i.label }}</RouterLink
           >
           <p v-for="l in m.later" :key="l" class="py-2 pl-3 text-sm text-ink-3">
-            {{ l }} <span class="text-[0.625rem]">· {{ t('nav.later') }}</span>
+            {{ l }} <span class="text-[0.6875rem]">· {{ t('nav.later') }}</span>
           </p>
         </div>
         <div v-if="upcoming.length" class="border-t border-line py-1">
@@ -210,7 +214,7 @@ const upcoming = computed(() =>
             data-testid="system-soon"
           >
             {{ u.label }}
-            <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.625rem]">{{ t('nav.comingSoon') }}</span>
+            <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.6875rem]">{{ t('nav.comingSoon') }}</span>
           </p>
         </div>
         <RouterLink
@@ -220,6 +224,19 @@ const upcoming = computed(() =>
           @click="menuOpen = false"
           >{{ t('admin.title') }}</RouterLink
         >
+        <div class="flex gap-2 border-t border-line pt-3 pb-1 sm:hidden">
+          <button type="button" class="btn flex-1" @click="cycleTheme">
+            {{ t('nav.theme') }}: {{ t(`nav.themeName.${theme}`) }}
+          </button>
+          <button
+            type="button"
+            class="btn flex-1"
+            :aria-label="`${t('nav.language')}: ${t('nav.switchTo')}`"
+            @click="setLocale(otherLocale)"
+          >
+            {{ t('nav.switchTo') }}
+          </button>
+        </div>
       </nav>
     </header>
 
@@ -232,7 +249,7 @@ const upcoming = computed(() =>
     </main>
     <footer v-if="!wall" class="border-t border-line px-5 py-2.5 text-center text-[0.6875rem] text-ink-3">
       {{ t('app.footer') }} ·
-      <RouterLink to="/definitions" class="hover:text-accent hover:underline">{{
+      <RouterLink to="/definitions" class="tap hover:text-accent hover:underline">{{
         t('app.definitions')
       }}</RouterLink>
     </footer>

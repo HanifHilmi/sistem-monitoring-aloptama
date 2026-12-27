@@ -30,7 +30,7 @@ const link = (p: Problem) => p.link
     <ul class="flex flex-col">
       <li v-for="(p, i) in live.problems" :key="i" class="flex items-start gap-3 border-b border-line py-2.5">
         <span
-          class="mt-0.5 rounded px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase"
+          class="mt-0.5 rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase"
           :class="SEVERITY_TONE[p.severity]"
         >
           {{ t(`problems.severity.${p.severity}`) }}

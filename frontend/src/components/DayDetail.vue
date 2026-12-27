@@ -301,7 +301,7 @@ reload()
           @pointerleave="up"
         >
           <div v-for="(row, h) in hours" :key="h" class="flex items-center gap-1.5">
-            <span class="num w-6 text-right text-[0.625rem] text-ink-3">{{ pad(h) }}</span>
+            <span class="num w-6 text-right text-[0.6875rem] text-ink-3">{{ pad(h) }}</span>
             <span class="grid flex-1 gap-px" style="grid-template-columns: repeat(60, minmax(0, 1fr))">
               <span
                 v-for="(c, m) in row"

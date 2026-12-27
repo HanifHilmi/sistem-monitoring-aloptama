@@ -43,7 +43,7 @@ const option = computed<EChartsCoreOption>(() => {
       type: 'category',
       data: SECTORS,
       startAngle: 90 + 11.25,
-      axisLabel: { ...base.axisLabel, fontSize: 9, interval: 1 },
+      axisLabel: { ...base.axisLabel, fontSize: 11, interval: 1 },
       axisLine: base.axisLine,
     },
     radiusAxis: { axisLabel: { show: false }, splitLine: base.splitLine, axisLine: { show: false } },
@@ -62,7 +62,7 @@ const option = computed<EChartsCoreOption>(() => {
 <template>
   <div>
     <EChart :option="option" height="210px" :label="t('sensor.windRose')" />
-    <ul class="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[0.625rem] text-ink-3">
+    <ul class="mt-1 flex flex-wrap justify-center gap-x-3 gap-y-0.5 text-[0.6875rem] text-ink-3">
       <li v-for="l in legend" :key="l.label" class="flex items-center gap-1">
         <span class="h-2 w-2 rounded-[2px]" :style="{ background: l.color }" />{{ l.label }}
       </li>

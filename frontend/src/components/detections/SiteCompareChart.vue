@@ -121,7 +121,7 @@ const option = computed<EChartsCoreOption>(() => {
       type: 'value',
       scale: true,
       name: unit.value ?? '',
-      nameTextStyle: { color: base.axisLabel.color, fontSize: 10 },
+      nameTextStyle: { color: base.axisLabel.color, fontSize: 11 },
       axisLabel: base.axisLabel,
       splitLine: base.splitLine,
     },

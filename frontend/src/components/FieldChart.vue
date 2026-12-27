@@ -71,7 +71,7 @@ const option = computed<EChartsCoreOption | null>(() => {
       ]),
   ]
   const markArea = areas.length
-    ? { silent: true, label: { fontSize: 10, position: 'insideTopLeft' as const }, data: areas }
+    ? { silent: true, label: { fontSize: 11, position: 'insideTopLeft' as const }, data: areas }
     : undefined
   return {
     ...base,
@@ -91,7 +91,7 @@ const option = computed<EChartsCoreOption | null>(() => {
       ...(direction ? { min: 0, max: 360, interval: 90 } : dots ? { min: 0 } : {}),
       name:
         props.field.unit && /^\d/.test(props.field.unit) ? `×${props.field.unit}` : (props.field.unit ?? ''),
-      nameTextStyle: { color: base.axisLabel.color, fontSize: 10 },
+      nameTextStyle: { color: base.axisLabel.color, fontSize: 11 },
       axisLabel: direction
         ? {
             ...base.axisLabel,
@@ -221,7 +221,7 @@ const hhmm = (ms: number) => new Date(ms).toISOString().slice(11, 16)
         :label="t('flags.onChart.hint')"
       />
     </div>
-    <div class="num flex justify-between text-[0.625rem] text-ink-3">
+    <div class="num flex justify-between text-[0.6875rem] text-ink-3">
       <span>{{ hhmm(window.from.getTime()) }}</span
       ><span>{{ hhmm(window.to.getTime()) }} UTC</span>
     </div>

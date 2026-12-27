@@ -71,7 +71,7 @@ const place = (s: Segment) => {
       </div>
       <span />
     </div>
-    <div class="num grid grid-cols-[7.5rem_minmax(0,1fr)_4.5rem] gap-2 text-[0.625rem] text-ink-3">
+    <div class="num grid grid-cols-[7.5rem_minmax(0,1fr)_4.5rem] gap-2 text-[0.6875rem] text-ink-3">
       <span /><span class="flex justify-between"
         ><span>{{ hhmm(from) }}</span
         ><span>{{ hhmm(from + span) }} UTC</span></span

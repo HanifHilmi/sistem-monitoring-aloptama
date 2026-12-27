@@ -1,7 +1,7 @@
 // AWS Digi (Post-MVP B, docs/design/aws-digi.md, PRD v2.3), in sample mode. The sample holds the AWS Digi server's
 // real history files; the periods without connection are assumed (src/mocks/digi.ts): 4 Dec 20:16-20:35 a power cut
 // at the server, 10 Dec 06:05-06:47 an illustration of a LAN fault.
-import { expect, expectNoPageScroll, test } from './fixtures'
+import { expect, expectNoPageScroll, matrix, openRow, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the tests rely on AWS Digi sample days')
 
@@ -26,27 +26,40 @@ test.describe('AWS Digi', () => {
   test('its board: data and sensor availability, the server, the logger and 8 sensors', async ({
     page,
     t,
+    isMobile,
   }) => {
     await page.goto(`${DIGI}?p=month:2026-12-01`)
     const strip = page.getByRole('region', { name: t('board.kpis') })
     await expect(strip).toContainText(t('aws.kpi.sla'))
     await expect(strip).toContainText(t('aws.kpi.ola'))
     await expect(strip).toContainText(t('aws.kpi.uptimeOf'))
-    const grid = page.getByRole('grid').first()
-    await expect(grid.getByRole('rowheader', { name: t('aws.kpi.slaShort'), exact: true })).toBeVisible()
-    await expect(grid.getByRole('rowheader', { name: 'LOGGER', exact: true })).toBeVisible()
-    await expect(grid.getByRole('rowheader', { name: 'EVWIND', exact: true })).toBeVisible()
-    // one ultrasonic anemometer gives speed and direction: no separate wind vane
-    await expect(grid.getByRole('rowheader', { name: 'VANE', exact: true })).toHaveCount(0)
+    const box = matrix(page, t, isMobile)
+    if (isMobile) {
+      const quiet = box.getByTestId('phone-quiet') // the sensors that did well are folded into one line
+      await expect(box.getByTestId('phone-row').first()).toBeVisible()
+      if (await quiet.count()) await quiet.click()
+      const row = (name: string) => box.getByRole('button', { name: new RegExp(`^${name}: `) })
+      await expect(row(t('aws.kpi.slaShort'))).toBeVisible()
+      await expect(row('Logger')).toBeVisible()
+      await expect(row('Evaporation Pan Anemometer')).toBeVisible()
+      await expect(row('Wind Vane')).toHaveCount(0)
+    } else {
+      const row = (name: string) => box.getByRole('rowheader', { name, exact: true })
+      await expect(row(t('aws.kpi.slaShort'))).toBeVisible()
+      await expect(row('LOGGER')).toBeVisible()
+      await expect(row('EVWIND')).toBeVisible()
+      // one ultrasonic anemometer gives speed and direction: no separate wind vane
+      await expect(row('VANE')).toHaveCount(0)
+    }
     await expectNoPageScroll(page)
   })
 
-  test('daily values carry on through a server restart (FR-DSH-014)', async ({ page }) => {
+  test('daily values carry on through a server restart (FR-DSH-014)', async ({ page, isMobile }) => {
     await page.goto(`${DIGI}?p=month:2026-12-01`)
     const daily = page.getByTestId('daily-values')
     await expect(daily).toBeVisible()
-    // strips, not a table: one column per day, each under the same day of the availability grid, and the whole month
-    // fits without scrolling sideways, on a phone too
+    // strips, not a table: one column per day, each under the same day of the availability grid (on wider
+    // screens), and the whole month fits without scrolling sideways, on a phone too
     await expect(daily.locator('table')).toHaveCount(0)
     const cols = daily.getByTestId('daily-col')
     await expect(cols).toHaveCount(31)
@@ -59,11 +72,12 @@ test.describe('AWS Digi', () => {
       const strips = [...document.querySelectorAll('[data-testid="daily-col"]')].map(mid)
       const box = document.querySelector('[data-testid="daily-values"] .day-grid')!.parentElement!
       return {
-        off: Math.max(...strips.map((x, i) => Math.abs(x - grid[i]!))),
+        off: grid.length ? Math.max(...strips.map((x, i) => Math.abs(x - grid[i]!))) : null,
         wide: box.scrollWidth - box.clientWidth,
       }
     })
-    expect(offsets.off, 'a day sits under the same day of the grid').toBeLessThan(1)
+    if (isMobile) expect(offsets.off, 'phones have no grid').toBeNull()
+    else expect(offsets.off, 'a day sits under the same day of the grid').toBeLessThan(1)
     expect(offsets.wide, 'no sideways scroll').toBeLessThanOrEqual(1)
     // three stops in December (3, 4 and 11 Dec), each followed by the server's daily values starting again
     await expect(daily.getByTestId('daily-gap')).toHaveCount(3)
@@ -79,13 +93,9 @@ test.describe('AWS Digi', () => {
     await expect(daily.getByTestId('daily-pan')).toHaveCount(0)
   })
 
-  test('the gap of 4 December is a power cut or the server stopped', async ({ page, t }) => {
+  test('the gap of 4 December is a power cut or the server stopped', async ({ page, t, isMobile }) => {
     await page.goto(`${DIGI}?p=month:2026-12-01`)
-    await page
-      .getByRole('grid')
-      .first()
-      .getByRole('rowheader', { name: t('aws.kpi.slaShort'), exact: true })
-      .click()
+    await openRow(page, t, isMobile, { name: t('aws.kpi.slaShort') })
     const outages = page.getByTestId('outages')
     await expect(outages).toContainText(t('aws.outages.cause.power_down'))
     await expect(outages).not.toContainText(t('outages.cause.power_down'))

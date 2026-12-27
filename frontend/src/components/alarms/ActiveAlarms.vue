@@ -33,7 +33,7 @@ const lc = computed(() => locale.value as Locale)
       <div class="min-w-0">
         <p class="text-sm">{{ a.message }}</p>
         <p class="flex flex-wrap gap-x-2 text-xs text-ink-2">
-          <span class="num text-ink-3">{{ a.name }}</span>
+          <span class="num wrap-anywhere text-ink-3">{{ a.name }}</span>
           <span v-if="!compact">· {{ placeLabel(a.place, info, lc, t) }}</span>
         </p>
         <p class="num flex flex-wrap gap-x-2 text-[0.6875rem] text-ink-3">

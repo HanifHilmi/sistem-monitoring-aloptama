@@ -181,15 +181,15 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
       <li
         v-for="(p, i) in problems"
         :key="i"
-        class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1 text-sm"
+        class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1 text-sm max-sm:grid max-sm:grid-cols-[3.5rem_minmax(0,1fr)]"
       >
         <span
-          class="rounded px-1.5 py-0.5 text-[0.625rem] font-semibold uppercase"
+          class="justify-self-start rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase"
           :class="SEVERITY_TONE[p.severity]"
           >{{ t(`problems.severity.${p.severity}`) }}</span
         >
-        <RouterLink :to="p.link" class="hover:text-accent">{{ problemMessage(p, t, lc) }}</RouterLink>
-        <span v-if="p.params.since" class="num text-[0.6875rem] text-ink-3">{{
+        <RouterLink :to="p.link" class="tap hover:text-accent">{{ problemMessage(p, t, lc) }}</RouterLink>
+        <span v-if="p.params.since" class="num col-start-2 text-[0.6875rem] text-ink-3">{{
           t('problems.since', { time: formatUtc(String(p.params.since)) })
         }}</span>
       </li>
@@ -256,7 +256,7 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
           <p class="flex flex-wrap items-baseline gap-x-2">
             <RouterLink
               :to="`${boardPath(summary.code)}/reports`"
-              class="text-xs text-ink-3 hover:text-accent"
+              class="tap text-xs text-ink-3 hover:text-accent"
               >{{ t('overview.latestMetar') }}</RouterLink
             >
             <span class="num text-xs text-ink-3"

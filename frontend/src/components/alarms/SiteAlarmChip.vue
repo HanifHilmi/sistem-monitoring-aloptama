@@ -43,7 +43,7 @@ function where(a: ActiveAlarm): string {
     <template #trigger="{ toggle }">
       <button
         type="button"
-        class="flex items-center gap-1 rounded-full border px-2 py-px text-[0.6875rem] font-medium"
+        class="flex items-center gap-1 rounded-full border px-2 py-px text-[0.6875rem] font-medium max-sm:min-h-8 max-sm:px-3"
         :class="errors ? 'border-bad/40 bg-bad/10 text-bad' : 'border-warn/50 bg-warn/15 text-ink'"
         aria-haspopup="dialog"
         :aria-expanded="open"
@@ -52,7 +52,7 @@ function where(a: ActiveAlarm): string {
       >
         <span aria-hidden="true">⚠</span>
         {{ t('alarms.chip', { n: alarms.length }, alarms.length) }}
-        <span class="text-[0.5625rem]" aria-hidden="true">▾</span>
+        <span class="text-[0.6875rem]" aria-hidden="true">▾</span>
       </button>
     </template>
     <ul class="flex max-h-80 flex-col overflow-y-auto" data-testid="site-alarm-list">

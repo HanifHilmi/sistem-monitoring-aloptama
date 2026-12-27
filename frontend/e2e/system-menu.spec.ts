@@ -1,7 +1,7 @@
 // The menus while the list of systems (GET /registry) is on its way or has failed (2026-12-22): a system in SIMOLA must
 // never be listed as "coming soon", and a failed request must not leave the menu without systems.
 import type { Page } from '@playwright/test'
-import { BOARD, expect, signIn, test } from './fixtures'
+import { BOARD, expect, matrix, signIn, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the answer is held back in the browser')
 
@@ -41,7 +41,7 @@ test.describe('the system menus while their list loads', () => {
     test(`no system is "coming soon" ${when}, then every system is there`, async ({ page, t, isMobile }) => {
       await holdRegistry(page, failures)
       await page.goto(BOARD)
-      await expect(page.getByRole('grid').first()).toBeVisible() // the page itself doesn't wait for the list
+      await expect(matrix(page, t, isMobile)).toBeVisible() // the page itself doesn't wait for the list
       if (isMobile) await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
       const nav = isMobile ? page.locator('#mobile-nav') : page.getByRole('banner')
       await expect(nav.getByRole('link', { name: t('nav.dashboard') })).toBeVisible()

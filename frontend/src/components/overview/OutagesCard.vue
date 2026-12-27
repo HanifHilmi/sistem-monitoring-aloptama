@@ -116,7 +116,10 @@ const weekLink = computed(() => {
           </li>
         </ul>
       </template>
-      <RouterLink v-if="weekLink" :to="weekLink" class="mt-auto text-[0.8125rem] text-accent hover:underline"
+      <RouterLink
+        v-if="weekLink"
+        :to="weekLink"
+        class="tap mt-auto text-[0.8125rem] text-accent hover:underline"
         >{{ t('overview.outagesCard.open') }} →</RouterLink
       >
     </template>

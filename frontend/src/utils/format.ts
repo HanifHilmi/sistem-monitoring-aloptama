@@ -99,10 +99,10 @@ export const LEVEL_BG: Record<Level, string> = {
 
 /** Text colour readable on top of LEVEL_BG in both themes. */
 export const LEVEL_ON: Record<Level, string> = {
-  full: 'text-bg',
+  full: 'text-on-full',
   good: 'text-ink',
-  warn: 'text-[#1d1500]',
-  bad: 'text-white',
+  warn: 'text-on-warn',
+  bad: 'text-on-bad',
   none: 'text-ink-3',
 }
 

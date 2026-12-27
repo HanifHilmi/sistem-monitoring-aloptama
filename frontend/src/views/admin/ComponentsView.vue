@@ -166,7 +166,7 @@ const placeTitle = computed(() => {
         </span>
         <button
           type="button"
-          class="ml-auto text-xs text-accent hover:underline"
+          class="tap ml-auto text-xs text-accent hover:underline max-sm:px-2"
           @click="place = { kind: 'site', slug: g.site }"
         >
           {{ t('flags.edit') }}

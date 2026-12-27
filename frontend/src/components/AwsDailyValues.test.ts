@@ -219,6 +219,26 @@ describe('AWS daily values: the server and the pan', () => {
 })
 
 describe("AWS daily values: the grid's weeks and months", () => {
+  it('adds up the minutes confirmed as bad when a whole month has no value', async () => {
+    const bad = (day: string, minutes: number): DailyValuesDay => ({
+      ...plain,
+      day,
+      values: { ...plain.values, evaporation: null },
+      not_available: { evaporation: { reason: 'bad_minutes', minutes } },
+    })
+    const w = await render('en', [bad('2026-12-01', 1440), bad('2026-12-02', 900)], {
+      from: '2026-11-01',
+      to: '2027-01-01',
+      bucket: 'month',
+      buckets: [
+        { start: '2026-11-01', end: '2026-12-01' },
+        { start: '2026-12-01', end: '2027-01-01' },
+      ],
+    })
+    await w.findAll('[data-testid="daily-col"]')[1]!.trigger('click')
+    expect(note(w, 'evaporation')).toBe('Not available: 2,340 minutes confirmed as bad')
+  })
+
   it('sums the rain, keeps the extremes, averages the rest, and lists the days with gaps or restarts', async () => {
     const server = { ...plain.server, sunshine: 0 }
     const days: DailyValuesDay[] = [
@@ -244,7 +264,7 @@ describe("AWS daily values: the grid's weeks and months", () => {
       })),
     })
     expect(w.findAll('[data-testid="daily-col"]').map((c) => c.text())).toEqual([
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec',
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ]) // prettier-ignore
     await w.findAll('[data-testid="daily-col"]')[2]!.trigger('click')
     expect(title(w)).toContain('March 2025')

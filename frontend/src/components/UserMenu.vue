@@ -45,12 +45,12 @@ async function signOut() {
         @click="toggle"
       >
         <span
-          class="flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-[0.625rem] font-semibold text-accent"
+          class="flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-[0.6875rem] font-semibold text-accent"
           aria-hidden="true"
           >{{ initials }}</span
         >
         <span class="hidden max-w-36 truncate sm:inline">{{ auth.me.display_name }}</span>
-        <span class="text-[0.625rem]" aria-hidden="true">▾</span>
+        <span class="text-[0.6875rem]" aria-hidden="true">▾</span>
       </button>
     </template>
     <template #default>

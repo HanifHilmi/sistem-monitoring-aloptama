@@ -259,7 +259,7 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
       <section v-if="notCleared.length" class="mt-2 flex flex-col gap-2" data-testid="alarms-not-cleared">
         <button
           type="button"
-          class="flex items-center gap-2 self-start text-sm font-medium"
+          class="flex items-center gap-2 self-start text-sm font-medium max-sm:min-h-10"
           :aria-expanded="showNotCleared"
           @click="showNotCleared = !showNotCleared"
         >
@@ -435,7 +435,7 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
                   <p class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-3">
                     <span :class="e.raised ? 'font-medium text-ink' : ''">{{ changeLabel(e, t) }}</span>
                     <span aria-hidden="true">·</span>
-                    <span class="num">{{ e.name }}</span>
+                    <span class="num min-w-0 wrap-anywhere">{{ e.name }}</span>
                     <span aria-hidden="true">·</span>
                     <span :class="e.place.kind === 'unmapped' ? 'text-warn' : 'text-ink-2'">{{
                       placeLabel(e.place, info, lc, t)
@@ -445,7 +445,7 @@ const raisedTotal = computed(() => page.value?.per_day.reduce((n, d) => n + d.er
                     <span
                       v-for="c in e.cdps"
                       :key="c"
-                      class="num rounded border border-line px-1 py-px text-[0.625rem] text-ink-2"
+                      class="num rounded border border-line px-1 py-px text-[0.6875rem] text-ink-2"
                       >{{ c }}</span
                     >
                     <button

@@ -653,7 +653,7 @@ const siteName = (slug: string | null) =>
           <span class="num w-8 shrink-0 font-medium" :class="i ? 'text-ink-3' : ''">v{{ v.version }}</span>
           <span class="min-w-0 flex-1" :class="i ? 'text-ink-2' : ''">
             <span
-              class="mr-1.5 rounded px-1.5 py-px text-[0.625rem] font-medium"
+              class="mr-1.5 rounded px-1.5 py-px text-[0.6875rem] font-medium"
               :class="i ? 'bg-sunken text-ink-3' : v.enabled ? 'bg-ok/15 text-ok' : 'bg-sunken text-ink-2'"
               >{{
                 i

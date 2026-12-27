@@ -1,7 +1,7 @@
 // Records and calibration (R2.5, screens approved 2026-11-05). Sample data only: these tests record calibrations
 // and change records, which a deployed site must never get from a test run.
 import type { Page } from '@playwright/test'
-import { BOARD, expect, expectNoPageScroll, signIn, site, test } from './fixtures'
+import { BOARD, expect, expectNoPageScroll, openRow, signIn, site, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: never changes records on a deployed site')
 
@@ -210,16 +210,16 @@ test.describe('Records and calibration', () => {
     await expect(panel.getByText(new RegExp(escape(words))).first()).toBeVisible()
   })
 
-  test('the change trace is for signed-in users', async ({ page, t }) => {
+  test('the change trace is for signed-in users', async ({ page, t, isMobile }) => {
     await page.goto(`${BOARD}?p=month:2026-10-01`)
-    const grid = page.getByRole('grid', { name: t('board.matrix') })
-    await grid.getByRole('rowheader', { name: 'ATRH', exact: true }).first().click()
+    const atrh = { name: 'ATRH', long: 'Air Temperature & Humidity' }
+    await openRow(page, t, isMobile, atrh)
     await expect(page.getByRole('dialog')).toBeVisible()
     await expect(page.getByTestId('trace')).toHaveCount(0)
 
     await page.goto(`/login?next=${encodeURIComponent(`${BOARD}?p=month:2026-10-01`)}`)
     await signIn(page, t)
-    await grid.getByRole('rowheader', { name: 'ATRH', exact: true }).first().click()
+    await openRow(page, t, isMobile, atrh)
     const trace = page.getByRole('dialog').getByTestId('trace')
     await expect(trace).toContainText(t('trace.title'))
     await expect(trace.getByRole('listitem').first()).toBeVisible() // the sample's mandatory-field change

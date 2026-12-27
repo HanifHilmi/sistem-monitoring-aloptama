@@ -88,7 +88,7 @@ const ariaOf = (iv: MinuteInterval) =>
       <div class="lanes grid items-stretch gap-x-2" @mouseleave="hover = null">
         <!-- the 24-hour axis -->
         <div />
-        <div class="relative h-4 text-[0.625rem] text-ink-3" aria-hidden="true">
+        <div class="relative h-4 text-[0.6875rem] text-ink-3" aria-hidden="true">
           <span
             v-for="h in HOURS"
             :key="h"
@@ -102,7 +102,7 @@ const ariaOf = (iv: MinuteInterval) =>
             >{{ String(h).padStart(2, '0') }}</span
           >
         </div>
-        <div class="text-right text-[0.625rem] text-ink-3">{{ t('day.lanes.total') }}</div>
+        <div class="text-right text-[0.6875rem] text-ink-3">{{ t('day.lanes.total') }}</div>
 
         <template v-for="l in lanes" :key="l.cause">
           <div class="flex min-w-0 items-center gap-1.5 border-t border-line/60 py-1.5 text-xs text-ink-2">
@@ -148,7 +148,7 @@ const ariaOf = (iv: MinuteInterval) =>
           </div>
           <div class="num flex flex-col items-end justify-center border-t border-line/60 text-xs">
             <span>{{ duration(l.total, t) }}</span>
-            <span class="text-[0.625rem] text-ink-3">{{
+            <span class="text-[0.6875rem] text-ink-3">{{
               t('day.lanes.count', { n: l.items.length }, l.items.length)
             }}</span>
           </div>

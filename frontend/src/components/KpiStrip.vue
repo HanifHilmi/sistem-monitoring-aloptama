@@ -46,10 +46,10 @@ function diff(it: KpiItem): number | null {
       :class="i === 0 && props.items.length % 2 === 1 ? 'col-span-2 sm:col-span-1' : ''"
     >
       <div class="flex items-baseline justify-between gap-2">
-        <span class="eyebrow truncate" :title="it.hint">{{ it.label }}</span>
+        <span class="eyebrow xl:truncate" :title="it.hint">{{ it.label }}</span>
         <span
           v-if="diff(it) !== null"
-          class="num text-[0.6875rem]"
+          class="num text-[0.6875rem] max-sm:hidden"
           :class="(diff(it) ?? 0) < 0 ? 'text-bad' : (diff(it) ?? 0) > 0 ? 'text-ok' : 'text-ink-3'"
           :title="t('board.vsPrevious', { period: previousLabel })"
         >
@@ -58,7 +58,7 @@ function diff(it: KpiItem): number | null {
       </div>
       <div class="flex items-end justify-between gap-2">
         <p
-          class="num text-[1.7rem] leading-none font-semibold"
+          class="num text-[1.5rem] leading-none sm:text-[1.7rem] font-semibold"
           :class="
             LEVEL_TEXT[
               figureLevel(
@@ -75,15 +75,21 @@ function diff(it: KpiItem): number | null {
         >
           {{ pct(it.value, lc) }}<span class="text-sm font-normal text-ink-3">%</span>
         </p>
+        <span
+          v-if="diff(it) !== null"
+          class="num text-xs sm:hidden"
+          :class="(diff(it) ?? 0) < 0 ? 'text-bad' : (diff(it) ?? 0) > 0 ? 'text-ok' : 'text-ink-3'"
+          >{{ delta(diff(it), lc) }}</span
+        >
         <Sparkline
           :values="it.spark"
           :width="72"
           :height="18"
           :min-span="1"
-          class="h-[1.125rem] w-[4.5rem] shrink-0 text-ink-3"
+          class="h-[1.125rem] w-[4.5rem] shrink-0 text-ink-3 max-lg:hidden"
         />
       </div>
-      <p class="truncate text-[0.6875rem] text-ink-3">
+      <p class="text-xs text-ink-3 sm:text-[0.6875rem] xl:truncate">
         <template v-if="it.expected">{{
           t('board.missing', { n: int((it.expected ?? 0) - (it.valid ?? 0), lc) })
         }}</template>

@@ -1,7 +1,7 @@
 // WIDB, AWOS CAT.I Tambelan (Post-MVP A, docs/design/tambelan.md), on the approved screens. The sample holds WIDB's
 // real minutes (1 Sep - 10 Dec 2026) and reports; the periods without connection are assumed (src/mocks/widb.ts):
 // 11-13 Sep the airport's electricity, 28 Oct Starlink then the electricity, 7 Dec Starlink only.
-import { expect, expectNoPageScroll, signIn, test } from './fixtures'
+import { expect, expectNoPageScroll, matrix, openRow, signIn, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the tests rely on WIDB sample days')
 
@@ -21,12 +21,12 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await expect(panels.first()).toContainText(t('kpi.olaHint'))
   })
 
-  test('its board: four figures (one CDP) and Runway 21', async ({ page, t }) => {
+  test('its board: four figures (one CDP) and Runway 21', async ({ page, t, isMobile }) => {
     await page.goto(WIDB)
     const strip = page.getByRole('region', { name: t('board.kpis') })
     await expect(strip.locator(':scope > div')).toHaveCount(4)
     await expect(strip).toContainText(t('kpi.olaHintOne'))
-    await expect(page.getByRole('grid').first()).toContainText('Runway 21')
+    await expect(matrix(page, t, isMobile)).toContainText('Runway 21')
     await expect(page.getByTestId('no-connection')).toHaveCount(0)
     await expectNoPageScroll(page)
   })
@@ -90,8 +90,8 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await go('/systems/WIDB-CAT1')
     await expect(strip.locator(':scope > div')).toHaveCount(4)
     await expect(strip).toContainText(t('kpi.olaHintOne'))
-    await expect(page.getByRole('grid').first()).toContainText('Runway 21')
-    await expect(page.getByRole('grid').first()).not.toContainText('Runway 04')
+    await expect(matrix(page, t, isMobile)).toContainText('Runway 21')
+    await expect(matrix(page, t, isMobile)).not.toContainText('Runway 04')
     // quickly back and forth, ending on WIDB's Runway 21
     for (const to of [
       '/systems/WIDN-CAT3/sites/04',
@@ -118,12 +118,10 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
   test('the causes of its gaps: the electricity, the DCP, Starlink with nothing lost', async ({
     page,
     t,
+    isMobile,
   }) => {
     const sla = async () => {
-      await page
-        .locator('section button', { hasText: /^\s*SLA\s*$/ })
-        .first()
-        .click()
+      await openRow(page, t, isMobile, { name: 'SLA' })
       await expect(page.getByTestId('outages')).toBeVisible()
     }
     await page.goto(`${WIDB}?p=month:2026-09-01`)

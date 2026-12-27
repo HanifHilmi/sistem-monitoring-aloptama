@@ -62,14 +62,14 @@ const tone = computed(() => (props.soon ? null : live.toneFor(props.code)))
           :data-tone="tone"
         />
         {{ label }}
-        <span class="text-[0.625rem]" aria-hidden="true">▾</span>
+        <span class="text-[0.6875rem]" aria-hidden="true">▾</span>
       </button>
     </template>
     <template #default="{ close }">
       <template v-if="soon">
         <p class="flex items-center justify-between gap-2 text-sm font-medium text-ink-2">
           {{ label }}
-          <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.625rem] font-normal text-ink-3">{{
+          <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.6875rem] font-normal text-ink-3">{{
             t('nav.comingSoon')
           }}</span>
         </p>
@@ -99,7 +99,7 @@ const tone = computed(() => (props.soon ? null : live.toneFor(props.code)))
           class="mt-1 flex items-center justify-between border-t border-line px-3 pb-1.5 pt-2.5 text-sm text-ink-3"
         >
           {{ l }}
-          <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.625rem]">{{ t('nav.later') }}</span>
+          <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.6875rem]">{{ t('nav.later') }}</span>
         </div>
       </template>
     </template>

@@ -1,7 +1,7 @@
 // Manual flags (R2.3, screens approved 2026-11-05). Sample data only: these tests create flags, and a deployed
 // site must never get test flags from here (staging keeps December and the reference months unflagged).
 import type { Page } from '@playwright/test'
-import { BOARD, expect, expectNoPageScroll, signIn, site, test } from './fixtures'
+import { BOARD, expect, expectNoPageScroll, matrix, openRow, signIn, site, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: never flags a deployed site')
 
@@ -109,11 +109,17 @@ test.describe('Manual flags', () => {
     await expect(page.getByTestId('system-marked')).toHaveCount(0)
   })
 
-  test('a flagged day: minute map, the day’s flags and the cause', async ({ page, t }) => {
+  test('a flagged day: minute map, the day’s flags and the cause', async ({ page, t, isMobile }) => {
     await page.goto(`${BOARD}?p=month:2026-10-01`)
-    const grid = page.getByRole('grid', { name: t('board.matrix') })
-    await grid.getByRole('gridcell', { name: /22 · Ceilometer · 21 / }).click()
     const panel = page.getByRole('dialog')
+    if (isMobile) {
+      const runway22 = matrix(page, t, isMobile).getByRole('region', { name: '22' })
+      await openRow(page, t, isMobile, { name: 'CEL', long: 'Ceilometer' }, runway22)
+      await panel.getByTestId('row-calendar').getByRole('button', { name: /^21 / }).click()
+    } else
+      await matrix(page, t, isMobile)
+        .getByRole('gridcell', { name: /22 · Ceilometer · 21 / })
+        .click()
     await expect(panel.getByText(t('day.flagsTitle'))).toBeVisible()
     await expect(panel.getByRole('figure').getByText(t('day.code.g'), { exact: true })).toBeVisible() // legend
     const list = panel.getByTestId('flag-list')

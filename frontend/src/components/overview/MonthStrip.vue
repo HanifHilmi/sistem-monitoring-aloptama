@@ -54,7 +54,8 @@ const to = (c: DayCell) => ({ path: boardPath(props.code), query: { p: `day:${c.
 const ticks = computed(() =>
   props.matrix.buckets.map((b, i) => {
     const d = Number(b.start.slice(8, 10))
-    return d === 1 || d % 5 === 0 || i === props.matrix.buckets.length - 1 ? String(d) : ''
+    // the last day too, unless it would touch the 30
+    return d === 1 || d % 5 === 0 || (i === props.matrix.buckets.length - 1 && d % 5 > 1) ? String(d) : ''
   }),
 )
 const cols = computed(() => `minmax(2.25rem, auto) repeat(${props.matrix.buckets.length}, minmax(0, 1fr))`)
@@ -62,7 +63,37 @@ const cols = computed(() => `minmax(2.25rem, auto) repeat(${props.matrix.buckets
 
 <template>
   <div class="flex flex-col gap-2">
-    <div class="grid items-center gap-[2px]" :style="{ gridTemplateColumns: cols }">
+    <RouterLink
+      :to="boardPath(code)"
+      class="flex min-h-11 flex-col gap-1.5 sm:hidden"
+      :aria-label="t('overview.day.strip')"
+      data-testid="strip-phone"
+    >
+      <span v-for="r in rows" :key="r.kind" class="flex items-center gap-2">
+        <span class="w-12 shrink-0 text-xs text-ink-2">{{ r.name }}</span>
+        <span class="flex min-w-0 flex-1 gap-px">
+          <i
+            v-for="c in r.cells"
+            :key="c.day"
+            class="h-4 min-w-0 flex-1 rounded-[2px]"
+            :class="
+              c.state === 'future'
+                ? 'border border-dashed border-line-strong'
+                : [LEVEL_BG[c.level], c.state === 'today' ? 'outline-2 outline-offset-1 outline-ink' : '']
+            "
+          />
+        </span>
+      </span>
+      <span class="flex gap-px pl-14" aria-hidden="true">
+        <span
+          v-for="(d, i) in ticks"
+          :key="i"
+          class="num flex min-w-0 flex-1 justify-center text-[0.6875rem] leading-none whitespace-nowrap text-ink-3"
+          >{{ Number(d) === 1 || Number(d) % 5 === 0 ? d : '' }}</span
+        >
+      </span>
+    </RouterLink>
+    <div class="grid items-center gap-[2px] max-sm:hidden" :style="{ gridTemplateColumns: cols }">
       <template v-for="r in rows" :key="r.kind">
         <span class="text-[0.6875rem] text-ink-3" aria-hidden="true">{{ r.name }}</span>
         <template v-for="c in r.cells" :key="c.day">
@@ -91,7 +122,7 @@ const cols = computed(() => `minmax(2.25rem, auto) repeat(${props.matrix.buckets
       <span
         v-for="(d, i) in ticks"
         :key="i"
-        class="num text-center text-[0.625rem] leading-none text-ink-3"
+        class="num text-center text-[0.6875rem] leading-none text-ink-3"
         aria-hidden="true"
         >{{ d }}</span
       >
@@ -112,7 +143,7 @@ const cols = computed(() => `minmax(2.25rem, auto) repeat(${props.matrix.buckets
           t('overview.day.notYet')
         }}</span
       >
-      <span>· {{ t('overview.day.hint') }}</span>
+      <span class="max-sm:hidden">· {{ t('overview.day.hint') }}</span>
     </p>
   </div>
 </template>

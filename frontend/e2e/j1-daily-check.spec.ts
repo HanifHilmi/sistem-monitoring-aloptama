@@ -1,11 +1,22 @@
 // J1 daily check (PRD §6.4, §15.3): board → figures and problems → a site → a component chart.
 import type { Page } from '@playwright/test'
-import { BOARD, expect, expectNoPageScroll, hasAccount, signIn, test, text, type Lang } from './fixtures'
+import {
+  BOARD,
+  expect,
+  expectNoPageScroll,
+  hasAccount,
+  matrix,
+  openRow,
+  signIn,
+  test,
+  text,
+  type Lang,
+} from './fixtures'
 
 const PCT = /^\d{1,3}[.,]\d{2}\s?%$/
 
 /** Opens the board and waits for its figures and matrix, so later clicks do not land on a moving page. */
-async function openBoard(page: Page, t: (key: string) => string): Promise<void> {
+async function openBoard(page: Page, t: (key: string) => string, isMobile: boolean): Promise<void> {
   await page.goto(BOARD)
   await expect(
     page
@@ -13,16 +24,12 @@ async function openBoard(page: Page, t: (key: string) => string): Promise<void> 
       .getByText(PCT)
       .first(),
   ).toBeVisible()
-  await expect(
-    page
-      .getByRole('grid', { name: t('board.matrix') })
-      .getByRole('gridcell')
-      .first(),
-  ).toBeVisible()
+  const box = matrix(page, t, isMobile)
+  await expect((isMobile ? box.getByTestId('phone-row') : box.getByRole('gridcell')).first()).toBeVisible()
 }
 
 test.describe('J1 daily check', () => {
-  test('board shows the headline figures and the availability matrix', async ({ page, t }) => {
+  test('board shows the headline figures and the availability matrix', async ({ page, t, isMobile }) => {
     await page.goto(BOARD)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(t('board.title'))
 
@@ -31,42 +38,47 @@ test.describe('J1 daily check', () => {
     await expect(kpis).toContainText('OLA')
     await expect(kpis.getByText(PCT).first()).toBeVisible()
 
-    const grid = page.getByRole('grid', { name: t('board.matrix') })
-    await expect(grid).toBeVisible()
-    await expect(grid.getByRole('rowheader', { name: 'SLA', exact: true })).toBeVisible()
-    await expect(grid.getByRole('rowheader', { name: 'OLA', exact: true })).toBeVisible()
+    const box = matrix(page, t, isMobile)
+    for (const name of ['SLA', 'OLA'])
+      await expect(
+        isMobile
+          ? box.getByRole('button', { name: new RegExp(`^${name}: \\d`) })
+          : box.getByRole('rowheader', { name, exact: true }),
+      ).toBeVisible()
     await expectNoPageScroll(page)
   })
 
-  test('a day in the matrix opens its detail, which closes again', async ({ page, t }) => {
-    await openBoard(page, t)
-    const grid = page.getByRole('grid', { name: t('board.matrix') })
-    await grid.getByRole('gridcell').first().click()
-
+  test('a day in the matrix opens its detail, which closes again', async ({ page, t, isMobile }) => {
+    await openBoard(page, t, isMobile)
     const panel = page.getByRole('dialog')
-    await expect(panel).toBeVisible()
+    if (isMobile) {
+      await openRow(page, t, isMobile, { name: 'SLA' }) // a row, then a day of its calendar
+      await panel.getByTestId('row-calendar').getByRole('button').first().click()
+    } else await matrix(page, t, isMobile).getByRole('gridcell').first().click()
+    await expect(panel.getByText(t('day.minuteMap'))).toBeVisible()
     await panel.getByRole('button', { name: t('common.close') }).click()
     await expect(panel).toBeHidden()
   })
 
-  test('switching to a year shows one column per month', async ({ page, t }) => {
-    await openBoard(page, t)
+  test('switching to a year shows one column per month', async ({ page, t, isMobile }) => {
+    await openBoard(page, t, isMobile)
     const year = page.getByRole('button', { name: t('period.year'), exact: true })
     await year.click()
     await expect(year).toHaveAttribute('aria-pressed', 'true')
 
-    const grid = page.getByRole('grid', { name: t('board.matrix') })
-    // The header row reads: label, the 12 months, then % (and lost minutes, hidden on phones).
-    await expect
-      .poll(async () =>
-        (await grid.getByRole('columnheader').allInnerTexts()).map((h) => h.trim()).indexOf('%'),
-      )
-      .toBe(13)
+    if (isMobile) {
+      await openRow(page, t, isMobile, { name: 'SLA' })
+      await expect(page.getByTestId('row-calendar').getByRole('button')).toHaveCount(12)
+    } else {
+      // The header row reads: label, the 12 months, then % and lost minutes.
+      const heads = matrix(page, t, isMobile).getByRole('columnheader')
+      await expect.poll(async () => (await heads.allInnerTexts()).map((h) => h.trim()).indexOf('%')).toBe(13)
+    }
     await expectNoPageScroll(page)
   })
 
-  test('the problems panel opens', async ({ page, t }) => {
-    await openBoard(page, t)
+  test('the problems panel opens', async ({ page, t, isMobile }) => {
+    await openBoard(page, t, isMobile)
     await page
       .getByRole('button', { name: t('problems.open') })
       .first()
@@ -76,8 +88,8 @@ test.describe('J1 daily check', () => {
     await expect(panel).toContainText(t('problems.title'))
   })
 
-  test('a site shows its sensors, and a field opens its chart', async ({ page, t }) => {
-    await openBoard(page, t)
+  test('a site shows its sensors, and a field opens its chart', async ({ page, t, isMobile }) => {
+    await openBoard(page, t, isMobile)
     // Sites are in the system's menu in the top bar; on a phone, in the ☰ menu.
     const menu = page.getByRole('button', { name: t('nav.menu'), exact: true })
     if (await menu.isVisible()) await menu.click()
@@ -100,9 +112,11 @@ test.describe('J1 daily check', () => {
     await expectNoPageScroll(page)
   })
 
-  test('the language switch changes the page and is remembered', async ({ page, lang }) => {
+  test('the language switch changes the page and is remembered', async ({ page, lang, isMobile }) => {
     const other: Lang = lang === 'id' ? 'en' : 'id'
-    await openBoard(page, (key) => text(lang, key))
+    await openBoard(page, (key) => text(lang, key), isMobile)
+    // on a phone, language and theme are in the ☰ menu
+    if (isMobile) await page.getByRole('button', { name: text(lang, 'nav.menu'), exact: true }).click()
     await page
       .getByRole('button', { name: `${text(lang, 'nav.language')}: ${text(lang, 'nav.switchTo')}` })
       .click()

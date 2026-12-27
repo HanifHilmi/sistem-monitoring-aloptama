@@ -45,7 +45,7 @@ const parts = computed(() => {
       </div>
       <button
         type="button"
-        class="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-2 hover:bg-sunken hover:text-ink"
+        class="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[0.6875rem] text-ink-2 max-sm:min-h-10 max-sm:px-3 hover:bg-sunken hover:text-ink"
         :class="copied ? '!border-ok/50 !text-ok' : ''"
         :aria-label="`${t('reports.copy')}: ${entry.kind} ${entry.logged_at.slice(11, 16)}`"
         @click="copy"

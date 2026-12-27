@@ -53,10 +53,13 @@ function colLabel(i: number): string {
   const d = new Date(`${b.start}T00:00:00Z`)
   if (props.matrix.bucket === 'day') return String(d.getUTCDate())
   if (props.matrix.bucket === 'week') return `W${isoWeek(d)}`
+  // three letters ('Sep' too), so that every month fits its column
   return new Intl.DateTimeFormat(lc.value === 'id' ? 'id-ID' : 'en-GB', {
     month: 'short',
     timeZone: 'UTC',
-  }).format(d)
+  })
+    .format(d)
+    .slice(0, 3)
 }
 
 function colTitle(i: number): string {
@@ -149,21 +152,21 @@ function showTip(e: Event, r: MatrixRow, i: number) {
     >
       <!-- header -->
       <div role="row" class="contents">
-        <div role="columnheader" class="sticky left-0 z-[1] bg-surface pb-1 text-[0.625rem] text-ink-3">
+        <div role="columnheader" class="sticky left-0 z-[1] bg-surface pb-1 text-[0.6875rem] text-ink-3">
           {{ t(`board.bucket.${matrix.bucket}`) }}
         </div>
         <div
           v-for="i in cols"
           :key="i"
           role="columnheader"
-          class="num pb-1 text-center text-[0.625rem] text-ink-3"
-          :class="milestone(i - 1) ? '' : 'max-md:invisible'"
+          class="num pb-1 text-center text-[0.6875rem] text-ink-3"
+          :class="milestone(i - 1) ? '' : 'max-xl:invisible'"
           :title="colTitle(i - 1)"
         >
           {{ colLabel(i - 1) }}
         </div>
-        <div role="columnheader" class="pb-1 pl-2 text-right text-[0.625rem] text-ink-3">%</div>
-        <div role="columnheader" class="pb-1 pl-2 text-right text-[0.625rem] text-ink-3 max-sm:hidden">
+        <div role="columnheader" class="pb-1 pl-2 text-right text-[0.6875rem] text-ink-3">%</div>
+        <div role="columnheader" class="pb-1 pl-2 text-right text-[0.6875rem] text-ink-3 max-sm:hidden">
           {{ t('board.minLost') }}
         </div>
       </div>
@@ -211,7 +214,7 @@ function showTip(e: Event, r: MatrixRow, i: number) {
           >
             <span
               v-if="withValues && lv(r, i) !== 'none'"
-              class="num text-[0.625rem] leading-none max-md:hidden"
+              class="num text-[0.6875rem] leading-none max-xl:hidden"
               :class="LEVEL_ON[lv(r, i)]"
               aria-hidden="true"
               >{{ pct(c.pct, lc) }}</span

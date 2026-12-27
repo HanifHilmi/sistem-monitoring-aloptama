@@ -9,6 +9,7 @@ import type {
   DailyValuesResponse,
   MatrixBucket,
 } from '@/api/types'
+import { usePhone } from '@/composables/usePhone'
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { int } from '@/utils/format'
@@ -65,6 +66,7 @@ const gridCols = computed(() =>
     ? props.buckets
     : null,
 )
+const phone = usePhone()
 const bucket = computed<MatrixBucket>(() => (gridCols.value ? props.bucket! : 'day'))
 const spans = computed(() => {
   if (gridCols.value) return gridCols.value
@@ -217,10 +219,20 @@ const at = (day: string) => new Date(`${day}T00:00:00Z`)
 function colLabel(c: Col): string {
   const d = at(c.start)
   if (bucket.value === 'day') return String(d.getUTCDate())
-  if (bucket.value === 'week') return `W${isoWeek(d)}`
-  return dateFmt({ month: 'short' }).format(d)
+  // twelve months or thirteen weeks are narrow columns on a phone: the month's initial, the week's bare number
+  if (bucket.value === 'week') return phone.value ? String(isoWeek(d)) : `W${isoWeek(d)}`
+  // (three letters, 'Sep' too, so that every month fits its column)
+  return dateFmt({ month: phone.value ? 'narrow' : 'short' })
+    .format(d)
+    .slice(0, 3)
 }
-const milestone = (i: number) => bucket.value !== 'day' || i === 0 || (i + 1) % 5 === 0
+/** Column labels stand clear of each other: the selected one always shows, its neighbours give way where it's narrow. */
+const labelClass = (i: number) => {
+  const away = Math.abs(i - (focusIdx.value ?? -9))
+  if (away === 0 || bucket.value === 'month') return ''
+  if (bucket.value === 'week') return i % 2 || away === 1 ? 'max-sm:invisible' : ''
+  return (i === 0 || (i + 1) % 5 === 0) && away > 2 ? '' : 'max-xl:invisible'
+}
 function colName(c: Col): string {
   if (bucket.value === 'day')
     return dateFmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(at(c.start))
@@ -241,10 +253,24 @@ const focusDay = computed(() =>
   bucket.value === 'day' && focus.value?.days.length === 1 ? focus.value.days[0]! : null,
 )
 
-const why = (r: Reason, n?: number) =>
-  r === 'bad_minutes'
-    ? t('daily.notAvailableTitle', { n: int(n ?? 0, lc.value) }, n ?? 0)
-    : t(`daily.reason.${r}`)
+const why = (u: DailyReason) =>
+  u.reason === 'bad_minutes'
+    ? t('daily.notAvailableTitle', { n: int(u.minutes, lc.value) }, u.minutes)
+    : t(`daily.reason.${u.reason}`)
+/** Minutes confirmed as bad that made a value not available on these days. */
+const badMinutes = (days: DailyValuesDay[], k: Key) =>
+  sum(
+    days.map((d) => {
+      const u = d.not_available?.[k]
+      return u?.reason === 'bad_minutes' ? u.minutes : 0
+    }),
+  )
+/** Why a column has no value; a week's or month's minutes are its days' together. */
+const naOf = (c: Col, k: Key): DailyReason | undefined => {
+  const r = c.na[k]
+  if (!r) return undefined
+  return r === 'bad_minutes' ? { reason: r, minutes: badMinutes(c.days, k) } : { reason: r }
+}
 
 interface Stat {
   key: Key
@@ -263,11 +289,11 @@ const stats = computed<Stat[]>(() => {
     const s: Stat = { key: k, label: t(`daily.${k}`), value: fmt(c.v[k], k), unit: UNIT[k] }
     if (!d && bucket.value !== 'day')
       s.label = `${s.label} · ${t(`daily.caption.${k === 'rain' ? 'total' : k === 'tmax' ? 'highest' : k === 'tmin' ? 'lowest' : 'perDay'}`)}`
-    const u = d?.not_available?.[k] ?? (c.na[k] ? ({ reason: c.na[k] } as DailyReason) : undefined)
+    const u = d?.not_available?.[k] ?? naOf(c, k)
     if (u && !isNum(c.v[k])) {
       s.value = t('daily.notAvailable')
       s.unit = ''
-      s.note = why(u.reason, 'minutes' in u ? u.minutes : undefined)
+      s.note = why(u)
       s.warn = u.reason === 'bad_minutes'
     } else if (d && differs.includes(k)) {
       s.note = t('daily.serverFigure', { value: `${fmt(d.server[k], k)} ${UNIT[k]}` })
@@ -326,15 +352,7 @@ const panNote = computed(() => {
   return t('daily.panNote', { n: int(days, lc.value), reasons: reasons.join(', ') }, days)
 })
 /** Minutes confirmed as bad that made a strip's value not available, over the period. */
-const badNa = (s: Strip) => {
-  const k = stripKey(s)
-  return sum(
-    (loader.data.value?.days ?? []).map((d) => {
-      const u = d.not_available?.[k]
-      return u?.reason === 'bad_minutes' ? u.minutes : 0
-    }),
-  )
-}
+const badNa = (s: Strip) => badMinutes(loader.data.value?.days ?? [], stripKey(s))
 const allNaText = (s: Strip) => {
   if (s === 'evaporation' && panNote.value) return panNote.value
   const n = badNa(s)
@@ -366,17 +384,17 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
       <div class="relative overflow-x-auto" @mouseleave="hover = null">
         <div class="day-grid grid items-stretch gap-x-px" :style="{ '--n': cols.length }">
           <!-- day numbers, as in the grid above; each one selects its column -->
-          <div class="sticky left-0 z-[1] bg-surface pb-1 text-[0.625rem] text-ink-3">
+          <div class="sticky left-0 z-[1] bg-surface pb-1 text-[0.6875rem] text-ink-3">
             {{ t(`board.bucket.${bucket}`) }}
           </div>
           <button
             v-for="(c, i) in cols"
             :key="`h${i}`"
             type="button"
-            class="num rounded-t-[2px] pb-1 text-center text-[0.625rem]"
+            class="num rounded-t-[2px] pb-1 text-center text-[0.6875rem]"
             :class="[
               i === focusIdx ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-3',
-              milestone(i) || i === focusIdx ? '' : 'max-md:invisible',
+              labelClass(i),
             ]"
             :aria-label="ariaCol(c)"
             :aria-pressed="picked === i"
@@ -388,7 +406,7 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
           >
             {{ colLabel(c) }}
           </button>
-          <div class="pb-1 pl-2 text-right text-[0.625rem] text-ink-3">{{ t('daily.period') }}</div>
+          <div class="pb-1 pl-2 text-right text-[0.6875rem] text-ink-3">{{ t('daily.period') }}</div>
           <div class="pb-1 max-sm:hidden" />
 
           <!-- the server: its restarts that changed its own figures, and its gaps -->
@@ -428,7 +446,7 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
             >
               <span class="truncate text-xs text-ink-2 max-sm:hidden">{{ t(`daily.${s}`) }}</span>
               <span class="truncate text-xs text-ink-2 sm:hidden">{{ t(`daily.short.${s}`) }}</span>
-              <span class="text-[0.625rem] text-ink-3">{{ stripUnit(s) }}</span>
+              <span class="text-[0.6875rem] text-ink-3">{{ stripUnit(s) }}</span>
             </div>
             <div
               v-if="allNa(s)"
@@ -484,7 +502,7 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
               <span v-else>{{ fmt(summary[s], s) }}</span>
             </div>
             <div
-              class="flex items-center border-t border-line/60 pl-1.5 text-[0.625rem] leading-tight text-ink-3 max-sm:hidden"
+              class="flex items-center border-t border-line/60 pl-1.5 text-[0.6875rem] leading-tight text-ink-3 max-sm:hidden"
             >
               {{ t(`daily.caption.${CAPTION[s]}`) }}
             </div>
@@ -507,6 +525,19 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
               t('daily.pinned')
             }}</span>
           </p>
+          <span class="order-last flex w-full gap-2 pt-2 sm:hidden">
+            <button type="button" class="btn flex-1" :disabled="!focusIdx" @click="pick((focusIdx ?? 1) - 1)">
+              ‹ {{ t('common.previous') }}
+            </button>
+            <button
+              type="button"
+              class="btn flex-1"
+              :disabled="focusIdx === lastWithData"
+              @click="pick((focusIdx ?? 0) + 1)"
+            >
+              {{ t('common.next') }} ›
+            </button>
+          </span>
           <p
             v-if="minutes"
             class="num text-[0.6875rem]"
@@ -519,7 +550,7 @@ const pick = (i: number) => (picked.value = picked.value === i ? null : i)
         <template v-else>
           <dl class="grid grid-cols-3 gap-x-4 gap-y-2.5 sm:grid-cols-6">
             <div v-for="st in stats" :key="st.key" class="min-w-0" :data-testid="`daily-stat-${st.key}`">
-              <dt class="truncate text-[0.6875rem] text-ink-3">{{ st.label }}</dt>
+              <dt class="text-[0.6875rem] text-ink-3 sm:truncate">{{ st.label }}</dt>
               <dd>
                 <span class="num text-lg leading-tight" :class="st.unit ? '' : 'text-ink-3'">{{
                   st.value

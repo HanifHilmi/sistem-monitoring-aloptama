@@ -96,11 +96,13 @@ test.describe('U9 language', () => {
     })
   }
 
-  test('switching the language keeps the page and its period', async ({ page, t, lang }) => {
+  test('switching the language keeps the page and its period', async ({ page, t, lang, isMobile }) => {
     const other: Lang = lang === 'en' ? 'id' : 'en'
     const url = `${BOARD}?p=month:2026-10-01`
     await page.goto(url)
     await expect(page.getByRole('heading', { level: 1 })).toContainText(t('board.title'))
+    // on a phone, language and theme are in the ☰ menu
+    if (isMobile) await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
     await page
       .getByRole('banner')
       .getByRole('button', { name: new RegExp(`^${t('nav.language')}`) })

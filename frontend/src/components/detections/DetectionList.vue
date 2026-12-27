@@ -40,7 +40,7 @@ const withUnit = (d: Detection) => props.fields[d.params.with ?? '']?.unit ?? nu
       <span class="min-w-0 flex-1 leading-snug">
         <span class="font-medium text-ink">{{ t(`rules.type.${d.type}`) }} · {{ markedFields(d) }}</span>
         <span
-          class="ml-1.5 rounded px-1 py-px text-[0.625rem] font-medium"
+          class="ml-1.5 rounded px-1 py-px text-[0.6875rem] font-medium"
           :class="
             d.status === 'confirmed'
               ? 'bg-detect/15 text-detect'

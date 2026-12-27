@@ -93,7 +93,7 @@ function done() {
       :rules="loader.data.value"
       :refresh="() => loader.load({ silent: true })"
     />
-    <label v-if="proposed" class="flex items-center gap-2 text-xs text-ink-2">
+    <label v-if="proposed" class="flex items-center gap-2 text-xs text-ink-2 max-sm:min-h-10">
       <input v-model="onlyProposed" type="checkbox" class="h-4 w-4 accent-[var(--s-accent)]" />
       {{ t('rules.onlyProposed') }}
     </label>
@@ -157,7 +157,7 @@ function done() {
                 <span class="font-medium">{{ t(`rules.type.${r.type}`) }}</span>
                 <template v-if="r.site"> · {{ siteName(r.site) }}</template>
                 · <span class="num">{{ ruleText(r.type, r.params, unit(f.code), lc, t) }}</span>
-                <span class="block text-[0.625rem] text-ink-3">
+                <span class="block text-[0.6875rem] text-ink-3">
                   {{
                     r.proposed
                       ? t('rules.state.proposed')
@@ -171,7 +171,7 @@ function done() {
               <RouterLink
                 v-if="r.suspects"
                 :to="`/admin/review?status=suspect`"
-                class="rounded-full border border-dashed border-detect px-1.5 text-[0.625rem] text-detect"
+                class="shrink-0 rounded-full border border-dashed border-detect px-1.5 text-[0.6875rem] whitespace-nowrap text-detect max-sm:px-2.5 max-sm:py-1.5"
                 @click.stop
                 >{{ t('detections.chipSuspect', { n: r.suspects }, r.suspects) }}</RouterLink
               >

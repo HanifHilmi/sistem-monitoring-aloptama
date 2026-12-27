@@ -540,7 +540,7 @@ watch([reportMonth, reportLang], () => (reportFailed.value = null))
         <li>{{ t('exports.format.safe') }}</li>
         <li>
           {{ t('exports.format.version', { v: definitions ?? '…' }) }}
-          <RouterLink :to="`/systems/${code}/definitions`" class="text-accent hover:underline"
+          <RouterLink :to="`/systems/${code}/definitions`" class="tap text-accent hover:underline"
             >{{ t('nav.definitions') }} →</RouterLink
           >
         </li>

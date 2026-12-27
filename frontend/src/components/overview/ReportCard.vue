@@ -123,7 +123,7 @@ const LANGS = [
       <RouterLink
         v-if="systems[0]"
         :to="`${boardPath(systems[0].code)}/exports`"
-        class="mt-auto text-[0.8125rem] text-accent hover:underline"
+        class="tap mt-auto text-[0.8125rem] text-accent hover:underline"
         >{{ t('overview.reportCard.open') }} →</RouterLink
       >
     </template>

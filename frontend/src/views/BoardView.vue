@@ -8,12 +8,15 @@ import AwsDailyValues from '@/components/AwsDailyValues.vue'
 import DayDetail from '@/components/DayDetail.vue'
 import FigureTrace from '@/components/records/FigureTrace.vue'
 import KpiStrip, { type KpiItem } from '@/components/KpiStrip.vue'
+import MatrixPhone from '@/components/MatrixPhone.vue'
+import RowCalendar from '@/components/RowCalendar.vue'
 import LossesList from '@/components/LossesList.vue'
 import OutageList from '@/components/OutageList.vue'
 import PeriodBar from '@/components/PeriodBar.vue'
 import RowBreakdown from '@/components/RowBreakdown.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
+import { usePhone } from '@/composables/usePhone'
 import { usePolling } from '@/composables/usePolling'
 import { useTerms } from '@/composables/useTerms'
 import { usePeriodQuery } from '@/composables/useUrlState'
@@ -57,6 +60,10 @@ const info = ref<SystemInfo | null>(null)
 onMounted(async () => (info.value = await display.system(code.value)))
 // an AWS's own words: data and sensor availability, its server and logger (PRD §7.3.1 [D:DIGI-D2])
 const { aws, tt, cdpName } = useTerms(() => info.value)
+
+// phones get a row per component with its calendar (UX-006); wall screens always the whole grid
+const phone = usePhone()
+const phoneBoard = computed(() => phone.value && !props.wall)
 
 const bucket = computed(() => bucketFor(period.value))
 const previous = computed(() => shiftPeriod(period.value, -1))
@@ -282,6 +289,16 @@ const breakdownTitle = computed(() => {
   return t(`outages.byBucket.${bucket}`)
 })
 
+// On phones a row, or a month of it, is a calendar (UX-006) above its outages; elsewhere a list below them.
+const asCalendar = computed(() => phoneBoard.value && ['row', 'sub'].includes(panel.value?.kind ?? ''))
+const calendar = computed(() => {
+  const m = panel.value?.kind === 'sub' ? subMatrix.data.value : matrix.data.value
+  const row = m?.rows.find((r) => r.key === panel.value?.row.key)
+  if (!asCalendar.value || !m || !row) return null
+  const minutes = m.bucket === 'day' && row.kind !== 'site' && row.kind !== 'ola' // a day opens its minutes
+  return { matrix: m, row, hint: t(minutes ? 'board.calendarHint' : 'board.calendarHintOther') }
+})
+
 const groupRows = computed(() => {
   const p = panel.value
   const rows = matrix.data.value?.rows ?? []
@@ -390,21 +407,31 @@ const levelsLegend = computed(() => {
             class="h-96 animate-pulse rounded-md bg-sunken"
             aria-busy="true"
           />
-          <AvailabilityMatrix
-            v-else
-            :matrix="matrix.data.value"
-            :info="info"
-            :selected="panel && 'col' in panel ? { row: panel.row.key, col: panel.col } : null"
-            @cell="(r, i) => openCell(r, i)"
-            @row="(r) => openTop({ kind: 'row', row: r })"
-          />
+          <template v-else>
+            <MatrixPhone
+              v-if="phoneBoard"
+              :matrix="matrix.data.value"
+              :info="info"
+              @row="(r) => openTop({ kind: 'row', row: r })"
+            />
+            <AvailabilityMatrix
+              v-else
+              :matrix="matrix.data.value"
+              :info="info"
+              :selected="panel && 'col' in panel ? { row: panel.row.key, col: panel.col } : null"
+              @cell="(r, i) => openCell(r, i)"
+              @row="(r) => openTop({ kind: 'row', row: r })"
+            />
+          </template>
           <div
             class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2 text-[0.6875rem] text-ink-2"
           >
             <span v-for="l in levelsLegend" :key="l.label" class="flex items-center gap-1.5">
               <span class="h-2.5 w-2.5 rounded-[2px]" :class="l.cls" />{{ l.label }}
             </span>
-            <span class="ml-auto text-ink-3">{{ t('board.legendNote') }}</span>
+            <span class="text-ink-3" :class="phoneBoard ? 'w-full' : 'ml-auto'">{{
+              t(phoneBoard ? 'board.legendNotePhone' : 'board.legendNote')
+            }}</span>
           </div>
         </section>
 
@@ -464,6 +491,18 @@ const levelsLegend = computed(() => {
           @changed="loadAll(true)"
         />
         <div v-else class="flex flex-col gap-5">
+          <section v-if="asCalendar" :aria-label="breakdownTitle">
+            <template v-if="calendar">
+              <p class="mb-2 text-xs text-ink-3">{{ calendar.hint }}</p>
+              <RowCalendar
+                :matrix="calendar.matrix"
+                :row="calendar.row"
+                :col-label="(i) => colName(calendar?.matrix, i)"
+                @pick="(r, i) => openCell(r, i, calendar?.matrix, openNested)"
+              />
+            </template>
+            <div v-else class="h-72 animate-pulse rounded-md bg-sunken" aria-busy="true" />
+          </section>
           <OutageList
             v-if="info && outageRange"
             :system-code="code"
@@ -480,7 +519,7 @@ const levelsLegend = computed(() => {
             :from="outageRange.from"
             :to="outageRange.to"
           />
-          <section :aria-label="breakdownTitle">
+          <section v-if="!asCalendar" :aria-label="breakdownTitle">
             <h3 class="eyebrow mb-1.5">{{ breakdownTitle }}</h3>
             <RowBreakdown
               v-if="panel.kind === 'group' && matrix.data.value"

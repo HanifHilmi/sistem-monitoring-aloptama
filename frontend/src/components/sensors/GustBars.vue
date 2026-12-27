@@ -59,7 +59,7 @@ const aria = (e: GustEvent) =>
     <p class="mb-1 text-[0.6875rem] text-ink-3">{{ t('gust.hint') }}</p>
     <div class="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-1.5" @mouseleave="hover = null">
       <!-- kt scale -->
-      <div class="relative h-28 text-right text-[0.625rem] text-ink-3" aria-hidden="true">
+      <div class="relative h-28 text-right text-[0.6875rem] text-ink-3" aria-hidden="true">
         <span
           v-for="k in GRID"
           :key="k"
@@ -115,7 +115,7 @@ const aria = (e: GustEvent) =>
         </button>
       </div>
       <div />
-      <div class="relative h-4 text-[0.625rem] text-ink-3" aria-hidden="true">
+      <div class="relative h-4 text-[0.6875rem] text-ink-3" aria-hidden="true">
         <span
           v-for="tk in ticks"
           :key="tk.p"

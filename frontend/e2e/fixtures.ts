@@ -1,4 +1,4 @@
-import { test as base, expect, type Page } from '@playwright/test'
+import { test as base, expect, type Locator, type Page } from '@playwright/test'
 import en from '../src/i18n/en.json' with { type: 'json' }
 import id from '../src/i18n/id.json' with { type: 'json' }
 
@@ -58,6 +58,25 @@ export async function expectNoPageScroll(page: Page): Promise<void> {
 
 /** The system board (the Dashboard at / lists every system). */
 export const BOARD = '/systems/WIDN-CAT3'
+/** The board's availability: a grid on wider screens; on phones one large button per row (UX-006). */
+export const matrix = (page: Page, t: (key: string) => string, isMobile: boolean): Locator =>
+  page.getByRole(isMobile ? 'group' : 'grid', { name: t('board.matrix') })
+
+/** Opens a row of the board. Phones show a component's full name, and fold away the ones that did well. */
+export async function openRow(
+  page: Page,
+  t: (key: string) => string,
+  isMobile: boolean,
+  row: { name: string; long?: string },
+  box: Locator = matrix(page, t, isMobile),
+): Promise<void> {
+  if (!isMobile) return box.getByRole('rowheader', { name: row.name, exact: true }).first().click()
+  const button = box.getByRole('button', { name: new RegExp(`^${row.long ?? row.name}:`) }).first()
+  await expect(box.getByTestId('phone-row').first()).toBeVisible()
+  if (!(await button.isVisible())) await box.getByTestId('phone-quiet').first().click()
+  await button.click()
+}
+
 export const site = (slug: string) => `${BOARD}/sites/${slug}`
 
 /** Password of every sample account (src/mocks/accounts.ts). Against a deployed site, set

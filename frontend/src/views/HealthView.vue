@@ -182,7 +182,7 @@ const setHover = (s: System, f: Feed | null) => (hover.value = { ...hover.value,
         <!-- one strip per feed, the time since its newest record on a log scale (UX-013) -->
         <div class="px-3 py-2.5" :data-testid="`health-feeds-${s.code}`" @mouseleave="setHover(s, null)">
           <p class="mb-2 text-[0.6875rem] text-ink-3">{{ t('health.feeds.hint', { n: STOPPED_MIN }) }}</p>
-          <div class="feed text-[0.625rem] text-ink-3" aria-hidden="true">
+          <div class="feed text-[0.6875rem] text-ink-3" aria-hidden="true">
             <span class="max-sm:hidden" />
             <span class="max-sm:hidden" />
             <span class="relative h-3.5 max-sm:col-span-full">
@@ -218,13 +218,13 @@ const setHover = (s: System, f: Feed | null) => (hover.value = { ...hover.value,
               <span class="num shrink-0 text-ink-3">{{ f.src.cdp }}</span>
               <span
                 v-if="f.src.parse_warnings"
-                class="num shrink-0 rounded border border-warn/60 px-1 text-[0.625rem] text-ink-2"
+                class="num shrink-0 rounded border border-warn/60 px-1 text-[0.6875rem] text-ink-2"
                 :title="t('health.feeds.warnings', { n: f.src.parse_warnings }, f.src.parse_warnings)"
                 >! {{ int(f.src.parse_warnings, lc) }}</span
               >
               <span
                 v-if="f.src.last_error"
-                class="shrink-0 rounded border border-bad/60 px-1 text-[0.625rem] text-bad"
+                class="shrink-0 rounded border border-bad/60 px-1 text-[0.6875rem] text-bad"
                 >✕ {{ t('health.feeds.errorMark') }}</span
               >
             </span>
@@ -244,7 +244,7 @@ const setHover = (s: System, f: Feed | null) => (hover.value = { ...hover.value,
                 :style="{ width: `max(3px, ${x(f.src.lag_min)}%)` }"
               />
               <span
-                class="num absolute top-1/2 -translate-y-1/2 px-1 text-[0.625rem] whitespace-nowrap"
+                class="num absolute top-1/2 -translate-y-1/2 px-1 text-[0.6875rem] whitespace-nowrap"
                 :class="(f.src.lag_min ?? 0) > 400 ? '-translate-x-full text-surface' : 'text-ink-2'"
                 :style="{ left: `${f.src.lag_min === null ? 0 : x(f.src.lag_min)}%` }"
                 >{{ lagText(f.src.lag_min) }}</span

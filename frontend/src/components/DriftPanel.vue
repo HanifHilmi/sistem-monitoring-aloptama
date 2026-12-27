@@ -113,7 +113,7 @@ function point(e: MouseEvent, r: Row) {
     <p class="mt-1 mb-2 max-w-4xl text-[0.6875rem] text-ink-3">{{ t('health.drift.hint') }}</p>
     <p v-if="!loader.data.value?.from" class="text-xs text-ink-2">{{ t('health.drift.none') }}</p>
     <template v-else>
-      <div class="dr px-1 text-[0.625rem] text-ink-3" aria-hidden="true">
+      <div class="dr px-1 text-[0.6875rem] text-ink-3" aria-hidden="true">
         <span class="max-sm:hidden" />
         <span class="relative h-3.5 max-sm:col-span-full">
           <span
@@ -198,7 +198,7 @@ function point(e: MouseEvent, r: Row) {
           <span
             v-for="c in r.s.calibrations.filter((c) => Date.parse(c) >= from && Date.parse(c) <= to)"
             :key="c"
-            class="absolute -bottom-0.5 -translate-x-1/2 text-[0.5rem] leading-none text-ink-2"
+            class="absolute -bottom-0.5 -translate-x-1/2 text-[0.6875rem] leading-none text-ink-2"
             :style="{ left: `${x(c)}%` }"
             aria-hidden="true"
             >▲</span

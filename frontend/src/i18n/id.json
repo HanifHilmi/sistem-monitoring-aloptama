@@ -88,7 +88,14 @@
     "recalculating": "Menghitung ulang {days} setelah ada perubahan. Angka di sini diperbarui setelah selesai.",
     "noConnection": "Tidak ada koneksi sejak {time}: kemungkinan listrik padam atau internet terputus di bandara. Data yang hilang akan diisi setelah koneksi kembali.",
     "waiting": "{n} menit menunggu data",
-    "signInRefused": "Login ditolak sejak {time}: server AWS Digi menjawab tetapi menolak nama pengguna atau kata sandi SIMOLA, sehingga tidak ada file yang bisa dibaca. Perbarui kata sandi di Coolify; data yang hilang diisi setelahnya, jika server menyimpannya."
+    "signInRefused": "Login ditolak sejak {time}: server AWS Digi menjawab tetapi menolak nama pengguna atau kata sandi SIMOLA, sehingga tidak ada file yang bisa dibaca. Perbarui kata sandi di Coolify; data yang hilang diisi setelahnya, jika server menyimpannya.",
+    "quietOthers": "{n} komponen lain, {level} | {n} komponen lain, semua {level}",
+    "quietAll": "{n} komponen, {level} | {n} komponen, semua {level}",
+    "quietHide": "Ringkas lagi",
+    "legendNotePhone": "Ketuk satu baris untuk membuka kalendernya.",
+    "calendarHint": "Angka kecil: menit yang hilang. Ketuk satu hari untuk rincian per menit.",
+    "calendarHintOther": "Angka kecil: menit yang hilang. Ketuk satu kotak untuk melihat isinya.",
+    "quietNone": "tanpa menit hilang"
   },
   "kpi": {
     "sla": "SLA",
@@ -146,7 +153,7 @@
   },
   "outages": {
     "title": "Gangguan, terlama dulu",
-    "tooLong": "Gangguan ditampilkan untuk paling lama {days} hari sekaligus. Pilih periode yang lebih pendek di bawah.",
+    "tooLong": "Gangguan ditampilkan untuk paling lama {days} hari sekaligus. Pilih periode yang lebih pendek di sini.",
     "none": "Tidak ada menit yang hilang pada periode ini.",
     "cause": {
       "cdp_no_data": "CDP tidak menghasilkan data",
@@ -374,7 +381,8 @@
       "none": "{day}: tidak ada menit {name} yang dihitung",
       "future": "{day}: belum berjalan",
       "notYet": "belum berjalan",
-      "hint": "Pilih satu hari untuk membukanya di papan."
+      "hint": "Pilih satu hari untuk membukanya di papan.",
+      "strip": "Bulan ini di papan"
     },
     "outagesCard": {
       "title": "Gangguan terbesar · 7 hari terakhir",

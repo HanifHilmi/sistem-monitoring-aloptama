@@ -12,12 +12,12 @@
   --s-line-strong: #c3cad4;
   --s-ink: #111722;
   --s-ink-2: #4c5667;
-  --s-ink-3: #6b7587; /* 4.65:1 on white (WCAG AA, NFR-ACC-001) */
+  --s-ink-3: #5a6475; /* 5.5:1 on the page (WCAG AA, NFR-ACC-001) */
   --s-accent: #1f63d6;
   --s-on-accent: #ffffff; /* text on an accent fill: 5.5:1 */
   --s-accent-soft: #e5eefc;
   /* availability levels: full = no minute lost; good / warn / bad follow the display thresholds */
-  --s-full: #138a46;
+  --s-full: #117e40;
   --s-good: #8fd1a8;
   --s-warn: #f2b02c;
   --s-bad: #df4a40;
@@ -28,6 +28,16 @@
   /* validity rules (R2.4): confirmed detections solid, suspects as a dashed outline */
   --s-detect: #c2367a;
   color-scheme: light;
+  /* the same colours as text: dark enough on white, on the page and on their own tint */
+  --s-ok-text: #0c6f37;
+  --s-warn-text: #875500;
+  --s-bad-text: #b3261e;
+  --s-flag-text: #6239bd;
+  --s-detect-text: #ad2768;
+  /* text on a filled cell or badge */
+  --s-on-full: #ffffff;
+  --s-on-warn: #1d1500;
+  --s-on-bad: #1a0503;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -51,6 +61,12 @@
     --s-ok: #34b46a;
     --s-flag: #a389f4;
     --s-detect: #ec6fa9;
+    --s-ok-text: var(--s-ok);
+    --s-warn-text: var(--s-warn);
+    --s-bad-text: var(--s-bad);
+    --s-flag-text: var(--s-flag);
+    --s-detect-text: var(--s-detect);
+    --s-on-full: var(--s-bg);
     color-scheme: dark;
   }
 }
@@ -75,6 +91,12 @@
   --s-ok: #34b46a;
   --s-flag: #a389f4;
   --s-detect: #ec6fa9;
+  --s-ok-text: var(--s-ok);
+  --s-warn-text: var(--s-warn);
+  --s-bad-text: var(--s-bad);
+  --s-flag-text: var(--s-flag);
+  --s-detect-text: var(--s-detect);
+  --s-on-full: var(--s-bg);
   color-scheme: dark;
 }
 
@@ -98,13 +120,22 @@
   --color-ok: var(--s-ok);
   --color-flag: var(--s-flag);
   --color-detect: var(--s-detect);
+  --color-on-full: var(--s-on-full);
+  --color-on-warn: var(--s-on-warn);
+  --color-on-bad: var(--s-on-bad);
+  --text-color-ok: var(--s-ok-text);
+  --text-color-warn: var(--s-warn-text);
+  --text-color-bad: var(--s-bad-text);
+  --text-color-flag: var(--s-flag-text);
+  --text-color-detect: var(--s-detect-text);
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'SFMono-Regular', 'JetBrains Mono', Menlo, Consolas, monospace;
 }
 
 @layer base {
   html {
-    font-size: 14px;
+    /* the smallest text, 0.6875rem, is 11 px; nothing smaller is used (NFR-ACC-001) */
+    font-size: 16px;
     background: var(--s-bg);
     color: var(--s-ink);
     font-family: var(--font-sans);
@@ -148,6 +179,23 @@
   }
   .icon-btn {
     @apply inline-flex h-7 min-w-7 items-center justify-center rounded-md border border-line bg-surface px-1.5 text-xs text-ink-2 hover:border-line-strong hover:text-ink;
+  }
+  /* A link or small button that stands alone: tall enough for a finger on phones, unchanged on wider screens. */
+  @media (width < 40rem) {
+    .tap {
+      @apply inline-flex min-h-10 items-center;
+    }
+    .icon-btn {
+      @apply h-10 min-w-10 text-sm;
+    }
+    .seg > button {
+      @apply min-h-10 px-2;
+    }
+    .btn,
+    .btn-primary,
+    .btn-danger {
+      @apply min-h-11;
+    }
   }
   .field {
     @apply rounded-md border border-line bg-surface px-2 py-1 text-xs text-ink;
@@ -234,6 +282,11 @@
 }
 @media (width >= 40rem) {
   .day-grid {
-    grid-template-columns: minmax(4.25rem, 8.5rem) repeat(var(--n), minmax(0.85rem, 1fr)) 3.6rem 4.8rem;
+    grid-template-columns: minmax(5.25rem, 6.5rem) repeat(var(--n), minmax(0.5rem, 1fr)) 3.6rem 5.6rem;
+  }
+}
+@media (width >= 80rem) {
+  .day-grid {
+    grid-template-columns: 8.5rem repeat(var(--n), minmax(0.5rem, 1fr)) 3.6rem 5.6rem;
   }
 }

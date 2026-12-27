@@ -108,7 +108,7 @@ function flagDone() {
     <template v-if="site">
       <header class="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <RouterLink :to="boardPath(code)" class="eyebrow hover:text-accent"
+          <RouterLink :to="boardPath(code)" class="tap eyebrow hover:text-accent"
             >← {{ t('board.title') }}</RouterLink
           >
           <h1 class="text-lg font-semibold">{{ site.name[lc] }}</h1>

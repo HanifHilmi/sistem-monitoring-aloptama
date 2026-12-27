@@ -19,8 +19,8 @@ export function problemMessage(p: Problem, t: T, lc: Locale): string {
 
 /** Severity label colours, the same in the panel and on the dashboard. */
 export const SEVERITY_TONE: Record<Severity, string> = {
-  critical: 'bg-bad text-white',
-  major: 'bg-bad/15 text-bad',
+  critical: 'bg-bad text-on-bad',
+  major: 'bg-bad/5 text-bad ring-1 ring-bad/40 ring-inset',
   minor: 'bg-warn/15 text-warn',
   info: 'bg-sunken text-ink-2',
 }

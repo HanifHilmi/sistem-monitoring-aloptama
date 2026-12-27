@@ -318,7 +318,7 @@ function stateShares(f: SeriesField) {
             <span class="flex items-start justify-between gap-2">
               <span class="min-w-0">
                 <span class="block truncate text-xs text-ink-2">{{ name(f.code) }}</span>
-                <span class="num text-[0.625rem] text-ink-3"
+                <span class="num text-[0.6875rem] text-ink-3"
                   >{{ f.code }}<span v-if="f.mandatory" :title="t('sensor.mandatory')">*</span></span
                 >
                 <span
@@ -347,7 +347,9 @@ function stateShares(f: SeriesField) {
                 <span v-else class="text-base font-medium">{{
                   textLabel(f.stats.last?.value as string | undefined)
                 }}</span>
-                <span class="block text-[0.625rem]" :class="stale(f) ? 'font-medium text-warn' : 'text-ink-3'"
+                <span
+                  class="block text-[0.6875rem]"
+                  :class="stale(f) ? 'font-medium text-warn' : 'text-ink-3'"
                   >{{ hhmm(f.stats.last?.time) }} UTC</span
                 >
               </span>
@@ -399,7 +401,7 @@ function stateShares(f: SeriesField) {
                 <span
                   v-for="(c, j) in stateShares(f)"
                   :key="c.value"
-                  class="flex min-w-0 items-center overflow-hidden border-r border-surface px-1 text-[0.625rem] whitespace-nowrap"
+                  class="flex min-w-0 items-center overflow-hidden border-r border-surface px-1 text-[0.6875rem] whitespace-nowrap"
                   :class="
                     c.value === ''
                       ? 'bg-line-strong/70 text-ink-2'
