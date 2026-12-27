@@ -593,6 +593,17 @@ async def month_summary(
     }
 
 
+async def period_counts(
+    conn: AsyncConnection, system: System, start: datetime, end: datetime, now: datetime
+) -> dict[str, int]:
+    """FR-INT-004: how many reports were issued in [start, end), and what became of them. As in ``month_summary``, a
+    report only another CDP logged isn't checked, so ``issued`` leaves it out and ``not_checked`` counts it."""
+    rows = await _issued(conn, system, start, end)
+    w = await window(conn, system, start, end, now)
+    c = counts(w.status(r.logged_at, r.text, r.cdp_ids).state for r in rows)
+    return {"issued": sum(c[s] for s in CHECKED), **c}
+
+
 # ------------------------------------------------------------------------------------------ a day's messages
 async def day_messages(conn: AsyncConnection, system: System, d: date) -> dict[str, Any]:
     """FR-RPT-006: a UTC day's AFTN messages as each CDP logged them, with the report each one matches."""

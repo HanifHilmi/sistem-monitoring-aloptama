@@ -655,9 +655,9 @@
     "scope": {
       "components": {
         "title": "Data komponen",
-        "short": "data komponen (kalibrasi, metadata, menit hilang, alarm)",
-        "flow": "kalibrasi, metadata, menit hilang, alarm",
-        "text": "Tanggal kalibrasi, masa berlaku, hasil sertifikat, laik operasi, jenis sensor, nomor seri dan nomor part. Juga menit hilang per hari dan alarm AWOS tiap komponen. Untuk semua sistem.",
+        "short": "data komponen (kalibrasi, metadata, menit hilang, alarm, angka shift)",
+        "flow": "kalibrasi, metadata, menit hilang, alarm, angka shift",
+        "text": "Tanggal kalibrasi, masa berlaku, hasil sertifikat, laik operasi, jenis sensor, nomor seri dan nomor part. Juga menit hilang per hari dan alarm AWOS tiap komponen, serta angka satu shift: rentang hilang, dugaan yang belum ditinjau dan jumlah laporan AFTN. Untuk semua sistem.",
         "from": "Hanya dari dalam server ini.",
         "way": "Di dalam server",
         "wayNote": "tidak lewat internet"

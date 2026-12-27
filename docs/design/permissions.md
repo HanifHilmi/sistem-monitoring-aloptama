@@ -127,4 +127,5 @@ audit log itself stays Admin-only.
 |  | `POST /api/v1/admin/keys/{key_id}/revoke` | Admin |
 | Components on a day, for another application (inside the server only) | `GET /api/integration/v1/laik` | Key |
 | Components' lost minutes and alarms, for another application (inside the server only) | `GET /api/integration/v1/events` | Key |
+| The figures of a shift, for another application (inside the server only) | `GET /api/integration/v1/figures` | Key |
 | View audit log | `GET /api/v1/admin/audit` | Admin |

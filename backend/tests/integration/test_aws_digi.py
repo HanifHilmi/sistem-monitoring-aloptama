@@ -23,7 +23,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from simola import contact
+from simola import contact, shift
 from simola.api.app import create_app
 from simola.api.deps import clear_registry_cache
 from simola.core.config import get_settings
@@ -156,6 +156,7 @@ async def test_contact_gaps_and_the_logger_down(engine: AsyncEngine, tmp_path: P
             )
             sla = await outages.outage_report(conn, system, "sla", D4, D4 + timedelta(days=1), later, 50)
             ola = await outages.outage_report(conn, system, "ola", D4, D4 + timedelta(days=1), later, 50)
+            figures = await shift.figures_between(conn, system, at(D4, "11:00"), at(D4, "19:00"), later)
     finally:
         await _reset_contact(engine, system)
     assert sla["availability"]["missing"] == 19  # the empty row keeps data availability
@@ -169,6 +170,16 @@ async def test_contact_gaps_and_the_logger_down(engine: AsyncEngine, tmp_path: P
     down = [i for i in ola["intervals"] if i["cause"] == "logger_down"]
     assert [(i["start"], i["minutes"], len(i["components"])) for i in down] == [(empty, 1, 9)]
     assert ola["by_cause"]["logger_down"] == 9
+    # the same for a shift (FR-INT-004): the logger and every sensor lose the minute, the server doesn't
+    gap = {
+        "from": empty,
+        "to": empty + timedelta(minutes=1),
+        "minutes": 1,
+        "cause": "logger_down",
+        "reason": None,
+    }
+    assert len(figures["components"]) == 9 and all(gap in c["gaps"] for c in figures["components"])
+    assert figures["cdps"][0]["valid"] == figures["cdps"][0]["expected"] == 480
     assert sum(ola["by_cause"].values()) == ola["availability"]["missing"]
 
 

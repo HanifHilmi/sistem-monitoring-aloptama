@@ -19,7 +19,7 @@ import httpx
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from simola import contact
+from simola import contact, shift
 from simola.api.app import create_app
 from simola.api.deps import clear_registry_cache
 from simola.core.config import get_settings
@@ -127,6 +127,9 @@ async def test_gaps_waiting_minutes_and_causes(engine: AsyncEngine) -> None:
         assert await contact.waiting_minutes(conn, system, D0, NEXT, now, 3) == 18  # 13:19 .. 13:36
         state = await contact.state(conn, system, now)
         assert state["CDP1"]["state"] == "lost" and state["CDP1"]["since"] == at("13:20")
+        figures = await shift.figures_between(conn, system, at("08:00"), at("16:00"), now)
+        assert (figures["counted_to"], figures["waiting_minutes"]) == (contact.known_until(at("13:20")), 18)
+        assert figures["cdps"][0]["gaps"] == [] and figures["aftn"] is None  # WIDB doesn't use AFTN
         # contact back: the period ends, and its start comes back so the missed files can be fetched
         assert await contact.record_fetch(conn, system, cdp, True, at("13:45")) == at("13:20")
         assert await contact.open_gaps(conn, system) == {}
@@ -137,6 +140,9 @@ async def test_gaps_waiting_minutes_and_causes(engine: AsyncEngine) -> None:
             {"t": NEXT + timedelta(hours=1), "s": contact.fetch_source(system, cdp)},
         )
         report = await outages.outage_report(conn, system, "sla", D0, NEXT, NEXT + timedelta(hours=1), 50)
+        figures = await shift.figures_between(
+            conn, system, at("08:00"), at("16:00"), NEXT + timedelta(hours=1)
+        )
     assert report["availability"]["missing"] == 5
     assert report["by_cause"]["power_down"] == 5 and report["by_cause"]["dcp_down"] == 0
     assert report["by_cause"]["link_down"] == 0 and report["intervals_total"] == 1
@@ -146,6 +152,10 @@ async def test_gaps_waiting_minutes_and_causes(engine: AsyncEngine) -> None:
         (at("13:30"), at("13:35"), "power_down", 5),
         (at("13:35"), at("13:45"), "link_down", 0),
     ]
+    # the same for a shift (FR-INT-004): a power cut for the CDP and every component, and no Starlink gap
+    cut = {"from": at("13:30"), "to": at("13:35"), "minutes": 5, "cause": "power_down", "reason": None}
+    assert figures["cdps"] == [{"code": "CDP1", "expected": 480, "valid": 475, "gaps": [cut]}]
+    assert len(figures["components"]) == 6 and all(cut in c["gaps"] for c in figures["components"])
 
 
 async def test_api_widb_registry_and_no_connection(engine: AsyncEngine) -> None:

@@ -1,4 +1,4 @@
-"""What other applications on this server read from SIMOLA with their own key (FR-INT-002, FR-INT-003, PRD §11.7).
+"""What other applications on this server read from SIMOLA with their own key (FR-INT-002 to FR-INT-004, PRD §11.7).
 
 Reached only inside the server, through Coolify's proxy: the public web server refuses this whole path, also with a
 valid key (frontend/nginx.conf, docker-compose.yml). A sign-in doesn't open it either.
@@ -12,8 +12,8 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import events, records
-from simola.api.deps import ApiError, systems
+from simola import events, records, shift
+from simola.api.deps import ApiError, parse_period, systems
 from simola.api.security import require_key
 from simola.core.db import connection
 
@@ -56,4 +56,21 @@ async def component_events(
         "from": first,
         "to": last,
         "systems": [await events.events_between(conn, s, first, last, now) for s in await systems(conn)],
+    }
+
+
+@router.get("/figures", dependencies=[Depends(require_key("components"))])
+async def shift_figures(
+    from_: str = Query(alias="from"), to: str = Query(), conn: AsyncConnection = Depends(connection)
+) -> dict[str, Any]:
+    """The figures of a shift: every component and CDP over [from, to) with its gaps and their causes, the alarms on
+    components and the AFTN counts. ``to`` may lie ahead: a running shift is counted as far as SIMOLA counts."""
+    now = _now()
+    start, end = parse_period(from_, to, max_span=shift.MAX_SPAN)
+    if start > now:
+        raise ApiError(422, "future_period", "from lies in the future")
+    return {
+        "from": start,
+        "to": end,
+        "systems": [await shift.figures_between(conn, s, start, end, now) for s in await systems(conn)],
     }

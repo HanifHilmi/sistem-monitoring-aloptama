@@ -68,6 +68,7 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("POST", "/api/v1/admin/keys/{key_id}/revoke"): "admin",
     ("GET", "/api/integration/v1/laik"): "key",
     ("GET", "/api/integration/v1/events"): "key",
+    ("GET", "/api/integration/v1/figures"): "key",
     ("GET", "/api/v1/admin/jobs"): "admin",
     ("POST", "/api/v1/admin/jobs"): "admin",
     ("GET", "/api/v1/admin/jobs/{job_id}"): "admin",

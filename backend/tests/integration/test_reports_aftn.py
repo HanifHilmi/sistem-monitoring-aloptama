@@ -195,6 +195,9 @@ async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
         month = await aftn.month_summary(
             conn, system, datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 12, 1, tzinfo=UTC), now
         )
+        issued = await aftn.period_counts(
+            conn, system, datetime(2026, 11, 1, tzinfo=UTC), datetime(2026, 11, 4, tzinfo=UTC), now
+        )
         # E17: with CDP1's folder never read for 4 November, a report from then is "unknown"
         w = await aftn.window(conn, system, now, now + timedelta(days=1), now + timedelta(days=2))
     assert items["aftn_stopped"]["severity"] == "critical"
@@ -203,6 +206,14 @@ async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
     assert items["aftn_not_sent"]["link"].endswith("day=2026-11-03&type=metar&aftn=not_sent")
     assert items["aftn_other_cdp"]["params"] == {"n": 1, "cdp": "CDP2", "sender": "CDP1"}
     assert month["total"] == 117 and month["sent"] == 115 and month["not_sent"] == 2
+    assert issued == {  # FR-INT-004: the same counts for a shift
+        "issued": 117,
+        "sent": 115,
+        "waiting": 0,
+        "not_sent": 2,
+        "unknown": 0,
+        "not_checked": 6,
+    }
     assert month["not_checked"] == 6 and month["other_cdps"] == {"CDP2": 1}
     assert month["longest"] == {"from": made_up[0].logged_at, "to": made_up[1].logged_at, "reports": 2}
     assert (

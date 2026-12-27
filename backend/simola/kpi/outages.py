@@ -406,7 +406,7 @@ async def site_runs(
 # ---------------------------------------------------------------------------- scopes and report
 @dataclass(frozen=True)
 class Scope:
-    kind: str  # sla | cdp | ola | site | component
+    kind: str  # sla | cdp | ola | site | component | components (any of them)
     cdp_id: int | None = None
     components: tuple[Component, ...] = ()
 
@@ -533,6 +533,24 @@ def outage_view(g: Group, ongoing: bool) -> dict[str, Any]:
     return view
 
 
+async def explained_outages(
+    conn: AsyncConnection,
+    system: System,
+    scope: Scope,
+    a: datetime,
+    b: datetime,
+    contact_gaps: Sequence[Span],
+) -> list[Outage]:
+    """``scope_outages`` with the causes the screens show: a fetched CDP's lost data split by its periods without
+    contact (``contact.gaps``), and AWS Digi's rows without any sensor value."""
+    outages = await scope_outages(conn, system, scope, a, b)
+    if system.fetched and outages:
+        outages = split_by_contact(outages, contact_gaps)
+    if system.type_code in engine.ROW_DCP_TYPES and scope.kind not in ("sla", "cdp") and outages:
+        outages = split_logger_down(outages, await empty_row_spans(conn, system, a, b))
+    return outages
+
+
 async def outage_report(
     conn: AsyncConnection,
     system: System,
@@ -550,14 +568,9 @@ async def outage_report(
     sc = parse_scope(system, scope)
     counts, a, b = await engine.period_counts(conn, system, start, end, now)
     valid, expected = scope_counts(system, sc, counts)
-    outages = await scope_outages(conn, system, sc, a, b)
-    links: list[Outage] = []
-    if system.fetched and b > a:
-        periods = await contact.gaps(conn, system, a, b, now)
-        outages = split_by_contact(outages, periods)
-        links = await link_outages(conn, system, a, b, periods)
-    if system.type_code in engine.ROW_DCP_TYPES and sc.kind not in ("sla", "cdp") and b > a:
-        outages = split_logger_down(outages, await empty_row_spans(conn, system, a, b))
+    periods = await contact.gaps(conn, system, a, b, now) if system.fetched and b > a else []
+    outages = await explained_outages(conn, system, sc, a, b, periods)
+    links = await link_outages(conn, system, a, b, periods) if periods else []
     totals = by_cause(outages)
     groups = group(outages)
     listed = sorted([*groups, *group(links)], key=lambda g: (-g.minutes, -len(g.members), g.start))
