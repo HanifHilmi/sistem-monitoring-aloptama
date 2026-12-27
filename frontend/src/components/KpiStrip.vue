@@ -86,7 +86,7 @@ function diff(it: KpiItem): number | null {
           :width="72"
           :height="18"
           :min-span="1"
-          class="h-[1.125rem] w-[4.5rem] shrink-0 text-ink-3 max-lg:hidden"
+          class="h-[1.125rem] w-[4.5rem] min-w-0 shrink text-ink-3 max-lg:hidden"
         />
       </div>
       <p class="text-xs text-ink-3 sm:text-[0.6875rem] xl:truncate">
