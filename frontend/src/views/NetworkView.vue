@@ -210,8 +210,8 @@ const began = computed(() => {
         </template>
         <span class="flex items-center gap-1.5"><i class="key off" />{{ t('network.legend.off') }}</span>
         <span class="text-ink-3">
-          <template v-if="began">{{ t('network.began', { time: began }) }} </template
-          >{{ t('network.footnote') }}
+          <template v-if="began">{{ t('network.began', { time: began }) }}</template>
+          {{ t('network.footnote') }}
         </span>
       </p>
     </template>
