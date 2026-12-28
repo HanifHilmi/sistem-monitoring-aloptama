@@ -152,7 +152,8 @@ async def test_a_reports_key_reads_the_latest_reports_only(
 async def test_the_answer_holds_every_component_as_it_stood_on_the_day(
     engine: AsyncEngine, admin: Browser
 ) -> None:
-    """FR-INT-002: also for past days; each system has its own count, without components out of service."""
+    """FR-INT-002: also for past days; each system has its own count, without components out of service; a
+    calibration is only given while its own sensor is installed [D:SWAP]."""
     comps = {f"{c['site']}:{c['type']}": c for c in (await admin.get("/api/v1/admin/components")).json()}
     solr, baro = comps["middle:SOLR"], comps["04:BARO"]
     parts = f"/api/v1/admin/components/{solr['id']}/parts"
@@ -191,6 +192,24 @@ async def test_the_answer_holds_every_component_as_it_stood_on_the_day(
         },
     )
     assert cal.status_code == 201, cal.text
+    # the new sensor's own, a month after it went in
+    own = await admin.send(
+        "POST",
+        "/api/v1/admin/calibrations",
+        {
+            "component_id": solr["id"],
+            "date": "2020-04-10",
+            "performed_by": "Lab",
+            "certificate": "SECRET-NUMBER",
+            "next_due": "2021-04-10",
+            "interval_months": None,
+            "validated_on": "2020-04-20",
+            "result": "laik",
+            "notes": None,
+            "part_id": r.json()["added"]["id"],
+        },
+    )
+    assert own.status_code == 201, own.text
     await _in_service_from(engine, baro["id"], datetime(2020, 3, 1, tzinfo=UTC))
     key, secret = await _make(admin, "Day app", "components")
     try:
@@ -225,17 +244,27 @@ async def test_the_answer_holds_every_component_as_it_stood_on_the_day(
                 "installed_on",
             }
 
-            widn, by = await on("2020-03-10")  # the swap's own day: the new part
-            assert [p["serial_number"] for p in by["middle:SOLR"]["parts"]] == ["SN-2"]
-            assert by["middle:SOLR"]["certificate"] == "laik" and widn["total"] == 21
-            _, by = await on("2021-02-02")  # the day after it fell due
+            widn, by = await on("2020-03-09")  # the old part's last day
+            s = by["middle:SOLR"]
+            assert [p["serial_number"] for p in s["parts"]] == ["SN-1"]
+            assert (s["certificate"], s["laik_operasi"], widn["laik"], widn["total"]) == ("laik", True, 1, 21)
+            widn, by = await on("2020-03-10")  # the swap's own day: the new part, without a calibration yet
+            s = by["middle:SOLR"]
+            assert [p["serial_number"] for p in s["parts"]] == ["SN-2"]
+            assert (s["calibrated_on"], s["valid_until"], s["certificate"]) == (None, None, None)
+            assert (s["laik_operasi"], widn["laik"], widn["total"]) == (False, 0, 21)
+            _, by = await on("2021-04-10")  # its own calibration, on the last day it is in date
+            s = by["middle:SOLR"]
+            assert (s["calibrated_on"], s["certificate"], s["laik_operasi"]) == ("2020-04-10", "laik", True)
+            _, by = await on("2021-04-11")  # the day after it fell due
             assert by["middle:SOLR"]["laik_operasi"] is False
 
             tomorrow = await app.get(f"{LAIK}?on={_today() + timedelta(days=1)}", **_auth(secret))
             assert (tomorrow.status_code, tomorrow.json()["code"]) == (422, "future_day")
     finally:
         await _in_service_from(engine, baro["id"], None)
-        await admin.send("DELETE", f"/api/v1/admin/calibrations/{cal.json()['id']}")
+        for c in (cal, own):
+            await admin.send("DELETE", f"/api/v1/admin/calibrations/{c.json()['id']}")
         await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
         await _drop_parts(engine, [solr["id"]])
 

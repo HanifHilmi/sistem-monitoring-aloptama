@@ -172,6 +172,7 @@ async def test_calibration_is_shown_as_it_stood_at_the_end_of_the_month(
                 "n_process": 1,
                 "n_tidak_laik": 0,
                 "n_overdue": 0,
+                "n_replaced": 0,
                 "n_none": 20,
             }
             assert february["laik"]["laik"] == 0 and february["laik"]["n_tidak_laik"] == 1
