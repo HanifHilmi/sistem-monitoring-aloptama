@@ -14,7 +14,18 @@ const USUAL: Record<string, string[]> = {
   RAIN: ['Rain gauge'],
   SOLR: ['Pyranometer'],
   LIGH: ['Lightning detector'],
+  LOGGER: ['Data logger'],
+  EVLEVEL: ['Water level sensor'],
+  EVTEMP: ['Water thermometer'],
+  EVWIND: ['Wind sensor'],
 }
+
+/** The part that is the sensor itself, as the server names it (records.py MAIN_PART): a calibration that names no part
+ * was done on it (D:SWAP). */
+export const mainPart = (type: string): string | undefined =>
+  type === 'RVR' ? 'Visibility sensor' : USUAL[type]?.[0]
+export const samePart = (a: string, b: string) => nameKey(a) === nameKey(b)
+const nameKey = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
 
 /** The parts a sensor of this type usually has. An RVR that reports ambient light (ALS) also has the ALS unit. */
 export function usualParts(type: string, fields: readonly string[] = []): string[] {
@@ -28,9 +39,8 @@ export function missingParts(
   expected: readonly string[],
   installed: readonly Pick<Part, 'role'>[],
 ): string[] {
-  const key = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase()
-  const have = new Set(installed.map((p) => key(p.role)))
-  return expected.filter((r) => !have.has(key(r)))
+  const have = new Set(installed.map((p) => nameKey(p.role)))
+  return expected.filter((r) => !have.has(nameKey(r)))
 }
 
 /** "Vaisala HMP155", or '' when neither is known. */

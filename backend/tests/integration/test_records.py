@@ -815,3 +815,93 @@ async def test_a_replaced_part_stays_in_the_history(engine: AsyncEngine, recorde
         assert (await _asset(visitor, "22:RVR"))["parts"] == []
 
         await _drop_parts(engine, [rvr["id"]])
+
+
+async def test_a_calibration_stays_with_the_sensor_it_was_done_on(engine: AsyncEngine, recorder: str) -> None:
+    """FR-REG-005 [D:SWAP]: once the sensor is replaced its calibration no longer counts, on every page and for
+    other applications; the earlier days keep it; the new sensor counts with its own, from the day it went in."""
+    today = _today()
+    done, swap = today - timedelta(days=30), today - timedelta(days=10)
+    sensor = {"role": "Barometer", "serial_number": "B-OLD", "installed_on": "2025-12-24"}
+    async with Browser() as admin, Browser() as viewer, Browser() as visitor:
+        assert (await admin.login(recorder)).status_code == 200
+        assert (await viewer.login("rec-viewer")).status_code == 200
+        baro = (await _ids(admin))["22:BARO"]["id"]
+        added = []
+
+        async def calibrate(when: date, part_id: int | None = None) -> None:
+            r = await admin.send(
+                "POST",
+                "/api/v1/admin/calibrations",
+                {
+                    "component_id": baro,
+                    "date": when.isoformat(),
+                    "performed_by": "BMKG",
+                    "interval_months": 12,
+                    "part_id": part_id,
+                },
+            )
+            assert r.status_code == 201, r.text
+            added.append(r.json()["id"])
+
+        async def seen() -> tuple[str, bool, bool | None]:
+            cal = (await _asset(viewer, "22:BARO"))["calibration"]
+            return cal["state"], cal["laik"], (await _asset(visitor, "22:BARO"))["calibrated"]
+
+        async def on(day: date) -> dict[str, Any]:
+            async with engine.connect() as conn:
+                system = await load_system(conn, "WIDN-CAT3")
+                assert system is not None
+                answer = await records.laik_on(conn, system, day)
+                return next(c for c in answer["components"] if (c["site"], c["type"]) == ("22", "BARO"))
+
+        parts = f"/api/v1/admin/components/{baro}/parts"
+        old = (await admin.send("POST", parts, sensor)).json()["id"]
+        shield = (await admin.send("POST", parts, {"role": "Quadplate", "installed_on": "2025-12-24"})).json()
+        await calibrate(done)
+        assert await seen() == ("process", True, True)
+
+        # An accessory replaced: nothing changes.
+        body = {
+            "removed_on": swap.isoformat(),
+            "part": {"role": "Quadplate", "installed_on": swap.isoformat()},
+        }
+        r = await admin.send("POST", f"/api/v1/admin/parts/{shield['id']}/replace", body)
+        assert r.status_code == 200, r.text
+        assert await seen() == ("process", True, True)
+
+        # The sensor itself.
+        new = {**sensor, "serial_number": "B-NEW", "installed_on": swap.isoformat()}
+        body = {"removed_on": swap.isoformat(), "part": new}
+        r = await admin.send("POST", f"/api/v1/admin/parts/{old}/replace", body)
+        assert r.status_code == 200, r.text
+        new_id = r.json()["added"]["id"]
+        assert await seen() == ("replaced", False, False)  # the public: not calibrated, without a reason
+        before, after = await on(swap - timedelta(days=1)), await on(swap)
+        assert (before["laik_operasi"], before["calibrated_on"]) == (True, done)
+        assert (
+            after["laik_operasi"],
+            after["calibrated_on"],
+            after["valid_until"],
+            after["certificate"],
+        ) == (
+            False,
+            None,
+            None,
+            None,
+        )
+        history = (await admin.get(f"/api/v1/admin/components/{baro}/calibrations")).json()
+        assert [h["sensor_removed_on"] for h in history] == [swap.isoformat()]
+        assert not [p for p in await _overdue(viewer) if p["params"]["component"] == "BARO"]
+
+        # Calibrated before it was sent, earlier than the old one: it counts once its part is named, from the swap.
+        await calibrate(done - timedelta(days=20))
+        assert await seen() == ("replaced", False, False)
+        await calibrate(done - timedelta(days=15), new_id)
+        assert await seen() == ("process", True, True)
+        assert (await on(swap))["calibrated_on"] == done - timedelta(days=15)
+        assert (await on(swap - timedelta(days=1)))["calibrated_on"] == done
+
+        for cal_id in added:
+            assert (await admin.send("DELETE", f"/api/v1/admin/calibrations/{cal_id}")).status_code == 200
+        await _drop_parts(engine, [baro])

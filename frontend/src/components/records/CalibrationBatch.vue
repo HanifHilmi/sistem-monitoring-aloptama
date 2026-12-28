@@ -11,6 +11,7 @@ import {
   formDue,
   formIssue,
   laikState,
+  sensorBefore,
   type CalibrationForm,
 } from '@/utils/calibration'
 import CalibrationFields from './CalibrationFields.vue'
@@ -40,12 +41,21 @@ const all = (site: ComponentRow[]) => site.every((c) => chosen.value.has(c.id))
 
 const form = ref<CalibrationForm>(emptyForm(props.today))
 const issue = computed(() => formIssue(form.value, props.today))
-// a calibration older than the latest one on record changes nothing today
+// a calibration older than the latest one on record, or of a sensor replaced since (D:SWAP), changes nothing today
 const after = (c: ComponentRow) => {
-  if (!chosen.value.has(c.id) || (c.calibration.last ?? '') > form.value.date) return c.calibration.laik
+  if (
+    !chosen.value.has(c.id) ||
+    (c.calibration.last ?? '') > form.value.date ||
+    sensorBefore(c, form.value.date)
+  )
+    return c.calibration.laik
   const { validated_on, result } = formBody(form.value)
   return counted(laikState({ next_due: formDue(form.value) || null, validated_on, result }, props.today))
 }
+
+const swapped = computed(() =>
+  props.rows.filter((c) => chosen.value.has(c.id) && sensorBefore(c, form.value.date)),
+)
 
 const busy = ref(false)
 const error = ref<string | null>(null)
@@ -119,6 +129,17 @@ async function save() {
     </div>
     <CalibrationFields v-model="form" :today="today" :issue="issue" />
     <p v-if="issue && form.performed_by" class="text-xs text-bad">{{ errorText(issue) }}</p>
+    <p
+      v-if="swapped.length"
+      class="rounded border-l-3 border-warn bg-warn/10 px-3 py-2 text-[0.8125rem]"
+      role="status"
+    >
+      {{
+        t('calibration.swap.batch', {
+          list: swapped.map((c) => `${c.site_name[lc]} ${c.type}`).join(', '),
+        })
+      }}
+    </p>
     <LaikAfter v-if="chosen.size && !issue" :rows="rows" :after="after" />
     <div class="flex gap-2">
       <button type="submit" class="btn-primary" :disabled="!!issue || !chosen.size || busy">

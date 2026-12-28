@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 import { api, ApiProblem } from '@/api/client'
 import type { Calibration, CalibrationDraft, ComponentMeta, ComponentRow, JobRow } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
-import { emptyForm, formBody, formIssue, type CalibrationForm } from '@/utils/calibration'
+import { emptyForm, formBody, formIssue, sensorBefore, type CalibrationForm } from '@/utils/calibration'
 import { formatUtc } from '@/utils/time'
 import CalibrationChip from './CalibrationChip.vue'
 import CalibrationFields from './CalibrationFields.vue'
@@ -96,6 +96,8 @@ const withoutResult = computed(
     !!editing.value.validated_on &&
     !editing.value.result,
 )
+// a date before the sensor now installed went in, without naming it: it is the calibration of the one before
+const before = computed(() => sensorBefore(c.value, draft.value.date, part.value || null))
 const calIssue = computed(() => formIssue(draft.value, today, withoutResult.value))
 const calBusy = ref(false)
 const calError = ref<string | null>(null)
@@ -266,6 +268,14 @@ async function saveService() {
             <span id="cal-part-hint" class="text-[0.6875rem] text-ink-3">{{ t('parts.calPartHint') }}</span>
           </div>
         </CalibrationFields>
+        <p
+          v-if="before"
+          class="rounded border-l-3 border-warn bg-warn/10 px-3 py-2 text-[0.8125rem]"
+          role="status"
+          data-testid="calibration-before"
+        >
+          {{ t('calibration.swap.before', { date: before.installed_on, role: before.role }) }}
+        </p>
         <p v-if="calIssue && draft.performed_by" class="text-xs text-bad">{{ errorText(calIssue) }}</p>
         <div class="flex gap-2">
           <button type="submit" class="btn-primary" :disabled="!!calIssue || calBusy">
@@ -313,6 +323,13 @@ async function saveService() {
                 · {{ t('calibration.interval', { n: r.interval_months }) }}</template
               >
             </span>
+            <span
+              v-if="r.sensor_removed_on"
+              class="num block text-xs font-medium text-ink"
+              data-testid="calibration-swapped"
+              ><span class="text-warn" aria-hidden="true">!</span>
+              {{ t('calibration.swap.history', { date: r.sensor_removed_on }) }}</span
+            >
             <span v-if="r.notes" class="block text-xs text-ink-2">{{ r.notes }}</span>
             <span class="block text-xs text-ink-3">{{ r.created_by }} · {{ formatUtc(r.created_at) }}</span>
             <span

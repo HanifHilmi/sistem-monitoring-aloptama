@@ -481,6 +481,21 @@ def test_a_component_out_of_service_is_listed_but_not_counted() -> None:
     assert cal["out"] == "1 component was out of service that day and is not counted."
 
 
+def test_a_replaced_sensor_is_named_as_such() -> None:
+    """D:SWAP: nothing of the old sensor's calibrations, only that it was replaced."""
+    for lang, words in (("en", "sensor replaced, none yet"), ("id", "sensor diganti, belum ada")):
+        inputs = _inputs(lang)
+        inputs.calibration["components"][2]["calibration"]["state"] = "replaced"
+        row = context(inputs)["calibration"]["rows"][2]
+        assert (row["last"], row["next_due"], row["certificate"], row["status"]) == (
+            "—",
+            "—",
+            words,
+            "unknown",
+        )
+        assert row["laik"] is False
+
+
 def test_the_aftn_line_adds_up_the_archives_days() -> None:
     """FR-EXP-001 item 9 [D:AFTN-D7] [D:AFTN-D9]."""
     summary = {

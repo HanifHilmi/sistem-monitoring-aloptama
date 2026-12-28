@@ -15,7 +15,7 @@ import type {
   StationMeta,
 } from '@/api/types'
 import { SYSTEM } from './data'
-import { counted, laikState } from '@/utils/calibration'
+import { calibratedParts, counted, firstRemoval, installedOn, laikState } from '@/utils/calibration'
 import { addMonths } from '@/utils/time'
 import { usualParts } from '@/utils/parts'
 
@@ -420,13 +420,26 @@ export function calibrations(site: string, type: string): Calibration[] {
       void _s
       void _t
       const p = part_id === null ? null : all.find((x) => x.id === part_id)
-      return { ...c, part: p ? { id: p.id, role: p.role, serial_number: p.serial_number } : null }
+      const own = all.filter((x) => x.site === site && x.type === type)
+      return {
+        ...c,
+        part: p ? { id: p.id, role: p.role, serial_number: p.serial_number } : null,
+        sensor_removed_on: firstRemoval(calibratedParts({ date: c.date, part_id }, own, type)),
+      }
     })
 }
 
-/** Status from the latest record (FR-REG-005): overdue, due soon (within ``window`` days), OK, or unknown. */
+/** Status from the latest record whose sensor is installed (FR-REG-005, D:SWAP): overdue, due soon (within ``window``
+ * days), OK, or unknown. */
 export function summary(site: string, type: string, now: number, window: number): CalibrationSummary {
-  const latest = calibrations(site, type)[0]
+  const today0 = day(now)
+  const all = calibrations(site, type)
+  const own = current().parts.filter((p) => p.site === site && p.type === type)
+  const latest = all.find((c) =>
+    calibratedParts({ date: c.date, part_id: c.part?.id ?? null }, own, type).every((p) =>
+      installedOn(p, today0),
+    ),
+  )
   if (!latest)
     return {
       id: null,
@@ -437,7 +450,7 @@ export function summary(site: string, type: string, now: number, window: number)
       validated_on: null,
       pending: false,
       result: null,
-      state: 'none',
+      state: all.some((c) => c.sensor_removed_on) ? 'replaced' : 'none',
       laik: false,
       in_service: true,
     }

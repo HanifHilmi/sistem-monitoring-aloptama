@@ -585,6 +585,8 @@ class _Builder:
             certificate = (
                 w("validated", date=w.iso_day(validated)) if validated else w("pending") if last else "—"
             )
+            if cal["state"] == "replaced":  # its calibrations are of the sensor before (D:SWAP)
+                certificate = w("sensor_replaced")
             if validated and cal.get("result"):
                 certificate = f"{w('result_' + cal['result'])}, {certificate}"
             rows.append(

@@ -756,8 +756,9 @@ export type CalibrationStatus = (typeof CALIBRATION_STATUSES)[number]
 
 /** What the calibration certificate says about the component (D:LAIK) */
 export type CalibrationResult = 'laik' | 'tidak_laik'
-/** Whether a component is laik operasi today, and why; `laik` and `process` count */
-export const LAIK_STATES = ['laik', 'process', 'tidak_laik', 'overdue', 'none'] as const
+/** Whether a component is laik operasi today, and why; `laik` and `process` count. `replaced`: its calibrations are of
+ * a sensor that came out (D:SWAP) */
+export const LAIK_STATES = ['laik', 'process', 'tidak_laik', 'overdue', 'replaced', 'none'] as const
 export type LaikState = (typeof LAIK_STATES)[number]
 /** What decides a component's laik operasi on a day */
 export interface CalibrationCert {
@@ -804,6 +805,8 @@ export interface Calibration {
   notes: string | null
   /** R3.7: the part this calibration covered, when recorded (serial number for signed-in users only) */
   part: { id: number; role: string; serial_number?: string | null } | null
+  /** in a history: the day the sensor it was done on came out; from then on it doesn't count (D:SWAP) */
+  sensor_removed_on?: string | null
   created_by: string
   created_at: string
   updated_by: string | null

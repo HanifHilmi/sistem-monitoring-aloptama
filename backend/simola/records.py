@@ -2,7 +2,8 @@
 
 PRD FR-REG-004 (records; a sensor's parts with their own part and serial numbers, hidden from the public),
 FR-REG-005 (calibration history and, derived on read, a status: OK, due soon, overdue, unknown, and whether the
-component counts as laik operasi; the public only sees calibrated or not, D:LAIK), FR-AUD-003 (which changes moved a component's
+component counts as laik operasi; a calibration counts only while the sensor it was done on is installed, D:SWAP; the
+public only sees calibrated or not, D:LAIK), FR-AUD-003 (which changes moved a component's
 figures). Neither parts nor calibrations change a figure.
 """
 
@@ -51,7 +52,8 @@ PART_COLUMNS = (
     "p.installed_on, p.removed_on, p.removed_reason, p.replaces, p.notes, p.created_by, p.created_at, "
     "p.updated_by, p.updated_at, n.id AS replaced_by"
 )
-# The part each sensor's existing record became (migration 0012), and what the import calls the main part.
+# The part each sensor's existing record became (migration 0012), and what the import calls the main part. It is the
+# sensor itself: a calibration that names no part was done on it (D:SWAP). Its accessories have other names.
 MAIN_PART = {
     "DCP": "Data logger",
     "ATRH": "Thermohygrometer",
@@ -63,6 +65,10 @@ MAIN_PART = {
     "RAIN": "Rain gauge",
     "SOLR": "Pyranometer",
     "LIGH": "Lightning detector",
+    "LOGGER": "Data logger",
+    "EVLEVEL": "Water level sensor",
+    "EVTEMP": "Water thermometer",
+    "EVWIND": "Wind sensor",
 }
 DEFAULT_DUE_SOON_DAYS = 30
 CALIBRATION_COLUMNS = (
@@ -87,7 +93,7 @@ LAIK = "laik"
 TIDAK_LAIK = "tidak_laik"
 RESULTS = (LAIK, TIDAK_LAIK)
 # The states of a component on a day; the first two count as laik operasi
-LAIK_STATES = ("laik", "process", "tidak_laik", "overdue", "none")
+LAIK_STATES = ("laik", "process", "tidak_laik", "overdue", "replaced", "none")
 COUNTED = ("laik", "process")
 
 
@@ -119,9 +125,58 @@ def laik_state(next_due: date | None, day: date, validated_on: date | None, resu
     return "laik" if known else "process"
 
 
+def installed_on_day(part: dict[str, Any], day: date) -> bool:
+    """Whether a part was installed at the end of the day: from the day it went in, no longer on the day it came
+    out."""
+    began = part["installed"] is None or part["installed"] <= day
+    return began and (part["removed_on"] is None or part["removed_on"] > day)
+
+
+def calibrated_parts(
+    when: date, part_id: int | None, parts: Iterable[dict[str, Any]], main: str | None
+) -> list[dict[str, Any]]:
+    """What a calibration was done on (D:SWAP): the sensor itself (the ``main`` part) that it names, or the one
+    installed that day, or the next one to go in when none was; and the accessory it names, if it names one. Empty
+    when that is not on record."""
+    named = [p for p in parts if p["id"] == part_id]
+    sensors = [p for p in parts if main is not None and same_part_name(p["role"], main)]
+    if any(p["id"] == part_id for p in sensors):
+        return named
+    there = [p for p in sensors if installed_on_day(p, when)]
+    later = [p for p in sensors if p["installed"] is not None and p["installed"] > when]
+    if there:
+        return [*named, max(there, key=lambda p: p["id"])]
+    return named + sorted(later, key=lambda p: (p["installed"], p["id"]))[:1]
+
+
+def deciding_calibration(
+    records_: Iterable[tuple[Any, date, int | None]],
+    parts: list[dict[str, Any]],
+    main: str | None,
+    day: date,
+) -> tuple[Any | None, bool]:
+    """The calibration that decides on ``day``, from (record, date, part id) newest first: the latest one done on what
+    is installed that day (D:SWAP). A calibration of parts that are not on record counts as before. The second value
+    says, when no calibration counts, that one did until its sensor came out."""
+    came_out = False
+    for record, when, part_id in records_:
+        done_on = calibrated_parts(when, part_id, parts, main)
+        if all(installed_on_day(p, day) for p in done_on):
+            return record, False
+        out = first_removal(done_on)
+        came_out = came_out or (out is not None and out <= day)
+    return None, came_out
+
+
+def first_removal(parts: Iterable[dict[str, Any]]) -> date | None:
+    """The day the first of these parts came out, or None while all are installed."""
+    return min((p["removed_on"] for p in parts if p["removed_on"] is not None), default=None)
+
+
 def calibrated(state: str) -> bool | None:
     """What the public may know of a component's calibration (D:LAIK, v2.16): whether it is calibrated, by the same
-    rule as laik operasi, or None without a record. Never a date, a certificate or the reason."""
+    rule as laik operasi, or None without a record. Never a date, a certificate or the reason, such as a sensor that
+    was replaced."""
     return None if state == "none" else state in COUNTED
 
 
@@ -271,27 +326,60 @@ async def due_soon_days(conn: AsyncConnection) -> int:
 async def summaries(
     conn: AsyncConnection, component_ids: list[int], today: date, window: int, *, as_at: bool = False
 ) -> dict[int, dict[str, Any]]:
-    """Calibration status of each component from its latest record that was not removed.
+    """Calibration status of each component from its latest record that was not removed and whose sensor is installed
+    (D:SWAP). ``replaced``: its calibrations belong to a sensor that came out, so nothing else is said of them.
 
     ``as_at``: the status as it stood on ``today`` (the monthly report, for a past month): only records dated on
     or before that day count, and a certificate validated later was still pending then, its result unknown.
     """
     rows = await conn.execute(
         text(f"""
-        SELECT DISTINCT ON (component_id) component_id, date, next_due,
+        SELECT component_id, date, next_due,
                CASE WHEN :as_at AND validated_on > :today THEN NULL ELSE validated_on END,
-               CASE WHEN :as_at AND validated_on > :today THEN NULL ELSE result END, id
+               CASE WHEN :as_at AND validated_on > :today THEN NULL ELSE result END, id, part_id
         FROM calibration_record
         WHERE removed_at IS NULL AND component_id = ANY(:ids) {"AND date <= :today" if as_at else ""}
         ORDER BY component_id, date DESC, id DESC
     """),
         {"ids": component_ids, "as_at": as_at, "today": today},
     )
-    latest = {
-        int(r[0]): calibration_status(r[2], r[1], today, window, r[3], r[4]) | {"id": int(r[5])} for r in rows
-    }
-    none = calibration_status(None, None, today, window) | {"id": None}
-    return {cid: latest.get(cid) or dict(none) for cid in component_ids}
+    history: dict[int, list[tuple[Any, date, int | None]]] = {cid: [] for cid in component_ids}
+    for r in rows:
+        history[int(r[0])].append((r, r[1], r[6]))
+    main, parts = await calibration_parts(conn, component_ids)
+    out = {}
+    for cid, records_ in history.items():
+        c, came_out = deciding_calibration(records_, parts[cid], main.get(cid), today)
+        if c is not None:
+            out[cid] = calibration_status(c[2], c[1], today, window, c[3], c[4]) | {"id": int(c[5])}
+        else:
+            none = calibration_status(None, None, today, window) | {"id": None}
+            out[cid] = none | ({"state": "replaced"} if came_out else {})
+    return out
+
+
+async def calibration_parts(
+    conn: AsyncConnection, component_ids: list[int]
+) -> tuple[dict[int, str], dict[int, list[dict[str, Any]]]]:
+    """What decides which sensor a calibration was done on (D:SWAP): each component's main part name, and every part
+    it ever had. A replacement without an installation date counts from the day the part before it came out."""
+    types = await conn.execute(
+        text("SELECT id, type_code FROM component WHERE id = ANY(:ids)"), {"ids": component_ids}
+    )
+    main = {int(i): MAIN_PART[t] for i, t in types if t in MAIN_PART}
+    rows = await conn.execute(
+        text("""
+        SELECT p.component_id, p.id, p.role, coalesce(p.installed_on, o.removed_on) AS installed, p.removed_on
+        FROM component_part p LEFT JOIN component_part o ON o.id = p.replaces
+        WHERE p.component_id = ANY(:ids) ORDER BY p.id
+    """),
+        {"ids": component_ids},
+    )
+    parts: dict[int, list[dict[str, Any]]] = {cid: [] for cid in component_ids}
+    for r in rows.mappings():
+        part = dict(r)
+        parts[int(part.pop("component_id"))].append(part)
+    return main, parts
 
 
 async def component_meta(conn: AsyncConnection, component_ids: list[int]) -> dict[int, dict[str, Any]]:
@@ -413,8 +501,8 @@ async def calibration_on(conn: AsyncConnection, system: System, day: date) -> di
 
 def certificate_says(cal: dict[str, Any]) -> str | None:
     """A certificate's result as other applications read it: laik, not_laik, in_process, or None without a calibration
-    or for a certificate entered before results were kept."""
-    if cal["state"] == "none":
+    (or without one of the sensor installed) or for a certificate entered before results were kept."""
+    if cal["state"] in ("none", "replaced"):
         return None
     if cal["validated_on"] is None:
         return "in_process"
@@ -539,6 +627,8 @@ async def calibration_row(conn: AsyncConnection, cal_id: int, *, lock: bool = Fa
 
 
 async def calibration_history(conn: AsyncConnection, component_id: int) -> list[dict[str, Any]]:
+    """Newest first, each with the day its sensor came out (``sensor_removed_on``): from then on it does not count
+    (D:SWAP)."""
     rows = await conn.execute(
         text(f"""
         SELECT {CALIBRATION_COLUMNS} FROM {CALIBRATION_FROM} WHERE cr.component_id = :c AND cr.removed_at IS NULL
@@ -546,7 +636,13 @@ async def calibration_history(conn: AsyncConnection, component_id: int) -> list[
     """),
         {"c": component_id},
     )
-    return [_calibration_view(r) for r in rows.mappings()]
+    found = [_calibration_view(r) for r in rows.mappings()]
+    main, parts = await calibration_parts(conn, [component_id])
+    for c in found:
+        c["sensor_removed_on"] = first_removal(
+            calibrated_parts(c["date"], c["part_id"], parts[component_id], main.get(component_id))
+        )
+    return found
 
 
 async def check_calibration_part(

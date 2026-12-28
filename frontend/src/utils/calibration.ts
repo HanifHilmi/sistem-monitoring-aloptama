@@ -4,8 +4,10 @@ import type {
   CalibrationResult,
   CalibrationSummary,
   LaikState,
+  Part,
 } from '@/api/types'
 import { LAIK_STATES } from '@/api/types'
+import { mainPart, samePart } from './parts'
 import { addMonths } from './time'
 
 // Laik operasi (FR-REG-005, D:LAIK): the same rule as the server (simola/records.py laik_state), for the sample data
@@ -26,6 +28,44 @@ export function laikCounts(list: Pick<CalibrationSummary, 'state' | 'in_service'
   const counted = list.filter((c) => c.in_service)
   for (const c of counted) by[c.state]++
   return { laik: by.laik + by.process, total: counted.length, by }
+}
+
+// ---- which sensor a calibration was done on (D:SWAP): the same rule as the server's calibrated_parts -------------
+type SensorPart = Pick<Part, 'id' | 'role' | 'installed_on' | 'removed_on'>
+export const installedOn = (p: SensorPart, day: string) =>
+  (!p.installed_on || p.installed_on <= day) && (!p.removed_on || p.removed_on > day)
+
+/** The sensor itself that it names, or the one installed that day, or the next one to go in; and the accessory it
+ * names, if it names one. Empty when that is not on record. */
+export function calibratedParts<T extends SensorPart>(
+  c: { date: string; part_id: number | null },
+  parts: readonly T[],
+  type: string,
+): T[] {
+  const main = mainPart(type)
+  const named = parts.find((p) => p.id === c.part_id)
+  const sensors = parts.filter((p) => main && samePart(p.role, main))
+  if (named && sensors.includes(named)) return [named]
+  const there = sensors.filter((p) => installedOn(p, c.date)).sort((a, b) => b.id - a.id)[0]
+  const later = sensors
+    .filter((p) => p.installed_on && p.installed_on > c.date)
+    .sort((a, b) => a.installed_on!.localeCompare(b.installed_on!) || a.id - b.id)[0]
+  return [named, there ?? later].filter((p) => p !== undefined)
+}
+
+/** The day the first of these parts came out, or null while all are installed. */
+export const firstRemoval = (parts: readonly SensorPart[]): string | null =>
+  parts.flatMap((p) => p.removed_on ?? []).sort()[0] ?? null
+
+/** The sensor installed now, when a calibration of this date is of the one before it: unless it names the new one. */
+export function sensorBefore(
+  c: { parts: readonly Part[]; type: string },
+  date: string,
+  part_id: number | null = null,
+): Part | null {
+  const main = mainPart(c.type)
+  const now = c.parts.find((p) => main && samePart(p.role, main) && !p.removed_on)
+  return now?.replaces && now.id !== part_id && now.installed_on && date < now.installed_on ? now : null
 }
 
 /** Where a day lies between a calibration and its due date, 0 to 1. */

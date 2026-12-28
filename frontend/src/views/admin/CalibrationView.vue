@@ -42,6 +42,7 @@ const BAR = {
   process: 'laik-process',
   tidak_laik: 'bg-bad',
   overdue: 'laik-overdue',
+  replaced: 'border border-dashed border-warn bg-warn/15',
   none: 'border border-line-strong bg-empty',
 }
 const bar = computed(() => LAIK_STATES.flatMap((s) => Array.from({ length: count.value.by[s] }, () => s)))

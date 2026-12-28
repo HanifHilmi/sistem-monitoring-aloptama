@@ -128,6 +128,48 @@ test.describe('Records and calibration', () => {
     await expect(d.getByTestId('calibration-result').first()).toContainText(t('calibration.result.laik'))
   })
 
+  test('a replaced sensor counts again with its own calibration only (D:SWAP)', async ({ page, t }) => {
+    await page.goto('/login?next=/admin/calibration')
+    await signIn(page, t)
+    const baro = page
+      .getByRole('region', { name: 'Runway 04' })
+      .getByTestId('calibration-tile')
+      .filter({ hasText: 'BARO' })
+    await expect(baro).toHaveAttribute('data-state', 'laik')
+    const before = await laik(page)
+    await baro.click()
+    const d = page.getByRole('dialog')
+    await d.getByRole('button', { name: t('records.tab.parts'), exact: true }).click()
+    const row = d.getByTestId('part-row').filter({ hasText: 'Barometer' })
+    await row.getByRole('button', { name: t('parts.replace') }).click()
+    await expect(d.getByTestId('swap-note')).toBeVisible()
+    await d.getByLabel(t('parts.removedOn')).fill(day(-3))
+    await d.getByLabel(t('records.meta.serial_number')).fill('NEW-1')
+    await d.getByLabel(t('records.meta.installed_on')).fill(day(-3))
+    await d.getByRole('button', { name: t('parts.saveReplace') }).click()
+    await expect(row).toContainText('NEW-1')
+    await page.keyboard.press('Escape')
+    await expect(baro).toHaveAttribute('data-state', 'replaced')
+    await expect(baro).toContainText(t('calibration.laik.tile.replaced'))
+    expect(await laik(page)).toBe(before - 1)
+    await expectNoPageScroll(page)
+
+    // Calibrated before it was sent: the form says whose calibration that date is, until the part is named.
+    await baro.click()
+    await expect(d.getByTestId('calibration-swapped').first()).toContainText(day(-3))
+    await d.getByRole('button', { name: t('calibration.record') }).click()
+    await d.getByLabel(t('calibration.date')).fill(day(-40))
+    await d.getByLabel(t('calibration.performedBy')).fill('Calibration lab')
+    await expect(d.getByTestId('calibration-before')).toBeVisible()
+    await d.getByLabel(t('parts.calPart')).selectOption({ label: `Barometer · ${t('records.sn').replace('{sn}', 'NEW-1')}` }) // prettier-ignore
+    await expect(d.getByTestId('calibration-before')).toHaveCount(0)
+    await d.getByRole('button', { name: t('calibration.save') }).click()
+    await expect(d.getByTestId('calibration-history')).toContainText(day(-40)) // saved
+    await page.keyboard.press('Escape')
+    await expect(baro).toHaveAttribute('data-state', 'process')
+    expect(await laik(page)).toBe(before)
+  })
+
   test('a calibration in the future is refused before it is sent', async ({ page, t }) => {
     await page.goto('/login?next=/admin/calibration')
     await signIn(page, t)

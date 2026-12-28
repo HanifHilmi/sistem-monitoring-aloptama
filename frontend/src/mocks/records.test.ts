@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addMonths } from '@/utils/time'
-import { checkCalibration, summary } from './records'
+import { calibrations, checkCalibration, parts, replacePart, summary } from './records'
 
 // Calibration status follows the latest record (FR-REG-005): overdue, due soon within the window, OK, unknown.
 describe('sample calibration status', () => {
@@ -60,6 +60,23 @@ describe('sample calibration status', () => {
     expect(summary('middle', 'RAIN', now, 30)).toMatchObject({ pending: true, validated_on: null })
     expect(summary('04', 'BARO', now, 30).pending).toBe(false)
     expect(summary('04', 'RVR', now, 30).pending).toBe(false) // nothing recorded: unknown, not pending
+  })
+
+  it('stops counting a calibration once its sensor is replaced (D:SWAP)', () => {
+    const today = new Date(now).toISOString().slice(0, 10)
+    expect(summary('22', 'BARO', now, 30).laik).toBe(true)
+    const shield = parts('22', 'BARO', true).find((p) => p.role === 'Quadplate')!
+    replacePart(shield.id, today, null, { ...shield, part_number: null, serial_number: null, notes: null, installed_on: today }, 'andi', now) // prettier-ignore
+    expect(summary('22', 'BARO', now, 30).laik).toBe(true) // an accessory
+    const sensor = parts('22', 'BARO', true).find((p) => p.role === 'Barometer')!
+    replacePart(sensor.id, today, null, { ...sensor, part_number: null, serial_number: null, notes: null, installed_on: today }, 'andi', now) // prettier-ignore
+    expect(summary('22', 'BARO', now, 30)).toMatchObject({
+      state: 'replaced',
+      status: 'unknown',
+      laik: false,
+      last: null,
+    })
+    expect(calibrations('22', 'BARO')[0]!.sensor_removed_on).toBe(today)
   })
 })
 

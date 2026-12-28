@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -11,9 +12,11 @@ from hypothesis import strategies as st
 
 from simola.records import (
     LAIK_STATES,
+    MAIN_PART,
     RecordError,
     add_months,
     calibrated,
+    calibrated_parts,
     calibration_status,
     certificate_says,
     check_calibration,
@@ -21,6 +24,7 @@ from simola.records import (
     check_place,
     check_removal,
     check_replacement,
+    deciding_calibration,
     in_service_on,
     laik_count,
     laik_state,
@@ -135,8 +139,69 @@ def test_a_component_is_laik_operasi_as_agreed() -> None:
         "n_process": 1,
         "n_tidak_laik": 1,
         "n_overdue": 1,
+        "n_replaced": 0,
         "n_none": 1,
     }
+
+
+def _part(id_: int, role: str, installed: date | None, removed: date | None = None) -> dict[str, Any]:
+    return {"id": id_, "role": role, "installed": installed, "removed_on": removed}
+
+
+def test_a_calibration_counts_only_while_its_sensor_is_installed() -> None:
+    """D:SWAP: the sensor was calibrated on 8 October and replaced on 14 October."""
+    main = MAIN_PART["ATRH"]
+    swap = date(2026, 10, 14)
+    parts = [
+        _part(2, "Thermohygrometer", date(2025, 12, 23), swap),
+        _part(40, "MARS", date(2025, 12, 23)),
+        _part(41, "thermohygrometer ", swap),
+    ]
+    old = ("old", date(2026, 10, 8), None)
+
+    def on(day: date, *cals: tuple[str, date, int | None]) -> tuple[object, bool]:
+        return deciding_calibration([c for c in cals if c[1] <= day], parts, main, day)
+
+    assert on(date(2026, 10, 13), old) == ("old", False)
+    assert on(swap, old) == (None, True)  # from the day it came out
+    assert on(date(2026, 12, 31), old) == (None, True)
+    # the new sensor's own calibration, done after it went in
+    new = ("new", date(2026, 11, 20), None)
+    assert on(date(2026, 11, 19), new, old) == (None, True)
+    assert on(date(2026, 11, 20), new, old) == ("new", False)
+    # or before it was sent: older than the old sensor's, it names its part and counts from the day it went in
+    lab = ("lab", date(2026, 9, 1), 41)
+    assert on(date(2026, 10, 13), old, lab) == ("old", False)
+    assert on(swap, old, lab) == ("lab", False)
+    # without naming it, that date belongs to the sensor before
+    assert on(swap, old, ("lab", date(2026, 9, 1), None)) == (None, True)
+    # one done on the day of the swap is the new sensor's
+    assert on(swap, ("same day", swap, None), old) == ("same day", False)
+    # one that names an accessory was still done with the sensor of that day: it does not cover the new one
+    assert on(date(2026, 10, 13), ("shield", date(2026, 10, 8), 40)) == ("shield", False)
+    assert on(swap, ("shield", date(2026, 10, 8), 40)) == (None, True)
+    assert on(swap, ("shield", swap, 40)) == ("shield", False)
+
+
+def test_an_accessory_or_an_unknown_sensor_changes_nothing() -> None:
+    day, cal = date(2026, 12, 1), ("cal", date(2026, 10, 8), None)
+    # a new shield, or a component without any part on record (Tambelan, AWS Digi)
+    shields = [_part(1, "Barometer", None), _part(2, "Quadplate", None, date(2026, 11, 1))]
+    assert deciding_calibration([cal], shields, MAIN_PART["BARO"], day) == ("cal", False)
+    assert deciding_calibration([cal], [], MAIN_PART["BARO"], day) == ("cal", False)
+    assert deciding_calibration([], shields, MAIN_PART["BARO"], day) == (None, False)
+    # one that names an accessory counts while that is installed
+    assert deciding_calibration([(*cal[:2], 2)], shields, MAIN_PART["BARO"], day) == (None, True)
+    # a type whose sensor has no name of its own here
+    assert deciding_calibration([cal], shields, None, day) == ("cal", False)
+    # calibrated before it first went in: it counts from that day, and nothing came out before
+    first = [_part(1, "Barometer", date(2026, 11, 1))]
+    assert calibrated_parts(cal[1], None, first, "Barometer") == first
+    assert deciding_calibration([cal], first, "Barometer", date(2026, 10, 31)) == (None, False)
+    assert deciding_calibration([cal], first, "Barometer", date(2026, 11, 1)) == ("cal", False)
+    # taken out without another in its place
+    gone = [_part(1, "Barometer", None, date(2026, 11, 1))]
+    assert deciding_calibration([cal], gone, "Barometer", day) == (None, True)
 
 
 def test_components_out_of_service_are_not_counted() -> None:
@@ -176,6 +241,8 @@ def test_what_a_certificate_says_to_another_application() -> None:
     assert says(due, validated, "laik") == "laik"
     assert says(due, validated, "tidak_laik") == "not_laik"
     assert says(due, validated, None) is None  # entered before results were kept
+    replaced = calibration_status(None, None, day, 30) | {"state": "replaced"}
+    assert certificate_says(replaced) is None
 
 
 def _code(fn: Callable[..., object], *args: object) -> str | None:
@@ -300,5 +367,6 @@ def test_the_public_only_learns_whether_a_component_is_calibrated() -> None:
         "process": True,
         "tidak_laik": False,
         "overdue": False,
+        "replaced": False,
         "none": None,
     }

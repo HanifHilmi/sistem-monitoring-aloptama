@@ -1372,7 +1372,8 @@
       "dueToday": "Due today",
       "ok": "Fit for operation",
       "unknown": "No calibration on record",
-      "tidakLaik": "Not fit"
+      "tidakLaik": "Not fit",
+      "replaced": "Sensor replaced, no calibration yet"
     },
     "public": {
       "yes": "Calibrated",
@@ -1420,21 +1421,29 @@
         "process": "fit, certificate in process",
         "tidak_laik": "not fit",
         "overdue": "overdue",
+        "replaced": "sensor replaced, no calibration yet",
         "none": "no record yet"
       },
-      "rule": "A component is fit for operation while its latest calibration is in date and its certificate does not say otherwise, also while that certificate is still in process.",
+      "rule": "A component is fit for operation while its latest calibration is in date and its certificate does not say otherwise, also while that certificate is still in process. A calibration counts only while the sensor it was done on is installed.",
       "tile": {
         "process": "in process",
         "tidak_laik": "not fit",
         "overdue": "overdue by {n} day | overdue by {n} days",
         "dueSoon": "{n} day left | {n} days left",
         "dueToday": "due today",
+        "replaced": "new sensor, none yet",
         "none": "no record yet",
         "out": "out of service"
       },
       "trackNote": "Line: from the calibration date to the due date; the upright mark is today. Click a component for its history and changes.",
       "after": "After saving, {n} of {total} components are fit for operation (now {before}).",
       "same": "After saving, {n} of {total} components are fit for operation (no change)."
+    },
+    "swap": {
+      "before": "The {role} now installed went in on {date}. On the calibration date above, the one before it was installed, so this calibration doesn't count for the new one. If the certificate is for the new one, choose it under Part calibrated.",
+      "batch": "Not counted for the sensor now installed, because it went in after this date: {list}. If a certificate is for the new sensor, enter it on that component.",
+      "history": "Its sensor came out on {date}: not counted since then.",
+      "part": "Calibrations stay with the sensor they were done on. Once this one is out, the component counts as fit for operation again when the new sensor's own calibration is entered."
     },
     "result": {
       "label": "Result on the certificate",

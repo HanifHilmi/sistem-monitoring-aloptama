@@ -587,7 +587,7 @@ const calibrationWindow = (now: number) => load(now).settings.calibration_due_so
  * users; the public sees whether each component is calibrated. */
 export function assets(full: boolean, now: number): Assets {
   const window = calibrationWindow(now)
-  const calibrated = (c: CalibrationSummary) => (c.state === 'none' ? null : c.laik)
+  const calibrated = (c: CalibrationSummary) => (c.state === 'none' ? null : c.laik) // a replaced sensor: false
   return {
     station: { name: SYSTEM.name, icao: SYSTEM.icao, ...rec.stationMeta() },
     sites: SYSTEM.sites.map((x) => ({ slug: x.slug, meta: rec.siteMeta(x.slug) })),

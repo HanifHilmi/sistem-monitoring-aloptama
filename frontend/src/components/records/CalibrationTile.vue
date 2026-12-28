@@ -16,6 +16,7 @@ const MARK = {
   process: { mark: '✓', cls: 'border-dashed border-ok text-ok' },
   tidak_laik: { mark: '✕', cls: 'border-bad text-bad' },
   overdue: { mark: '!', cls: 'border-bad text-bad' },
+  replaced: { mark: '!', cls: 'border-warn text-warn' },
   none: { mark: '–', cls: 'border-line-strong text-ink-3' },
   out: { mark: '○', cls: 'border-dashed border-line-strong text-ink-3' },
 }
@@ -33,6 +34,8 @@ const note = computed(() => {
   const c = cal.value
   const n = Math.abs(c.days_left ?? 0)
   if (!c.in_service) return { text: t('calibration.laik.tile.out'), tone: 'text-ink-2' }
+  if (c.state === 'replaced')
+    return { text: t('calibration.laik.tile.replaced'), tone: 'font-medium text-ink' }
   if (c.state === 'none') return { text: t('calibration.laik.tile.none'), tone: 'text-ink-3' }
   if (c.state === 'tidak_laik') return { text: t('calibration.laik.tile.tidak_laik'), tone: 'text-bad' }
   if (c.state === 'overdue') return { text: t('calibration.laik.tile.overdue', { n }, n), tone: 'text-bad' }

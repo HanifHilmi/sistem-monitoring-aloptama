@@ -246,8 +246,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         ),
         "laik_note": (
             "A component is fit for operation while its latest calibration is in date and its certificate does not "
-            "say otherwise, also while that certificate is still in process."
+            "say otherwise, also while that certificate is still in process. A calibration counts only while the "
+            "sensor it was done on is installed."
         ),
+        "sensor_replaced": "sensor replaced, none yet",
         "result_laik": "fit",
         "result_tidak_laik": "not fit",
         # 8 definitions and sign-off
@@ -456,8 +458,10 @@ TEXTS: dict[Lang, dict[str, Entry]] = {
         "laik_out_note": "{n} komponen tidak beroperasi pada hari itu dan tidak dihitung.",
         "laik_note": (
             "Komponen laik operasi selama kalibrasi terakhirnya masih berlaku dan sertifikatnya tidak menyatakan "
-            "tidak laik, juga selama sertifikat itu masih dalam proses."
+            "tidak laik, juga selama sertifikat itu masih dalam proses. Kalibrasi hanya dihitung selama sensor yang "
+            "dikalibrasi masih terpasang."
         ),
+        "sensor_replaced": "sensor diganti, belum ada",
         "result_laik": "laik",
         "result_tidak_laik": "tidak laik",
         "s_definitions": "Cara angka dihitung",

@@ -6,10 +6,11 @@ import type { ComponentRow, Part, PartDraft } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
 import { useDisplayStore } from '@/stores/display'
 import { useAdminSystem } from '@/stores/admin'
-import { missingParts, partModel, sortParts, usualParts } from '@/utils/parts'
+import { mainPart, missingParts, partModel, samePart, sortParts, usualParts } from '@/utils/parts'
 
 // A sensor's physical parts (R3.7): each with its own numbers. Replacing a part closes the old one and adds the new
-// one, so the history of what was installed when stays. Parts never change the sensor's figures.
+// one, so the history of what was installed when stays. Parts never change the sensor's figures; a calibration counts
+// only while the sensor it was done on is installed (D:SWAP).
 const props = defineProps<{ component: ComponentRow }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
@@ -41,6 +42,7 @@ const removed = computed(() =>
 )
 const missing = computed(() => (all.data.value ? missingParts(usual.value, installed.value) : []))
 const showRemoved = ref(false)
+const isSensor = (p: Part) => samePart(p.role, mainPart(props.component.type) ?? '')
 const byId = (id: number | null) => (id === null ? null : (all.data.value ?? []).find((p) => p.id === id))
 
 // ---- one form at a time: add, edit, replace or remove ----------------------------------------------------
@@ -205,6 +207,13 @@ const saveLabel = computed(() =>
           </label>
         </div>
         <p v-if="mode.kind === 'remove'" class="text-xs text-ink-3">{{ t('parts.removeHint') }}</p>
+        <p
+          v-if="isSensor(mode.part)"
+          class="rounded border-l-3 border-warn bg-warn/10 px-3 py-2 text-[0.8125rem]"
+          data-testid="swap-note"
+        >
+          {{ t('calibration.swap.part') }}
+        </p>
       </fieldset>
 
       <!-- the part that goes in, or the part being added or edited -->

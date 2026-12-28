@@ -1372,7 +1372,8 @@
       "dueToday": "Jatuh tempo hari ini",
       "ok": "Laik operasi",
       "unknown": "Belum ada catatan kalibrasi",
-      "tidakLaik": "Tidak laik"
+      "tidakLaik": "Tidak laik",
+      "replaced": "Sensor diganti, belum ada kalibrasi"
     },
     "public": {
       "yes": "Terkalibrasi",
@@ -1420,21 +1421,29 @@
         "process": "laik, sertifikat dalam proses",
         "tidak_laik": "tidak laik",
         "overdue": "lewat jatuh tempo",
+        "replaced": "sensor diganti, belum ada kalibrasi",
         "none": "belum ada catatan"
       },
-      "rule": "Komponen laik operasi selama kalibrasi terakhirnya masih berlaku dan sertifikatnya tidak menyatakan tidak laik, juga selama sertifikat itu masih dalam proses.",
+      "rule": "Komponen laik operasi selama kalibrasi terakhirnya masih berlaku dan sertifikatnya tidak menyatakan tidak laik, juga selama sertifikat itu masih dalam proses. Kalibrasi hanya dihitung selama sensor yang dikalibrasi masih terpasang.",
       "tile": {
         "process": "dalam proses",
         "tidak_laik": "tidak laik",
         "overdue": "lewat {n} hari",
         "dueSoon": "{n} hari lagi",
         "dueToday": "hari ini",
+        "replaced": "sensor baru, belum ada",
         "none": "belum ada catatan",
         "out": "tidak beroperasi"
       },
       "trackNote": "Garis: dari tanggal kalibrasi sampai jatuh tempo; tanda tegak adalah hari ini. Klik sebuah komponen untuk riwayat dan perubahannya.",
       "after": "Setelah disimpan, {n} dari {total} komponen laik operasi (sekarang {before}).",
       "same": "Setelah disimpan, {n} dari {total} komponen laik operasi (tidak berubah)."
+    },
+    "swap": {
+      "before": "{role} yang sekarang dipasang pada {date}. Pada tanggal kalibrasi di atas, yang terpasang adalah unit sebelumnya, jadi kalibrasi ini tidak dihitung untuk unit yang baru. Bila sertifikatnya untuk unit yang baru, pilih unit itu di Part yang dikalibrasi.",
+      "batch": "Tidak dihitung untuk sensor yang sekarang, karena sensor itu dipasang setelah tanggal ini: {list}. Bila sertifikatnya untuk sensor yang baru, isi di komponen itu.",
+      "history": "Sensornya dilepas pada {date}: tidak dihitung sejak hari itu.",
+      "part": "Kalibrasi tetap milik sensor yang dikalibrasi. Setelah sensor ini dilepas, komponen terhitung laik operasi lagi saat kalibrasi sensor yang baru diisi."
     },
     "result": {
       "label": "Hasil di sertifikat",
