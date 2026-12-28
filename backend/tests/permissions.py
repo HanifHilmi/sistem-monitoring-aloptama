@@ -42,6 +42,8 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/api/v1/systems/{code}/reports"): "viewer",
     ("GET", "/api/v1/systems/{code}/reports/search"): "viewer",
     ("GET", "/api/v1/systems/{code}/aftn"): "viewer",  # a day's AFTN messages (FR-RPT-006)
+    ("GET", "/api/v1/network"): "viewer",  # the station's network lines and AFTN (FR-NET-004)
+    ("GET", "/api/v1/network/problems"): "viewer",
     # AWOS alarms are for signed-in users only; the public does not even see the count (OPEN-13).
     ("GET", "/api/v1/systems/{code}/alarms/active"): "viewer",
     ("GET", "/api/v1/systems/{code}/alarms"): "viewer",

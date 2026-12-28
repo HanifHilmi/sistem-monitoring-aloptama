@@ -28,6 +28,7 @@ from simola.dq import drift
 from simola.dq import rules as dq_rules
 from simola.ingestion.cat3 import Cat3Ingestor
 from simola.ingestion.digi import DigiIngestor
+from simola.ingestion.net_files import NetReader
 from simola.ingestion.probe import Prober
 from simola.kpi.engine import recompute_days
 from simola.registry import System, get_setting, load_systems
@@ -88,6 +89,7 @@ class Worker:
         self.engine = engine
         self.systems: list[System] = []
         self.ingestors: dict[str, Cat3Ingestor] = {}
+        self.network = NetReader(engine, settings.net_dir) if settings.net_dir else None
         # AWS Digi (FR-ING-018): its server's history files, fetched every minute; the server is not probed (P6).
         self.digi: dict[str, DigiIngestor] = {}
         self.probers: dict[str, Prober] = {}
@@ -286,6 +288,11 @@ class Worker:
             )
         await asyncio.to_thread(ALIVE_FILE.touch)  # container healthcheck reads its age (DOC-05)
 
+    async def read_network(self) -> None:
+        """What ``netcheck`` found about the station's network lines (FR-NET-001)."""
+        if self.network is not None:
+            await self.network.cycle(datetime.now(UTC))
+
     # -------------------------------------------------------------- leadership
     async def run(self) -> None:
         await self.load()
@@ -322,6 +329,7 @@ class Worker:
                             _every(self.settings.fetch_logs_interval_s, self.fetch_logs, "fetch-logs")
                         ),
                         asyncio.create_task(_each_minute(10, self.fetch_digi, "fetch-digi")),
+                        asyncio.create_task(_every(15, self.read_network, "network")),
                         asyncio.create_task(_every(30, self.rollups, "rollups")),
                         asyncio.create_task(_every(5, self.run_jobs, "jobs")),
                         asyncio.create_task(_every(60, self.detect_recent, "detect")),

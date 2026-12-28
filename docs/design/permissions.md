@@ -28,6 +28,10 @@ the internet addresses in `SIMOLA_REPORTS_OPEN_TO`, without the AFTN status: app
 v2.17 and have no key of their own yet. Since v2.18 a key for the latest reports opens it too, also without the AFTN
 status; a request with a SIMOLA key is judged by the key alone. Only Cloudflare's own header names the caller; empty, nobody is let in.
 
+The station's networks (FR-NET, PRD v2.27) are for signed-in users: their weak spots are not for the public. Their items
+in the Problems panel come from *network/problems*, never from a system's public *problems*. No answer, at any role,
+holds a public address, a connection's name or an intranet server's address.
+
 One detail beyond §5.4: a component's **figure change trace** (FR-AUD-003) is open to Viewers, as decided in the R2
 design (§4, R2.5). It lists only the audit entries that changed that component's figures in a period; the
 audit log itself stays Admin-only.
@@ -62,6 +66,8 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/reports` | Viewer |
 |  | `GET /api/v1/systems/{code}/reports/search` | Viewer |
 |  | `GET /api/v1/systems/{code}/aftn` | Viewer |
+| View the station's networks: internet, intranet and AFTN | `GET /api/v1/network` | Viewer |
+|  | `GET /api/v1/network/problems` | Viewer |
 | View asset metadata (serial and part numbers, and calibrations beyond calibrated or not, only signed in) | `GET /api/v1/systems/{code}/assets` | Public |
 | View AWOS alarm list, history and message text | `GET /api/v1/systems/{code}/alarms/active` | Viewer |
 |  | `GET /api/v1/systems/{code}/alarms` | Viewer |

@@ -29,7 +29,8 @@
     "reports": "METAR, MET REPORT and TAF",
     "quality": "Data quality",
     "definitions": "Definitions",
-    "exports": "Exports"
+    "exports": "Exports",
+    "network": "Network"
   },
   "common": {
     "close": "Close",
@@ -241,7 +242,10 @@
       "no_connection": "{system}: no connection, possibly a power cut or an internet outage",
       "server_no_connection": "{system}: no connection with the server, possibly a power cut or a fault on the station LAN",
       "sign_in_refused": "{system}: the server refuses SIMOLA's sign-in; update the password in Coolify",
-      "sensor_drifting": "{site} · {field} drifting: {offset} against the other sites"
+      "sensor_drifting": "{site} · {field} drifting: {offset} against the other sites",
+      "net_lan_down": "No internet over the LAN, at {cause}",
+      "net_wlan_down": "No internet over the WLAN, at {cause}",
+      "net_intranet_down": "The BMKG intranet is down, at {cause}"
     }
   },
   "status": {
@@ -2095,6 +2099,153 @@
     },
     "board": {
       "noConnection": "No connection since {time}: possibly a power cut at the AWS Digi server or a fault on the station LAN. The missing data will be filled in when the connection returns, if the server kept it."
+    }
+  },
+  "network": {
+    "title": "Network",
+    "lead": "Whether the station's internet, intranet and AFTN work. Checked every minute.",
+    "nowTitle": "Now",
+    "now": "now",
+    "stillOn": "now",
+    "internet": "Internet",
+    "intranet": "Intranet",
+    "upTime": "of the time up",
+    "since": "since {time}",
+    "sinceAtLeast": "at least since {time}",
+    "delay": "Response",
+    "usually": "usually {range}",
+    "downFor": "down {time}",
+    "stripLabel": "{name}, minute by minute over {period}",
+    "namesFail": "Looking up a site's name (DNS) failed in the last check.",
+    "intranetNote": "The intranet server is contacted every minute, without a speed test.",
+    "intranetNotSet": "The intranet server to contact hasn't been chosen yet. Once it is, this part fills itself.",
+    "began": "Measured since {time}.",
+    "footnote": "All times UTC. These figures are not part of SLA or OLA.",
+    "period": {
+      "24h": "24 hours",
+      "7d": "7 days",
+      "30d": "30 days"
+    },
+    "state": {
+      "up": "Connected",
+      "down": "Down",
+      "unknown": "Not measured",
+      "none_lan": "Never measured yet",
+      "none_wlan": "Never measured yet",
+      "none_intranet": "Not set up"
+    },
+    "at": {
+      "link": "the server's cable or Wi-Fi",
+      "router": "the station's router",
+      "provider": "the internet provider",
+      "server": "the intranet server"
+    },
+    "map": {
+      "server": "SIMOLA server",
+      "router": "Router",
+      "internet": "Internet over",
+      "intranet": "BMKG intranet",
+      "broken": "down",
+      "up": "up since {time}",
+      "upAtLeast": "up, at least since {time}",
+      "down": "down since {time} ({long}), at {where}",
+      "unknown": "not measured since {time}",
+      "none_lan": "never measured yet",
+      "none_wlan": "never measured yet",
+      "none_intranet": "no server chosen yet",
+      "aftnSent": "messages going out",
+      "aftnNotSent": "not going out",
+      "aftnLast": "last message {last}, next around {next}",
+      "aftnStopped": "no messages going out since {time}",
+      "aftnUnknown": "no recent reports to judge it by"
+    },
+    "exit": {
+      "title": "Leaves via",
+      "usual": "{own} only, unchanged",
+      "times": "{own}, once via {other} | {own}, {n} times via {other}",
+      "timesOther": "{own}, once another way | {own}, {n} times another way",
+      "now_other_line": "via {other} since {time}, not {own}",
+      "now_other": "via an address not seen before since {time}",
+      "shared": "LAN and WLAN leave the same way"
+    },
+    "speed": {
+      "title": "Speed test",
+      "each": {
+        "24h": "every 30 minutes",
+        "7d": "middle value of every 4 hours",
+        "30d": "middle value of each day"
+      },
+      "down": "Download, Mbps",
+      "up": "Upload, Mbps",
+      "failed": "failed",
+      "none": "No speed test in this time yet.",
+      "about": "Speed test: {down} down, {up} up, Mbps ({time})"
+    },
+    "aftn": {
+      "title": "AFTN",
+      "from": "from the AWOS",
+      "state": {
+        "sending": "Messages going out",
+        "stopped": "Messages not going out",
+        "unknown": "Not known"
+      },
+      "last": "last {time}",
+      "reportsSent": "reports sent",
+      "stripLabel": "Reports sent over AFTN over {period}",
+      "slot": "{sent} of {n} reports sent",
+      "noReports": "no reports",
+      "box": {
+        "24h": "One box is the reports of half an hour.",
+        "7d": "One box is the reports of 4 hours.",
+        "30d": "One box is the reports of one day."
+      },
+      "allSent": "Every report was sent.",
+      "missed": "{n} report not sent ({list}). | {n} reports not sent ({list}).",
+      "missedLast": "{n} report not sent (latest {list}). | {n} reports not sent (latest {list}).",
+      "alarmButSent": "The AWOS alarm \"connection to AFTN failed\" has been open since {time}, but messages keep going out. The alarm doesn't decide the state.",
+      "alarm": "The AWOS alarm \"connection to AFTN failed\" has been open since {time}."
+    },
+    "events": {
+      "title": "Interruptions",
+      "in": {
+        "24h": "Interruptions in 24 hours",
+        "7d": "Interruptions in 7 days",
+        "30d": "Interruptions in 30 days"
+      },
+      "none": "No interruptions.",
+      "all": "Show all ({n})",
+      "newest": "The newest {n} of {total}."
+    },
+    "event": {
+      "lan": "LAN · Astinet",
+      "wlan": "WLAN · Indibiz",
+      "intranet": "Intranet",
+      "aftn": "AFTN",
+      "off": "SIMOLA"
+    },
+    "why": {
+      "provider": "The router answers, the internet doesn't: a fault at the provider.",
+      "router_lan": "The router doesn't answer: the LAN's cabling or router.",
+      "router_wlan": "The router doesn't answer: Wi-Fi or router.",
+      "link_lan": "The server's LAN cable isn't connected.",
+      "link_wlan": "The server's Wi-Fi isn't connected.",
+      "server": "The internet over the LAN kept working: only the intranet server didn't answer.",
+      "intranet_lan": "Down because the LAN was.",
+      "off": "SIMOLA wasn't running or was restarted: not measured, not counted as down.",
+      "exit_lan_other_line": "It left via Indibiz, not Astinet: the internet kept working.",
+      "exit_lan_other": "It left via an address not seen before: the internet kept working.",
+      "exit_wlan_other_line": "It left via Astinet, not Indibiz: the internet kept working.",
+      "aftn": "{n} reports in a row not sent."
+    },
+    "legend": {
+      "up": "up",
+      "down": "down",
+      "off": "not measured",
+      "someMissed": "some reports not sent",
+      "full": "no interruption",
+      "good": "99% or more",
+      "warn": "95–99%",
+      "bad": "below 95%"
     }
   }
 }

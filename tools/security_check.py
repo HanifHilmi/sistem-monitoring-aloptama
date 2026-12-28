@@ -80,6 +80,9 @@ INTERNAL_ROUTES = (
     "/api/v1/systems/{code}/reports",
     "/api/v1/systems/{code}/reports/search",
     "/api/v1/systems/{code}/aftn",
+    # The station's network lines (FR-NET-004)
+    "/api/v1/network",
+    "/api/v1/network/problems",
     # CSV exports (FR-EXP-003)
     "/api/v1/systems/{code}/exports/daily.csv",
     "/api/v1/systems/{code}/exports/minutes.csv",

@@ -29,7 +29,8 @@
     "reports": "METAR, MET REPORT dan TAF",
     "quality": "Kualitas data",
     "definitions": "Definisi",
-    "exports": "Ekspor"
+    "exports": "Ekspor",
+    "network": "Jaringan"
   },
   "common": {
     "close": "Tutup",
@@ -241,7 +242,10 @@
       "no_connection": "{system}: tidak ada koneksi, kemungkinan listrik padam atau internet terputus",
       "server_no_connection": "{system}: tidak ada koneksi ke server, kemungkinan listrik padam atau gangguan LAN stasiun",
       "sign_in_refused": "{system}: server menolak login SIMOLA; perbarui kata sandi di Coolify",
-      "sensor_drifting": "{site} · {field} bergeser: {offset} terhadap lokasi lain"
+      "sensor_drifting": "{site} · {field} bergeser: {offset} terhadap lokasi lain",
+      "net_lan_down": "Internet lewat LAN terputus, di {cause}",
+      "net_wlan_down": "Internet lewat WLAN terputus, di {cause}",
+      "net_intranet_down": "Intranet BMKG terputus, di {cause}"
     }
   },
   "status": {
@@ -2095,6 +2099,153 @@
     },
     "board": {
       "noConnection": "Tidak ada koneksi sejak {time}: kemungkinan listrik padam di server AWS Digi atau gangguan LAN stasiun. Data yang hilang akan diisi setelah koneksi kembali, jika server menyimpannya."
+    }
+  },
+  "network": {
+    "title": "Jaringan",
+    "lead": "Apakah jaringan internet, intranet, dan AFTN stasiun berfungsi. Diperiksa setiap menit.",
+    "nowTitle": "Sekarang",
+    "now": "kini",
+    "stillOn": "sekarang",
+    "internet": "Jaringan Internet",
+    "intranet": "Jaringan Intranet",
+    "upTime": "waktu terhubung",
+    "since": "sejak {time}",
+    "sinceAtLeast": "setidaknya sejak {time}",
+    "delay": "Waktu balas",
+    "usually": "biasanya {range}",
+    "downFor": "terputus {time}",
+    "stripLabel": "{name}, menit demi menit selama {period}",
+    "namesFail": "Pencarian nama situs (DNS) gagal pada pemeriksaan terakhir.",
+    "intranetNote": "Server intranet dihubungi setiap menit, tanpa uji kecepatan.",
+    "intranetNotSet": "Server intranet yang dihubungi belum dipilih. Setelah dipilih, bagian ini terisi sendiri.",
+    "began": "Diukur sejak {time}.",
+    "footnote": "Semua waktu UTC. Angka ini tidak masuk SLA atau OLA.",
+    "period": {
+      "24h": "24 jam",
+      "7d": "7 hari",
+      "30d": "30 hari"
+    },
+    "state": {
+      "up": "Terhubung",
+      "down": "Terputus",
+      "unknown": "Tidak diukur",
+      "none_lan": "Belum pernah diukur",
+      "none_wlan": "Belum pernah diukur",
+      "none_intranet": "Belum diatur"
+    },
+    "at": {
+      "link": "kabel atau Wi-Fi server",
+      "router": "router stasiun",
+      "provider": "penyedia internet",
+      "server": "server intranet"
+    },
+    "map": {
+      "server": "Server SIMOLA",
+      "router": "Router",
+      "internet": "Internet lewat",
+      "intranet": "Intranet BMKG",
+      "broken": "putus",
+      "up": "terhubung sejak {time}",
+      "upAtLeast": "terhubung, setidaknya sejak {time}",
+      "down": "terputus sejak {time} ({long}), di {where}",
+      "unknown": "tidak diukur sejak {time}",
+      "none_lan": "belum pernah diukur",
+      "none_wlan": "belum pernah diukur",
+      "none_intranet": "server belum dipilih",
+      "aftnSent": "pesan terkirim",
+      "aftnNotSent": "tidak terkirim",
+      "aftnLast": "pesan terakhir {last}, berikutnya sekitar {next}",
+      "aftnStopped": "pesan tidak terkirim sejak {time}",
+      "aftnUnknown": "tidak ada laporan baru untuk menilainya"
+    },
+    "exit": {
+      "title": "Jalur keluar",
+      "usual": "{own} saja, tidak berubah",
+      "times": "{own}, {n} kali lewat {other}",
+      "timesOther": "{own}, {n} kali lewat jalur lain",
+      "now_other_line": "lewat {other} sejak {time}, bukan {own}",
+      "now_other": "lewat alamat yang belum dikenal sejak {time}",
+      "shared": "LAN dan WLAN keluar lewat jalur yang sama"
+    },
+    "speed": {
+      "title": "Uji kecepatan",
+      "each": {
+        "24h": "setiap 30 menit",
+        "7d": "nilai tengah tiap 4 jam",
+        "30d": "nilai tengah tiap hari"
+      },
+      "down": "Unduh, Mbps",
+      "up": "Unggah, Mbps",
+      "failed": "gagal",
+      "none": "Belum ada uji kecepatan dalam waktu ini.",
+      "about": "Uji kecepatan: unduh {down}, unggah {up} Mbps ({time})"
+    },
+    "aftn": {
+      "title": "Jaringan AFTN",
+      "from": "dari AWOS",
+      "state": {
+        "sending": "Pesan terkirim",
+        "stopped": "Pesan tidak terkirim",
+        "unknown": "Tidak diketahui"
+      },
+      "last": "terakhir {time}",
+      "reportsSent": "laporan terkirim",
+      "stripLabel": "Laporan yang terkirim lewat AFTN selama {period}",
+      "slot": "{sent} dari {n} laporan terkirim",
+      "noReports": "tidak ada laporan",
+      "box": {
+        "24h": "Satu kotak adalah laporan dalam setengah jam.",
+        "7d": "Satu kotak adalah laporan dalam 4 jam.",
+        "30d": "Satu kotak adalah laporan dalam satu hari."
+      },
+      "allSent": "Semua laporan terkirim.",
+      "missed": "{n} laporan tidak terkirim ({list}).",
+      "missedLast": "{n} laporan tidak terkirim (terakhir {list}).",
+      "alarmButSent": "Alarm AWOS \"gagal terhubung ke AFTN\" belum ditutup sejak {time}, tetapi pesan tetap terkirim. Alarm ini tidak menentukan status.",
+      "alarm": "Alarm AWOS \"gagal terhubung ke AFTN\" belum ditutup sejak {time}."
+    },
+    "events": {
+      "title": "Gangguan",
+      "in": {
+        "24h": "Gangguan dalam 24 jam",
+        "7d": "Gangguan dalam 7 hari",
+        "30d": "Gangguan dalam 30 hari"
+      },
+      "none": "Tidak ada gangguan.",
+      "all": "Tampilkan semua ({n})",
+      "newest": "{n} terbaru dari {total}."
+    },
+    "event": {
+      "lan": "LAN · Astinet",
+      "wlan": "WLAN · Indibiz",
+      "intranet": "Jaringan Intranet",
+      "aftn": "Jaringan AFTN",
+      "off": "SIMOLA"
+    },
+    "why": {
+      "provider": "Router menjawab, internet tidak: gangguan di penyedia.",
+      "router_lan": "Router tidak menjawab: kabel atau router LAN.",
+      "router_wlan": "Router tidak menjawab: Wi-Fi atau router.",
+      "link_lan": "Kabel LAN server tidak tersambung.",
+      "link_wlan": "Wi-Fi server tidak tersambung.",
+      "server": "Internet lewat LAN tetap berfungsi: hanya server intranet yang tidak menjawab.",
+      "intranet_lan": "Ikut terputus karena LAN terputus.",
+      "off": "SIMOLA tidak berjalan atau dimulai ulang: tidak diukur, tidak dihitung terputus.",
+      "exit_lan_other_line": "Keluar lewat Indibiz, bukan Astinet: internet tetap berfungsi.",
+      "exit_lan_other": "Keluar lewat alamat yang belum dikenal: internet tetap berfungsi.",
+      "exit_wlan_other_line": "Keluar lewat Astinet, bukan Indibiz: internet tetap berfungsi.",
+      "aftn": "{n} laporan berturut-turut tidak terkirim."
+    },
+    "legend": {
+      "up": "terhubung",
+      "down": "terputus",
+      "off": "tidak diukur",
+      "someMissed": "sebagian laporan tidak terkirim",
+      "full": "tanpa gangguan",
+      "good": "99% ke atas",
+      "warn": "95–99%",
+      "bad": "di bawah 95%"
     }
   }
 }

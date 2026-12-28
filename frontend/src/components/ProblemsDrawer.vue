@@ -26,9 +26,13 @@ const link = (p: Problem) => p.link
     @close="emit('close')"
   >
     <p v-if="live.error" class="mb-3 text-sm text-warn" role="alert">{{ t('live.unavailable') }}</p>
-    <p v-if="!live.problems.length" class="text-sm text-ink-2">✓ {{ t('problems.noneLong') }}</p>
+    <p v-if="!live.allProblems.length" class="text-sm text-ink-2">✓ {{ t('problems.noneLong') }}</p>
     <ul class="flex flex-col">
-      <li v-for="(p, i) in live.problems" :key="i" class="flex items-start gap-3 border-b border-line py-2.5">
+      <li
+        v-for="(p, i) in live.allProblems"
+        :key="i"
+        class="flex items-start gap-3 border-b border-line py-2.5"
+      >
         <span
           class="mt-0.5 rounded px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase"
           :class="SEVERITY_TONE[p.severity]"

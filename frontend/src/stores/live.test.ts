@@ -6,7 +6,8 @@ import type { ProblemsResponse, StatusResponse } from '@/api/types'
 const pending: { url: string; resolve: () => void }[] = []
 const statusOf = (code: string) =>
   ({ last_data_minute: code, cdps: [], sites: [] }) as unknown as StatusResponse
-const problemsOf = (code: string) => ({ problems: [{ title: code }] }) as unknown as ProblemsResponse
+const problemsOf = (code: string) =>
+  ({ problems: [{ title: code, severity: 'minor' }] }) as unknown as ProblemsResponse
 function answer<T>(url: string, value: T): Promise<T> {
   return new Promise((resolve) => pending.push({ url, resolve: () => resolve(value) }))
 }
@@ -14,9 +15,13 @@ vi.mock('@/api/client', () => ({
   api: {
     status: (code: string) => answer(`status ${code}`, statusOf(code)),
     problems: (code: string) => answer(`problems ${code}`, problemsOf(code)),
+    networkProblems: () => networkProblems(),
+    me: () => Promise.resolve({ username: 'siti', role: 'viewer' }),
   },
 }))
+const networkProblems = vi.fn(() => Promise.resolve({ problems: [] as unknown[] }))
 const { useLiveStore } = await import('./live')
+const { useAuthStore } = await import('./auth')
 
 async function release(prefix: string) {
   for (const p of pending.filter((x) => x.url.endsWith(prefix))) {
@@ -60,5 +65,38 @@ describe('the live state when moving between systems', () => {
     live.show('WIDN-CAT3') // back: WIDN's state already read shows at once
     expect(live.status?.last_data_minute).toBe('WIDN-CAT3')
     expect(live.problemsReady).toBe(true)
+  })
+})
+
+describe('the network lines among the problems (FR-DSH-010)', () => {
+  const lanDown = { code: 'net_lan_down', severity: 'critical', link: '/network', params: {} }
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    pending.length = 0
+    networkProblems.mockReset()
+    networkProblems.mockResolvedValue({ problems: [lanDown] })
+  })
+
+  it('are never asked for without signing in', async () => {
+    const live = useLiveStore()
+    void live.refresh()
+    await release('WIDN-CAT3')
+    expect(networkProblems).not.toHaveBeenCalled()
+    expect(live.allProblems).toEqual(live.problems)
+  })
+
+  it('come first when they are the most severe, and are not counted as the system’s own', async () => {
+    await useAuthStore().load()
+    const live = useLiveStore()
+    void live.refresh()
+    await release('WIDN-CAT3')
+    expect(live.allProblems[0]!.code).toBe('net_lan_down')
+    expect(live.worst).toBe('critical')
+    expect(live.problems).toHaveLength(1)
+    // a read that fails keeps what was known
+    networkProblems.mockRejectedValue(new Error('offline'))
+    void live.refresh()
+    await release('WIDN-CAT3')
+    expect(live.allProblems).toHaveLength(2)
   })
 })

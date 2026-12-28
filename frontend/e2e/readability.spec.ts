@@ -6,6 +6,8 @@ import { BOARD, expect, expectNoPageScroll, matrix, signIn, site, test } from '.
 const DIGI = '/systems/DIGI-AWS'
 const PUBLIC = ['/', `${BOARD}?p=month:2026-10-01`, `${BOARD}?p=year:2026-01-01`, DIGI, site('04')]
 const SIGNED_IN = [
+  '/network',
+  '/network?p=30d',
   '/internal/health',
   `${BOARD}/data-quality`,
   `${BOARD}/reports`,

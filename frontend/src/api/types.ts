@@ -1451,3 +1451,91 @@ export interface Definitions {
   /** where the definitions are written down */
   source: string
 }
+
+// ---- the station's networks (FR-NET) ----------------------------------------------------------------
+export type NetPeriod = '24h' | '7d' | '30d'
+export type NetLineCode = 'lan' | 'wlan' | 'intranet'
+export type NetCause = 'link' | 'router' | 'provider' | 'server'
+/** none: never measured (intranet: no server chosen yet); unknown: no check in the last minutes */
+export type NetState = 'up' | 'down' | 'unknown' | 'none'
+
+export interface NetRun {
+  kind: 'down' | 'off'
+  from: string
+  to: string
+  cause: NetCause | null
+}
+
+export interface NetSpeed {
+  slot_minutes: number
+  slots: ({ down: number | null; up: number | null; tests: number; failed: number } | null)[]
+  median: { down: number | null; up: number | null } | null
+  last: { time: string; down: number | null; up: number | null; failed: string | null } | null
+}
+
+export interface NetLine {
+  line: NetLineCode
+  state: NetState
+  since: string | null
+  /** false: no change was ever seen, so `since` is only when measuring began */
+  since_exact: boolean
+  cause: NetCause | null
+  delay_ms: number | null
+  /** from the 10th to the 90th percentile of the last 7 days */
+  usual_ms: [number, number] | null
+  names_ok: boolean | null
+  measured: number
+  up: number
+  runs: NetRun[]
+  delays: (number | null)[]
+  days?: { day: string; measured: number; up: number }[]
+  /** which line it leaves the station through (FR-NET-003); no address, ever */
+  exit: {
+    now: 'usual' | 'other_line' | 'other'
+    since: string | null
+    other_line: number
+    other: number
+    shared: boolean
+  } | null
+  speed: NetSpeed | null
+}
+
+export interface NetEvent {
+  kind: 'down' | 'off' | 'exit' | 'aftn'
+  line: NetLineCode | null
+  from: string
+  to: string | null
+  minutes: number
+  cause?: NetCause | null
+  through?: 'other_line' | 'other'
+  reports?: number
+}
+
+export interface NetAftn {
+  system: string
+  sender: string
+  state: 'sending' | 'stopped' | 'unknown'
+  since: string | null
+  last: string | null
+  next: string | null
+  sent: number
+  not_sent: number
+  unknown: number
+  slot_minutes: number
+  slots: { sent: number; not_sent: number; unknown: number }[]
+  missed: { at: string; type: string }[]
+  runs: { from: string; to: string | null; reports: number }[]
+  alarm_since: string | null
+}
+
+export interface NetworkResponse {
+  as_of: string
+  period: NetPeriod
+  from: string
+  to: string
+  measuring_since: string | null
+  lines: NetLine[]
+  aftn: NetAftn | null
+  events: NetEvent[]
+  events_total: number
+}

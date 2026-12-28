@@ -63,6 +63,12 @@ export const router = createRouter({
       meta: { role: 'viewer' },
     },
     {
+      path: '/network',
+      name: 'network',
+      component: () => import('@/views/NetworkView.vue'),
+      meta: { role: 'viewer' },
+    },
+    {
       path: '/wall',
       name: 'wall',
       component: () => import('@/views/BoardView.vue'),

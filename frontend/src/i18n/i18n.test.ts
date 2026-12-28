@@ -118,6 +118,12 @@ const SAME_IN_BOTH = new Set([
   'daily.short.evaporation',
   'daily.short.sunshine',
   'daily.short.radiation',
+  // The station's networks (FR-NET): the lines' names, "Router" and a range of per cent
+  'network.map.router',
+  'network.event.lan',
+  'network.event.wlan',
+  'network.event.off',
+  'network.legend.warn',
 ])
 
 /** METAR weather words and cloud amounts: kept in English as a group, like the codes they decode. */

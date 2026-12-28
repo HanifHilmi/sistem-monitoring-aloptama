@@ -19,7 +19,7 @@ const DOT: Record<string, string> = {
   unreachable: 'bg-bad',
 }
 const problemTone = computed(() =>
-  !live.problemsReady || !live.problems.length
+  !live.problemsReady || !live.allProblems.length
     ? 'text-ink-2'
     : live.worst === 'critical' || live.worst === 'major'
       ? 'border-bad/50 bg-bad/10 text-bad'
@@ -55,8 +55,8 @@ const problemTone = computed(() =>
     >
       <template v-if="!live.problemsReady">…</template>
       <template v-else>
-        <span aria-hidden="true">{{ live.problems.length ? '●' : '✓' }}</span>
-        {{ live.problems.length ? t('problems.count', live.problems.length) : t('problems.none') }}
+        <span aria-hidden="true">{{ live.allProblems.length ? '●' : '✓' }}</span>
+        {{ live.allProblems.length ? t('problems.count', live.allProblems.length) : t('problems.none') }}
       </template>
     </button>
   </div>

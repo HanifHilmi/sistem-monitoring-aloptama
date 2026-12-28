@@ -14,9 +14,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 \
     && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --home-dir /app --shell /usr/sbin/nologin simola \
-    && mkdir -p /data/fetch && chown simola:simola /data/fetch
-# /data/fetch: the copies of a fetched system's files (WIDB). Mounted as a named volume, which takes this folder,
-# owner included, the first time; a host folder Docker creates belongs to root, and the worker runs as simola.
+    && mkdir -p /data/fetch /data/net && chown simola:simola /data/fetch /data/net
+# /data/fetch: the copies of a fetched system's files (WIDB). /data/net: the results of the network checks. Both are
+# mounted as named volumes, which take these folders, owner included, the first time; a host folder Docker creates
+# belongs to root, and the worker and netcheck run as simola.
 WORKDIR /app
 COPY --from=build --chown=simola:simola /app /app
 ENV PATH="/app/.venv/bin:${PATH}" \

@@ -5,6 +5,8 @@ import type {
   DataQualitySummary,
   Definitions,
   LatestReports,
+  NetPeriod,
+  NetworkResponse,
   ReportDay,
   ReportSearch,
   AftnDay,
@@ -158,6 +160,9 @@ export const api = {
     get<KpiResponse>(`/systems/${encodeURIComponent(code)}/kpis`, period(from, to)),
   status: (code: string) => get<StatusResponse>(`/systems/${encodeURIComponent(code)}/status`),
   problems: (code: string) => get<ProblemsResponse>(`/systems/${encodeURIComponent(code)}/problems`),
+  /** The station's networks (FR-NET), for signed-in users. */
+  network: (period: NetPeriod) => get<NetworkResponse>('/network', { period }),
+  networkProblems: () => get<ProblemsResponse>('/network/problems'),
   history: (code: string, from: Date, to: Date, bucket: string) =>
     get<HistoryResponse>(`/systems/${encodeURIComponent(code)}/history`, { ...period(from, to), bucket }),
   calendar: (code: string, year: number, metric: string) =>

@@ -6,8 +6,8 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.26 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23); v2.16 lets the public see whether each component is calibrated, without dates (FR-REG-005, 2026-12-23); v2.17 keeps METAR, MET REPORT and TAF behind sign-in (FR-RPT, 2026-12-23); v2.18 gives other applications a key of their own and leaves components out of service out of the laik operasi count (FR-INT, FR-REG-005, 2026-12-23); v2.19 lets an Admin check and turn on all of a station's agreed validity rules together (FR-DQ-010, 2026-12-24); v2.20 has the Admin area remember the chosen system, and links into it open their own system (FR-ADM-001, 2026-12-24); v2.21 gives LOGTEK each component's lost minutes and alarms (FR-INT-003, 2026-12-24); v2.22 lets a link open the alarm history on its own days (FR-ALM-002, 2026-12-25); v2.23 lets a flag run without an end while a sensor stays broken (FR-DQ-006, FR-DSH-004, 2026-12-27); v2.24 gives LOGTEK the figures of a shift (FR-INT-004, 2026-12-27); v2.25 makes every screen readable on phones, in the light theme and at a larger text size (NFR-ACC-001, UX-006, 2026-12-27); v2.26 counts a calibration only while the sensor it was done on is installed (FR-REG-005, 2026-12-28) |
+| **Version** | 2.27 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23); v2.16 lets the public see whether each component is calibrated, without dates (FR-REG-005, 2026-12-23); v2.17 keeps METAR, MET REPORT and TAF behind sign-in (FR-RPT, 2026-12-23); v2.18 gives other applications a key of their own and leaves components out of service out of the laik operasi count (FR-INT, FR-REG-005, 2026-12-23); v2.19 lets an Admin check and turn on all of a station's agreed validity rules together (FR-DQ-010, 2026-12-24); v2.20 has the Admin area remember the chosen system, and links into it open their own system (FR-ADM-001, 2026-12-24); v2.21 gives LOGTEK each component's lost minutes and alarms (FR-INT-003, 2026-12-24); v2.22 lets a link open the alarm history on its own days (FR-ALM-002, 2026-12-25); v2.23 lets a flag run without an end while a sensor stays broken (FR-DQ-006, FR-DSH-004, 2026-12-27); v2.24 gives LOGTEK the figures of a shift (FR-INT-004, 2026-12-27); v2.25 makes every screen readable on phones, in the light theme and at a larger text size (NFR-ACC-001, UX-006, 2026-12-27); v2.26 counts a calibration only while the sensor it was done on is installed (FR-REG-005, 2026-12-28); v2.27 adds the page of the station's networks (FR-NET, 2026-12-28) |
 | **Date** | 2026-12-28 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
@@ -56,6 +56,7 @@
 | 2.24 | 2026-12-27 | Product Owner (recorded by Claude) | **LOGTEK also reads the figures of a shift** [D:SHIFT], so its daily checklist can be prepared from SIMOLA (new FR-INT-004). For any period of at most 48 hours: each component's and CDP's valid and expected minutes with the gaps and their causes, the AWOS alarms raised, and how many reports were sent over AFTN. The numbers and causes are the dashboard's own. Two things come along because complete data isn't always good data: how many suspects of a component still wait for review, and the reason of a flag behind a gap. A technician always checks and sends the checklist. LOGTEK's present key reads it. Changed: FR-INT-001, §11.7 |
 | 2.25 | 2026-12-27 | Product Owner (recorded by Claude) | **Readable on phones, in the light theme, and with larger text** [D:READ] (approved from before/after drawings on 2026-12-27, `docs/design/readability.md`). On a phone, most of the board's texts were smaller than 11 px and each day was a button about 7 px wide; in the light theme, amber figures had a contrast of 1.9:1 on white. The base text size goes from 14 to 16 px on every screen, and nothing is smaller than 11 px. On phones the board has one large row per component, with its full name, percentage and minutes lost; components at the good level fold into one line per site; a row opens its calendar, and a day its minutes. In the light theme, coloured text has its own darker shades, while the cells keep their colours. Also corrected: AWS Digi's daily values, for a whole month without a value, now give the minutes confirmed as bad instead of 0. Changed: NFR-ACC-001, UX-006, FR-DSH-001, FR-DSH-014 |
 | 2.26 | 2026-12-28 | Product Owner (recorded by Claude) | **A calibration counts only while the sensor it was done on is installed** [D:SWAP]. Runway 04's thermohygrometer was calibrated on 8 October 2026 and replaced on the 14th, and the component would have stayed laik operasi on the old sensor's certificate until October 2027. From the day a sensor is replaced, only a calibration of the new one counts; until that is entered the component is shown as *sensor replaced, no calibration yet* and doesn't count, and the public sees *not calibrated*. The days before stay as they were, and the old sensor's calibrations stay in the history. A new part beside the sensor, such as a radiation shield, changes nothing. Changed: FR-REG-004, FR-REG-005, FR-EXP-001 (item 8), FR-INT-002 |
+| 2.27 | 2026-12-28 | Product Owner (recorded by Claude) | **A page for the station's networks** [D:NET]: internet over the WLAN (Indibiz) and over the LAN (Astinet), the BMKG intranet, and AFTN (screens approved from drawings on 2026-12-28, design in `docs/design/network.md`). Every minute SIMOLA checks whether each line reaches the internet and, when it doesn't, whether the router still answers, so a fault at the provider can be told from one at the station. Every 30 minutes it measures the speed of both internet lines. It also notices when the LAN leaves through the other line. AFTN is followed through the AWOS's own files only: the messages decide, not the AWOS alarm, which has stayed open since 8 October 2026 while messages kept going out. For signed-in users only, and no part of SLA or OLA. The checks run in a small container of their own on the server's own network, because the other containers can only use the LAN. Which intranet servers to check is still open (OPEN-19). New: FR-NET-001 to FR-NET-004. Changed: §5.4, FR-DSH-010, NFR-SEC-001, §9.4, §11.7, §11.9, DOC-01, DOC-02, H-7, §13.1 |
 
 ### 1.2 How to read this document
 
@@ -298,6 +299,7 @@ Decided roles: **Viewer** and **Admin** **[D:C3]**, plus the anonymous public **
 | View METAR / METREPORT / TAF (v2.17) [D:RPT] | – | ✓ | ✓ |
 | See whether each report was sent over AFTN, and a day's AFTN messages [D:AFTN-D5] | – | ✓ | ✓ |
 | View asset metadata: names, types, parts [P] | ✓ | ✓ | ✓ |
+| View the station's networks: internet, intranet and AFTN (v2.27) [D:NET] | – | ✓ | ✓ |
 | See whether each component is calibrated, without dates or the reason (v2.16) [D:LAIK] | ✓ | ✓ | ✓ |
 | View calibration information: dates, due dates, certificates, laik operasi and its count [D:LAIK] | – | ✓ | ✓ |
 | View serial and part numbers [D:OPEN-13] | – | ✓ | ✓ |
@@ -381,6 +383,7 @@ Notification channels with escalation; maintenance-window exclusions; SYNOP/ATIS
 | Access | FR-AUTH | Accounts, sessions, roles, public response shaping | R1 / R2 |
 | Administration | FR-ADM | Admin area, jobs, settings, system health | R1 / R2 |
 | Other applications | FR-INT | Keys, and what other applications read with them | v2.18 |
+| Network | FR-NET | Whether the station's internet, intranet and AFTN work | v2.27 |
 | Audit | FR-AUD | Append-only audit trail | R2 |
 | Localization | FR-L10N | Indonesian / English | R1 / R3 |
 
@@ -928,8 +931,12 @@ An always-visible panel lists current problems by severity. Thresholds are Admin
 | Fetched CDP ingestion stale (WIDB, AWS Digi) [D:WIDB-P2] [D:DIGI-D7] | lag > 8 min | Major |
 | Calibration overdue, component in service (Viewer/Admin) [D:LAIK] | any | Minor |
 | Sensor drifting (Viewer/Admin) [D:DQ-D6] | FR-DQ-009: "RWY 04 QNH drifting: *−0.42 hPa* against the other sites", since the first of the 3 days; none while a flag on the sensor is still running [D:MARK] | Minor |
+| Internet over the LAN, or the intranet, down (Viewer/Admin) [D:NET] | the last 3 checked minutes failed: "No internet over the LAN", since *hh:mm* | Critical |
+| Internet over the WLAN down (Viewer/Admin) [D:NET] | the last 5 checked minutes failed | Major |
 
 For WIDB, the first of its three items replaces the CDP and ingestion items while there is no connection; the second replaces "Both CDPs not producing data", and the third "Ingestion stale", because its data comes every 2 minutes. The same holds for AWS Digi, with the same 6 and 8 minutes: one pair of limits for every fetched system [D:DIGI-D7]. While the server refuses SIMOLA's sign-in, the first item reads "AWS Digi: sign-in refused since *hh:mm*", with the same severities (E24) [D:DIGI-P7].
+
+The network items belong to no system: they stand in the panel whichever system is on screen, and link to the page *Jaringan* (FR-NET-004). A minute that wasn't checked raises nothing.
 
 Each item links to its detail. Resolved items disappear automatically. There are no push notifications [D:D1].
 1. In staging, an injected fault appears within the SM-4 target.
@@ -1208,6 +1215,33 @@ Another application reads SIMOLA with a key of its own, never with a person's ac
 9. The application shows this to its signed-in users only, never in print or in public [D:OPEN-13].
 10. A period that begins in the future, one of which the end isn't after the beginning, and more than 48 hours are refused.
 
+### 7.15 Network (FR-NET)
+
+The station has two ways to the internet, the WLAN (Indibiz) and the LAN (Astinet, which also carries the BMKG intranet), and AFTN. SIMOLA's server is connected to both lines. Design and findings: `docs/design/network.md`.
+
+**FR-NET-001 · The check of every minute** — `Must · v2.27 · BO-2 · [D:NET]`
+Once a minute SIMOLA checks each line and keeps the result forever:
+1. **Internet, over the LAN and over the WLAN separately.** A connection to three well-known internet servers. The line is up when at least one answers. When none answers, the check is repeated within the same minute before the minute counts as down.
+2. **The cause of a minute down:** *link* (the cable or the Wi-Fi isn't connected), *router* (it is, but the station's router doesn't answer), or *provider* (the router answers, the internet doesn't).
+3. **The response time**, the middle one of the servers that answered, and whether looking up a name works. A failed name lookup is shown but never makes a line down.
+4. **Intranet, over the LAN:** one or two BMKG servers the Product Owner names [O:19]. It is up when at least one answers, a refused connection included, because only a working server refuses. Until a server is named the page says *not set up*.
+5. A minute without a check, because the server or SIMOLA was off, is *not measured*. It never counts as down and is left out of the share of time up.
+6. A check only opens a connection and closes it. It signs in nowhere, and addresses in the ranges that are off limits for this server are never contacted, whatever the settings say.
+
+**FR-NET-002 · Speed test** — `Must · v2.27 · BO-2 · [D:NET]`
+Every 30 minutes SIMOLA measures the download and upload speed of the LAN and of the WLAN, one after the other, with Cloudflare's speed test: at minutes 10 and 40 over the LAN, and at 11 and 41 over the WLAN, after that minute's check. Each direction takes at most 10 seconds, and at most 25 MB down and 10 MB up, so at most about 1.7 GB a day per line. No speed test on the intranet. A test that fails is kept as failed. A setting turns the tests off; staging runs without them, so the lines aren't tested twice.
+
+**FR-NET-003 · The line the LAN uses** — `Should · v2.27 · BO-2 · [D:NET]`
+The LAN is meant to leave through Astinet. With each check SIMOLA compares the public address each line leaves from with the ones before, so the page can say when the LAN left through the WLAN's line or through an address not seen before, and for how long. The internet still counts as up. Addresses are never shown, logged or stored: only a fingerprint made with a secret of that environment is.
+
+**FR-NET-004 · The page *Jaringan*** — `Must · v2.27 · BO-2 · [D:NET]`
+For Viewers and Admins only. Periods: the last 24 hours, 7 days and 30 days.
+1. *Now*: a map from the server through each router to the internet, the intranet and AFTN, that shows where a break is, and since when.
+2. Per line: its state, the share of the measured time it was up, a strip of its minutes (30 days: one cell per day), the response time beside what is usual in the last 7 days, and the speed tests (7 days: the middle value of 4 hours; 30 days: of a day).
+3. AFTN, from the AWOS's files only (FR-RPT-005): *messages are going out*, with the time of the last one, or *not going out* by the rule of FR-DSH-010, and how many of the period's reports were sent. An open AWOS alarm about AFTN is named beside it and never decides.
+4. The interruptions of the period, newest first, each with its length and cause, together with the times SIMOLA didn't measure and the times the LAN used another line.
+5. These figures are no part of SLA or OLA. No internet or network address is on the page or in its answer.
+
 ---
 
 ## 8. User Workflows and Use Cases
@@ -1447,6 +1481,8 @@ erDiagram
 | Compression | Hypertable chunks compressed after 7 days. **No retention policy** [D:E1] | Storage ≈ a few MB per month per system |
 | `aws_minute` (v2.3) | Hypertable. Primary key `(time, site_id)`. One typed column per AWS parameter, all 61, the empty ones included [D:G4] [D:DIGI-P1]. The server's data flow goes into `cdp_minute_fact` like a CDP's | Nothing has to be fetched again when a sensor or figure is added |
 | `aws_daily` (v2.7) | Regular table keyed by `(system_id, day)`: a finished day's values (FR-DSH-014) as the API gives them, with the version of the rules they were worked out by. Maintained by the same recompute as `availability_daily`; today, and a day without a row, are worked out from the minutes | A year's table is half a million minutes: read once per day, not per page view (NFR-PERF-001) |
+| `network_minute` (v2.27) | Hypertable. Primary key `(line, time)`: up or not, the cause, response time, name lookup and the fingerprint of the public address, per line and minute (FR-NET-001) | Every minute is kept, about 1.6 million rows a year |
+| `network_speed` (v2.27) | Regular table keyed by `(line, time)`: megabits per second down and up, or why it failed (FR-NET-002) | About 35,000 rows a year |
 | Future system types | One wide table per type (e.g. `arg_minute`) registered through the registry [D:G4] | Typed and fast. The engine is driven by registry metadata |
 
 ### 9.5 Data validation requirements
@@ -1466,7 +1502,7 @@ erDiagram
 
 | Data | Retention | Decision |
 |---|---|---|
-| 1-minute source and merged records, CDP minute facts | **Forever** | [D:E1] |
+| 1-minute source and merged records, CDP minute facts, network minutes and speed tests | **Forever** | [D:E1] [D:NET] |
 | Daily rollups | Forever (recomputable) | [D:E1] |
 | Alarms, reports | Forever | [P] (follows [D:E1]) |
 | Flags, detections, rules (all versions), calibration, metadata | Forever | [P] (needed for reproducibility) |
@@ -1532,7 +1568,7 @@ Targets marked [D:OPEN-14] were confirmed at PRD review. Other [P] targets are a
 
 | ID | Requirement |
 |---|---|
-| NFR-SEC-001 | The database is never published on a host port. All services except the web server use an internal network only. External access only through Cloudflare Tunnel → Traefik. Since v2.18 Traefik also passes `/api/integration/` to the API, under a name that exists only inside the server and only for callers from Docker's own networks (§11.7); the public web server answers 404 there |
+| NFR-SEC-001 | The database is never published on a host port. All services except the web server use an internal network only, and `netcheck` (v2.27), which must choose between the server's two lines and so runs on the server's own network: it has no open port, no Linux capability and a read-only file system, doesn't use the database, and only writes its results to a folder the worker reads. Coolify passes every container all of the application's variables, passwords included; `netcheck` starts itself again without them before it opens a connection. External access only through Cloudflare Tunnel → Traefik. Since v2.18 Traefik also passes `/api/integration/` to the API, under a name that exists only inside the server and only for callers from Docker's own networks (§11.7); the public web server answers 404 there |
 | NFR-SEC-002 | No secrets in the repository; a secret scanner runs in CI. Secrets are injected through Coolify. Each container receives only the secrets it needs where Coolify supports it; otherwise the accepted risk is documented. A rotation runbook exists |
 | NFR-SEC-003 | HTTPS at the Cloudflare edge. Security headers: HSTS, Content-Security-Policy, `X-Content-Type-Options: nosniff`, `frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin` |
 | NFR-SEC-004 | OWASP ASVS 4.0 Level 1 as the baseline [P]. Dependency vulnerability scanning in CI (pip-audit, npm audit). No unaddressed high/critical findings at release |
@@ -1640,6 +1676,7 @@ flowchart LR
     WRK["worker: ingestion adapters, probes,\ndetection, job runner, schedules"]
     MIG["migrate (one-shot)"]
     BAK["backup (on request)"]
+    NET["netcheck: checks the LAN and WLAN\n(the server's own network)"]
     DB[("db: PostgreSQL + TimescaleDB\ninternal network only")]
   end
   SHARES[/"CDP shares (read-only mounts)"/]
@@ -1648,6 +1685,7 @@ flowchart LR
   MIG --> DB
   BAK --> DB
   SHARES --> WRK
+  NET -->|results as files| WRK
 ```
 
 **Backend modules** and their responsibilities [P]:
@@ -1732,6 +1770,8 @@ Implements FR-AUTH-001…007. The mechanism [P]:
 | Off-host backup destination | Outbound | Depends on choice (S3 API, rclone remote, SSH) | MVP | [O:01] |
 | AWOS CAT.I Tambelan (WIDB) CDP | Read | HTTP GET from the AWOS web page, over SIMOLA's own Tailscale device (FR-ING-016) | Post-MVP A | [D:F4b] [D:WIDB-T5] |
 | AWS Digi server | Read | HTTP sign-in and GET of the day's history file from the server's web app over the station LAN, only the new bytes each minute (HTTP Range) (FR-ING-018). Not the WebSocket v1 used | Post-MVP B | [D:DIGI-D4] [D:DIGI-D5] |
+| Internet servers and Cloudflare's speed test | Outbound | TCP connects to three public name servers and one small HTTPS request a minute per line; the speed test over HTTPS every 30 minutes (FR-NET-001, FR-NET-002). Nothing about the station is sent | v2.27 | [D:NET] |
+| BMKG intranet servers | Outbound | TCP connect every minute over the LAN (FR-NET-001) | v2.27 | [O:19] |
 | AWS Lagoi / Pekan Arba, ARG | Subscribe | MQTT (BMKG broker, as in v1) | Post-MVP B, after AWS Digi | [O:02] |
 | LOGTEK (the technicians' checklist app) | Read by LOGTEK | HTTP inside the server through Coolify's proxy, under a name that exists only there, with LOGTEK's own key (FR-INT-001); not reachable from the internet, and the public web server answers 404 on the path. Always from production, never from staging (Product Owner, 2026-12-23). For a day up to today: each component's calibration, laik operasi and records, serial and part numbers included, worked out by SIMOLA (FR-INT-002). For up to 31 days: each component's lost minutes and AWOS alarms (FR-INT-003). For a shift, at most 48 hours: each component's and CDP's figures, gaps and alarms, and the AFTN counts (FR-INT-004), to prepare the daily checklist. LOGTEK shows both to signed-in users only and never prints them | v2.18, v2.21, v2.24 | [D:LAIK] [D:KEY] [D:EVT] [D:SHIFT] |
 | Another application on the station's server | Read by it | HTTPS, the public address: the latest METAR, MET REPORT and TAF of a system (`reports/latest`), as before v2.17, with a key of its own (FR-INT-001). Until its owner has put the key in place, SIMOLA also lets it in by its internet address (`SIMOLA_REPORTS_OPEN_TO`, deployment configuration); nothing else is open to that address, and it closes on a day agreed with the owner | v2.17, key v2.18 | [D:RPT] [D:KEY] |
@@ -1749,6 +1789,7 @@ Implements FR-AUTH-001…007. The mechanism [P]:
 | 1-minute ingestion (both CDPs) | Every ≤ 60 s | FR-ING-001…006 |
 | Network probes | Every 15 s | FR-ING-007 |
 | Alarm and report ingestion | Every 60 s [P] | FR-ING-008/009 |
+| Network checks | Every minute, at second 5; speed tests at minutes 10 and 40 (LAN), 11 and 41 (WLAN) | FR-NET-001, FR-NET-002. In `netcheck`, not in the worker; the worker reads the results every 15 s, and catches up after it was off |
 | Incremental detection | After each ingestion cycle | FR-DQ-003 |
 | Job runner | Continuous | Reprocess and recompute jobs; claims with `FOR UPDATE SKIP LOCKED` |
 | Daily rollup finalisation and reconciliation | 00:10 UTC [P] | FR-ING-011, §9.4 |
@@ -1790,11 +1831,11 @@ All environments share one host [D:F1].
 
 | ID | Requirement |
 |---|---|
-| DOC-01 | Services: `web` (nginx), `api`, `worker`, `db`, `migrate` (one-shot), `backup` (production only) [P] |
-| DOC-02 | Only `web` is attached to the proxy network; the proxy reaches `api` for `/api/integration/` alone, inside the server (v2.18, §11.7). `db` has no `ports:` mapping (NFR-SEC-001) |
+| DOC-01 | Services: `web` (nginx), `api`, `worker`, `db`, `migrate` (one-shot), `backup` (production only) [P], `netcheck` (v2.27, FR-NET) |
+| DOC-02 | Only `web` is attached to the proxy network; the proxy reaches `api` for `/api/integration/` alone, inside the server (v2.18, §11.7). `db` has no `ports:` mapping (NFR-SEC-001). `netcheck` is on the server's own network and on no Docker network (v2.27) |
 | DOC-03 | Images built in multiple stages. Runtime images exclude build and test tooling. Non-root users. Pinned base images |
 | DOC-04 | CDP shares mounted `:ro` into `worker` only. The API does not need them [P] |
-| DOC-05 | Health checks: `api` → `/ready`; `worker` → heartbeat recorded in the database within 2 min; `db` → `pg_isready` |
+| DOC-05 | Health checks: `api` → `/ready`; `worker` → heartbeat recorded in the database within 2 min; `netcheck` → a finished check within 3 min; `db` → `pg_isready` |
 | DOC-06 | Startup order: `db` healthy → `migrate` completed successfully → `api`, `worker` |
 | DOC-07 | Resource limits [P]: production db 1.5 GB, api 384 MB, worker 512 MB, web 64 MB; staging about half |
 | DOC-08 | Log rotation: json-file, 10 MB × 5 |
@@ -1873,6 +1914,7 @@ These are host-level changes that SIMOLA depends on. They are **not** performed 
 | H-4 | Configure the off-host backup destination credentials | OPEN-01 |
 | H-5 | (Post-MVP A) Tailscale for WIDB, done by the Product Owner in the Tailscale admin: a tag for SIMOLA, one single-use key per environment entered in Coolify as a secret, and an access rule letting that tag reach only WIDB's CDP web page (port 80) | [D:F4b] [D:WIDB-T5] |
 | H-6 | (Post-MVP B) AWS Digi, done by the Product Owner in Coolify: the server's address, the username and the password (as a secret) for each environment. No Tailscale and no new network; before building, one TCP connect from the staging worker confirms the LAN route | [D:DIGI-D4] |
+| H-7 | (v2.27) The networks, in Coolify for each environment: the names of the server's LAN and WLAN connections, the intranet servers once known, the address ranges that are off limits, and whether the speed test runs. Without the names nothing is checked | [D:NET] |
 
 ---
 
@@ -1890,6 +1932,7 @@ SIMOLA
 │   └── Reports                   (METAR/SPECI, METREPORT, TAF)  R3
 ├── Definitions                   (KPI formulas)                 R3
 ├── Export                        (Viewer/Admin)                 R3
+├── Network                       (Viewer/Admin)                 v2.27
 ├── Admin                         (Admin only)                   R2
 │   ├── Data quality · Registry & metadata · Calibration
 │   └── Settings · Jobs · Users · Audit log · System health
@@ -2106,6 +2149,7 @@ A release (R1, R2, R3) is accepted when:
 | RK-13 | AWS Lagoi / Pekan Arba and ARG data source (MQTT) no longer available | External | Unknown | Medium (post-MVP) | Confirm before that phase [O:02]; adapter framework allows another source |
 | RK-14 | SIMOLA holds the password of an AWS Digi account that can also change the server's settings, restart it and manage its users (there is no read-only account) | Security | Low | High | Only three calls allowed, refused in the client otherwise and tested (FR-ING-018); the password is a Coolify secret, never logged or shown; tokens in memory only |
 | RK-15 | A software update on the AWS Digi server changes its history file or its web app | Technical | Medium | Medium | Header checks and golden-file tests (FR-ING-002); a changed answer is a failed fetch that Problems shows; the kept copies allow a reprocess once the reader is fixed |
+| RK-16 | `netcheck` runs on the server's own network, so a fault in it could reach what the server can reach | Security | Low | Medium | No special rights and no open port; it drops the application's passwords before its first connection, connects only to a few fixed internet servers, the station's routers and the intranet servers in its settings, and refuses the ranges that are off limits (FR-NET-001, NFR-SEC-001) |
 
 ### 16.2 External dependencies
 
@@ -2120,6 +2164,7 @@ A release (R1, R2, R3) is accepted when:
 | Off-host backup destination | Backups | Free or already-owned [D:AS-6]; to be chosen [O:01] |
 | BMKG MQTT broker | AWS Lagoi / Pekan Arba, ARG (Post-MVP B) | BMKG [O:02] |
 | Tailscale to WIDB's CDP; the station's Starlink and electricity | CAT.I (Post-MVP A) | Tailscale: Product Owner [D:F4b]; Starlink and electricity: station |
+| The station's internet lines (Indibiz, Astinet) and Cloudflare's speed test | The network page (FR-NET) | Station; Cloudflare |
 
 ### 16.3 Known constraints
 
@@ -2201,6 +2246,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | OPEN-06 | A CDP record with all fields missing counts as data flow (SLA up) |
 | OPEN-07 | CDP1 preferred when both CDPs have a minute |
 | DQ | The data-quality checks: seven, of which five are rules; drift is a warning; alarms are evidence (decided 2026-12-21, D1–D8 in `docs/design/dq-checks.md`); the agreed rules of a station are counted and turned on together (decided 2026-12-24, D9 there) |
+| NET | A page for the station's networks: internet over the WLAN and the LAN checked every minute with a speed test every 30 minutes, the BMKG intranet, and AFTN through the AWOS's files (decided 2026-12-28, N1–N11 in `docs/design/network.md`) |
 | CLK | Lines written while the AWOS clock was wrong are left out and the first readings stay; SIMOLA doesn't move them to the minutes they belong to (decided 2026-12-22, v2.12) |
 | RA | The AWOS rain value is tenths of a millimetre and a total since the full hour. The history is corrected by reading the files again, not by dividing what is stored (decided 2026-12-22, v2.13) |
 | OPEN-08 | Validity rule starting values proposed from historical data; Product Owner reviews before enabling |
@@ -2224,6 +2270,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | OPEN-01 | Which free or already-owned off-host backup destination? [D:AS-6] | Cloudflare R2 free tier (10 GB, S3 API), Google Drive via rclone, or a station LAN machine. Expected backup set is well under 10 GB | Deferred by the Product Owner (2026-11-13, again 2026-12-11); needed before v2 is removed (its final dump goes off-host first) |
 | OPEN-02 | Is the BMKG MQTT broker still available, with credentials? | — | Before AWS Lagoi / Pekan Arba and ARG; AWS Digi doesn't need it |
 | OPEN-11 | Are alarm file timestamps UTC? | Yes, per evidence (ASSESSMENT §9). Verify against data gaps in R3 | During R3 |
+| OPEN-19 | Which one or two BMKG intranet servers are always on and may be checked every minute? (FR-NET-001) | Until then the page says *not set up* for the intranet | When the Product Owner knows; nothing else waits for it |
 
 **Resolved items** (kept for traceability): OPEN-03, 04, 05, 06, 07, 08, 09, 10, 12, 13, 14, 15, 16, 17, 18. See §18.1.
 For OPEN-08, the process is decided. The proposed rule values themselves are delivered in R2 for review.
@@ -2312,6 +2359,7 @@ All remaining items tagged **[P]** are approved, changed or rejected together wi
 | **Coolify** | Self-hosted deployment platform used on the host |
 | **Cloudflare Tunnel / Access** | Outbound-only tunnel publishing the site / identity-based access gate |
 | **Tailscale** | Mesh VPN; SIMOLA's path to the web page of the Tambelan (WIDB) CDP |
+| **Indibiz / Astinet** | Telkom's ordinary business internet line, here behind the WLAN / its dedicated line, here behind the LAN |
 | **Argon2id** | Password hashing algorithm |
 | **MoSCoW** | Prioritisation: Must, Should, Could, Won't (now) |
 

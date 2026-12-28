@@ -130,6 +130,8 @@ services:
       SIMOLA_DIGI_URL: ${SIMOLA_DIGI_URL:-}
       SIMOLA_DIGI_USERNAME: ${SIMOLA_DIGI_USERNAME:-}
       SIMOLA_DIGI_PASSWORD: ${SIMOLA_DIGI_PASSWORD:-}
+      # What netcheck wrote about the station's network lines (FR-NET-001).
+      SIMOLA_NET_DIR: /data/net
     volumes:
       # The host folder that holds the two CDP share mounts (SIMOLA_CDP1_DIR, SIMOLA_CDP2_DIR). The shares
       # must be read-only on the host (SIMOLA never writes to AWOS shares, NFR-SEC-006/009). Binding the folder
@@ -147,6 +149,7 @@ services:
       # fills a new one from the image's /data/fetch, owned by the worker's user (a host folder Docker creates would
       # be root's, and the worker can't write there).
       - fetch-copies:/data/fetch
+      - net-checks:/data/net:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -157,6 +160,42 @@ services:
       retries: 3
       start_period: 60s
     mem_limit: ${SIMOLA_WORKER_MEM:-512m}
+
+  netcheck:
+    <<: *hardened
+    # Checks the station's internet and intranet lines every minute (FR-NET, docs/design/network.md). It runs on the
+    # server's own network: only there can a program choose between the LAN and the WLAN, every other container
+    # always leaves through the LAN. It creates no Docker network and no route, has no open port and doesn't use the
+    # database: it writes its results to a folder that the worker reads. Coolify passes it every variable of this
+    # application, like any container; it starts itself again without them before it opens a connection.
+    network_mode: host
+    read_only: true
+    tmpfs:
+      - /tmp
+    build: ./backend
+    restart: unless-stopped
+    command: ["python", "-m", "simola.netcheck"]
+    environment:
+      SIMOLA_LOG_LEVEL: ${SIMOLA_LOG_LEVEL:-INFO}
+      # The names of the server's LAN and WLAN connections. Empty: that line isn't checked in this environment.
+      SIMOLA_NET_LAN: ${SIMOLA_NET_LAN:-}
+      SIMOLA_NET_WLAN: ${SIMOLA_NET_WLAN:-}
+      # One or two BMKG intranet servers, <address>:<port>, comma-separated. Empty: "not set up" on the page.
+      SIMOLA_NET_INTRANET: ${SIMOLA_NET_INTRANET:-}
+      # Ranges it may never connect to. Without them it refuses to start with an intranet server.
+      SIMOLA_FORBIDDEN_NETS: ${SIMOLA_FORBIDDEN_NETS:-}
+      # The speed test every 30 minutes: "on" in one environment only, or the lines are tested twice.
+      SIMOLA_NET_SPEED: ${SIMOLA_NET_SPEED:-off}
+      SIMOLA_NET_DIR: /data/net
+    volumes:
+      - net-checks:/data/net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/simola-netcheck.alive') < 180 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    mem_limit: 96m
 
   tailscale:
     logging: *logging
@@ -226,3 +265,5 @@ services:
 volumes:
   # WIDB's fetched copies (FR-ING-016); they can always be fetched again.
   fetch-copies:
+  # The network checks of the last 30 days, until the worker has stored them, and the secret of their fingerprints.
+  net-checks:

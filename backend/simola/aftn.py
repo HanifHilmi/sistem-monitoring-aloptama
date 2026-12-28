@@ -462,26 +462,33 @@ async def day_counts(
 
 
 # ------------------------------------------------------------------------------------------ Problems panel
+async def decided(
+    conn: AsyncConnection, system: System, start: datetime, now: datetime
+) -> tuple[list[tuple[Any, Status]], Window]:
+    """The reports issued since ``start``, each with its status, and the messages that decided them."""
+    rows = await _issued(conn, system, start, now, include_end=True)
+    w = await window(conn, system, start, now, now)
+    return [(r, w.status(r.logged_at, r.text, r.cdp_ids)) for r in rows], w
+
+
 async def problems(conn: AsyncConnection, system: System, now: datetime) -> list[dict[str, Any]]:
     """FR-DSH-010 [D:AFTN-D4] [D:AFTN-D9], for signed-in users: reports not sent in the last 24 hours (major), AFTN
     not sending at all (critical): the last two or more issued reports not sent, and nothing sent since; and messages
     sent from a CDP other than the default CDP in the last 24 hours (major)."""
     start = now - timedelta(days=1)
-    rows = await _issued(conn, system, start, now, include_end=True)
-    w = await window(conn, system, start, now, now)
-    decided = [(r, w.status(r.logged_at, r.text, r.cdp_ids)) for r in rows]
+    settled, w = await decided(conn, system, start, now)
     out: list[dict[str, Any]] = []
-    stopped = await _stopped_since(conn, system, now, decided, w)
-    if stopped is not None:
+    since = await stopped(conn, system, now, settled, w)
+    if since is not None:
         out.append(
             {
                 "code": "aftn_stopped",
                 "severity": "critical",
                 "link": f"/systems/{system.code}/reports?tab=aftn&day={now.date().isoformat()}",
-                "params": {"since": stopped},
+                "params": {"since": since},
             }
         )
-    unsent = [r for r, s in decided if s.state == "not_sent"]
+    unsent = [r for r, s in settled if s.state == "not_sent"]
     if unsent:
         newest = unsent[-1]
         out.append(
@@ -538,16 +545,13 @@ def _run_fills(decided: Sequence[tuple[Any, Status]]) -> bool:
     return len(run) >= STOPPED_AFTER and run[0] is first
 
 
-async def _stopped_since(
-    conn: AsyncConnection, system: System, now: datetime, decided: list[tuple[Any, Status]], w: Window
+async def stopped(
+    conn: AsyncConnection, system: System, now: datetime, reports: list[tuple[Any, Status]], w: Window
 ) -> datetime | None:
-    if _run_fills(decided):
-        # Nothing was sent all day: look further back for where the run began.
-        start = now - STOPPED_LOOKBACK
-        rows = await _issued(conn, system, start, now, include_end=True)
-        w = await window(conn, system, start, now, now)
-        decided = [(r, w.status(r.logged_at, r.text, r.cdp_ids)) for r in rows]
-    return stopped_since(decided, w)
+    """``stopped_since`` for the reports of a day or more, looking further back when they were all not sent."""
+    if _run_fills(reports):
+        reports, w = await decided(conn, system, now - STOPPED_LOOKBACK, now)
+    return stopped_since(reports, w)
 
 
 def longest_run(states: Sequence[tuple[datetime, State]]) -> dict[str, Any] | None:

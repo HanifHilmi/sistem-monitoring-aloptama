@@ -140,6 +140,13 @@ const upcoming = computed(() =>
             soon
           />
           <RouterLink
+            v-if="auth.canView"
+            to="/network"
+            class="rounded-md px-2.5 py-1.5 text-sm text-ink-2 hover:bg-sunken hover:text-ink"
+            active-class="!bg-sunken !text-ink font-medium"
+            >{{ t('nav.network') }}</RouterLink
+          >
+          <RouterLink
             v-if="auth.isAdmin"
             to="/admin"
             class="rounded-md px-2.5 py-1.5 text-sm text-ink-2 hover:bg-sunken hover:text-ink"
@@ -217,6 +224,13 @@ const upcoming = computed(() =>
             <span class="rounded bg-sunken px-1.5 py-0.5 text-[0.6875rem]">{{ t('nav.comingSoon') }}</span>
           </p>
         </div>
+        <RouterLink
+          v-if="auth.canView"
+          to="/network"
+          class="block border-t border-line py-2.5 text-sm"
+          @click="menuOpen = false"
+          >{{ t('nav.network') }}</RouterLink
+        >
         <RouterLink
           v-if="auth.isAdmin"
           to="/admin"

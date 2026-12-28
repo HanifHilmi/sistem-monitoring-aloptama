@@ -2,7 +2,9 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '@/api/client'
 import type { Problem, StatusResponse } from '@/api/types'
+import { SEVERITY_ORDER } from '@/utils/problems'
 import { systemTone, type SystemTone } from '@/utils/systemTone'
+import { useAuthStore } from './auth'
 
 export const DEFAULT_SYSTEM = 'WIDN-CAT3'
 
@@ -19,6 +21,8 @@ export const useLiveStore = defineStore('live', () => {
   // Whether `problems` already holds the system on screen's list (not yet, just after moving to another system).
   const problemsReady = ref(false)
   const problemsOf: Record<string, Problem[]> = {}
+  // The station's network lines (FR-DSH-010, FR-NET): signed-in users only, and the same whichever system is on screen.
+  const network = ref<Problem[]>([])
   let runs = 0
 
   function setSystems(list: string[]) {
@@ -47,6 +51,7 @@ export const useLiveStore = defineStore('live', () => {
     const run = ++runs
     const code = systemCode.value
     const rest = codes.value.filter((c) => c !== code)
+    void refreshNetwork()
     const elsewhere = Promise.all(rest.map((c) => api.status(c).catch(() => null)))
     try {
       const [s, p] = await Promise.all([api.status(code), api.problems(code)])
@@ -65,6 +70,22 @@ export const useLiveStore = defineStore('live', () => {
     others.value = Object.fromEntries(rest.flatMap((c, i) => (got[i] ? [[c, got[i] as StatusResponse]] : [])))
   }
 
+  async function refreshNetwork() {
+    if (!useAuthStore().canView) {
+      network.value = []
+      return
+    }
+    // a failed read keeps what was known; the API's own fault shows as "live data unavailable" already
+    const got = await api.networkProblems().catch(() => null)
+    if (got) network.value = useAuthStore().canView ? got.problems : []
+  }
+
+  /** What the Problems panel lists: the network's and the system's own, the most severe first. */
+  const allProblems = computed(() =>
+    [...network.value, ...problems.value].sort(
+      (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity),
+    ),
+  )
   const componentsValid = computed(() =>
     (status.value?.sites ?? []).reduce(
       (n, s) => n + s.components.filter((c) => c.status === 'valid').length,
@@ -74,7 +95,7 @@ export const useLiveStore = defineStore('live', () => {
   const componentsTotal = computed(() =>
     (status.value?.sites ?? []).reduce((n, s) => n + s.components.length, 0),
   )
-  const worst = computed(() => problems.value[0]?.severity ?? null)
+  const worst = computed(() => allProblems.value[0]?.severity ?? null)
   /** One colour for the system's menu button: a CDP not producing data, some components not valid, or all well. */
   const tone = computed<SystemTone | null>(() => {
     if (error.value) return 'bad'
@@ -98,6 +119,7 @@ export const useLiveStore = defineStore('live', () => {
     systemCode,
     status,
     problems,
+    allProblems,
     problemsReady,
     error,
     updatedAt,

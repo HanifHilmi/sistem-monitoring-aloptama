@@ -61,6 +61,10 @@ For each of **simola-staging** (branch `staging`) and **simola-production** (bra
    - Backups run only on request in both ([backup-restore.md](backup-restore.md)); there is no schedule to set.
    - `SIMOLA_APPS_HOST`, `SIMOLA_APPS_RANGE`: the way in for applications on this server ([applications.md](applications.md)).
      Also turn **off** "Escape special characters in labels" (Advanced), or the labels never match and nobody gets in.
+   - The network checks (H-7, [design](../design/network.md)): `SIMOLA_NET_LAN` and `SIMOLA_NET_WLAN` hold the names of
+     the server's own connections (`ip -br link`); an empty one isn't checked. `SIMOLA_FORBIDDEN_NETS` holds the ranges
+     the checks may never connect to; set it before `SIMOLA_NET_INTRANET`, or the container doesn't start.
+     `SIMOLA_NET_SPEED=on` in production only (staging: just for a trial), or both lines are tested twice.
    - `SIMOLA_API_WORKERS` (default 2) sets the API's worker processes; give `SIMOLA_API_MEM` about 150 MB per process plus 100 MB (512m for 2). One process cannot meet NFR-PERF-001/002 under load.
    - Use different passwords per environment, generated with `openssl rand -hex 24` (hex only: `/`, `+` or `@` would break the database URL).
 5. Deploy. Startup order is `db` → `migrate` (exits 0) → `api`, `worker`, `backup` → `web`.
@@ -84,8 +88,15 @@ docker ps -a --format '{{.Names}} {{.Status}}' | grep <app-uuid>  # all healthy,
 ss -ltn | grep 5432                                                # SIMOLA's db must NOT appear
 docker exec <worker-container> ls /mnt/cdp/<cdp1-share-folder>/oneminute | tail -1  # today's file; same for CDP2
 docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Config}} {{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}}' \
-  $(docker ps -q --filter name=<app-uuid>)                         # every container: max-size 10m; api, worker, web, backup: [ALL]; api, web: true
+  $(docker ps -q --filter name=<app-uuid>)                         # every container: max-size 10m; api, worker, web, backup, netcheck: [ALL]; api, web, netcheck: true
+docker inspect -f '{{.HostConfig.NetworkMode}} {{len .NetworkSettings.Networks}} {{.HostConfig.PortBindings}}' \
+  $(docker ps -q --filter name=netcheck-<app-uuid>)                # host 1 map[]: the server's own network, no port
+docker exec <netcheck-container> sh -c 'tail -n 3 /data/net/net-$(date -u +%F).jsonl'  # the last minute's checks
 ```
+
+`netcheck` is the only container on the server's own network. It must create no Docker network and no route, and its
+process must hold no password: `docker exec <netcheck-container> sh -c 'tr "\0" "\n" < /proc/1/environ | cut -d= -f1'`
+lists only a few `SIMOLA_NET_*` names and the usual ones (names only, so nothing secret reaches the screen).
 
 A CDP that is off the network does not stop a deploy: the worker starts, marks that CDP unavailable and reads its
 missed minutes from the files once the share answers again.

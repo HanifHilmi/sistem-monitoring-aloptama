@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ipaddress
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
@@ -55,6 +56,9 @@ class Settings(BaseSettings):
     probe_interval_s: int = 15
     probe_timeout_s: float = 3.0
     probe_ports: list[int] = Field(default_factory=lambda: [445])
+
+    # The folder where ``netcheck`` leaves what it found about the station's network lines (FR-NET-001). None: not read.
+    net_dir: Path | None = None
 
     # The latest AWOS reports without a sign-in (D:RPT, PRD §11.7): the internet addresses, separated by commas, of
     # the applications that read them until they have a key of their own. Deployment configuration only. Empty: none.

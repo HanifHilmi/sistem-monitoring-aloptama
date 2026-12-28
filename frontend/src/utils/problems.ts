@@ -3,6 +3,8 @@ import type { Problem, Severity } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { offsetText } from './drift'
 
+export const SEVERITY_ORDER: Severity[] = ['critical', 'major', 'minor', 'info']
+
 type T = (key: string, values?: Record<string, unknown>, plural?: number) => string
 
 /** "CDP2 isn't producing data", from the problem's code and parameters. */
@@ -10,6 +12,8 @@ export function problemMessage(p: Problem, t: T, lc: Locale): string {
   const params: Record<string, string | number> = {}
   for (const [k, v] of Object.entries(p.params))
     if (v !== null && v !== undefined) params[k === 'lag_min' ? 'lag' : k] = v
+  // where a network line is broken (FR-NET-001)
+  if (p.code.startsWith('net_')) params.cause = t(`network.at.${params.cause}`)
   if (typeof params.offset === 'number')
     params.offset = offsetText(params.offset, String(params.field), String(params.unit ?? '') || null, lc)
   return typeof params.n === 'number'

@@ -10,6 +10,7 @@ import { exportFile, reportFile } from './exports'
 import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections } from './dq'
 import { driftProblems, siteDrift } from './drift'
 import { flagsRoute, publicFlags } from './flags'
+import { network, networkProblems } from './network'
 import * as widb from './widb'
 import * as digi from './digi'
 
@@ -102,6 +103,11 @@ function route(url: URL, method: string, body: unknown): Response {
   const p = url.pathname.replace(/^\/api\/v1/, '')
   const accounts = accountsRoute(p, url, method, body)
   if (accounts) return accounts
+  if (p === '/network' || p === '/network/problems') {
+    if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
+    if (p === '/network') return json(network((url.searchParams.get('period') ?? '24h') as never, now))
+    return json({ generated_at: new Date(now).toISOString(), problems: networkProblems(now) })
+  }
   if (p.startsWith('/admin/')) {
     const me = currentUser()
     if (!me) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
