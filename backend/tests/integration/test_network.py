@@ -1,5 +1,5 @@
 """The station's network lines against a real database (PRD v2.27, FR-NET): reading the checker's files, the page's
-figures and the Problems items. AFTN uses the reports the tests before this one stored."""
+figures and the Problems items. Its AFTN part is tested with the AFTN logs, in test_reports_aftn.py."""
 
 from __future__ import annotations
 
@@ -176,11 +176,10 @@ async def test_the_page_of_thirty_days(engine: AsyncEngine) -> None:
     assert len((await _view(engine, "7d"))["lines"][0]["speed"]["slots"]) == 42
 
 
-async def test_aftn_follows_the_messages(engine: AsyncEngine) -> None:
-    a = (await _view(engine, "24h"))["aftn"]
-    assert (a["system"], a["sender"], a["state"], a["not_sent"]) == ("WIDN-CAT3", "CDP1", "sending", 0)
-    assert a["sent"] == sum(s["sent"] for s in a["slots"]) > 90 and len(a["slots"]) == 48
-    assert at(2, 2, 20) < a["last"] <= NOW and a["next"] == at(2, 3, 30)
+async def test_without_messages_the_state_of_aftn_is_not_known(engine: AsyncEngine) -> None:
+    a = (await _view(engine, "24h"))["aftn"]  # no AFTN log has been read yet: test_reports_aftn.py does that
+    assert (a["system"], a["sender"], a["state"]) == ("WIDN-CAT3", "CDP1", "unknown")
+    assert (a["since"], a["next"], a["runs"]) == (None, None, [])
 
 
 async def test_what_is_a_problem(engine: AsyncEngine) -> None:

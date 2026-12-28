@@ -8,15 +8,16 @@ its own (at 00:29 and 21:28–23:28), which are not checked; every report CDP1 l
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, timedelta
+from typing import Any
 
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from simola import aftn, reports
+from simola import aftn, network, reports
 from simola.core.config import get_settings
 from simola.ingestion.cat3 import Cat3Ingestor
-from simola.registry import System, load_system
+from simola.registry import System, load_system, load_systems
 from simola.worker import jobs
 from tests.conftest import fixture_text
 from tests.integration.browser import Browser, _add_user
@@ -174,6 +175,24 @@ CDP2_LOG = (
 )
 
 
+async def _network(engine: AsyncEngine, now: datetime) -> dict[str, Any]:
+    async with engine.connect() as conn:
+        return await network.view(conn, await load_systems(conn), "24h", now)
+
+
+async def test_the_network_page_follows_the_messages(engine: AsyncEngine) -> None:
+    """FR-NET-004: the 24 hours to 2 November 03:00. The last message in the logs went out at 01:28."""
+    a = (await _network(engine, NOW + timedelta(seconds=19)))["aftn"]
+    assert (a["system"], a["sender"], a["state"], a["since"]) == ("WIDN-CAT3", "CDP1", "sending", None)
+    assert (a["sent"], a["not_sent"], a["unknown"]) == (102, 0, 0)  # CDP2's own six reports aren't counted
+    assert len(a["slots"]) == 48 and sum(s["sent"] for s in a["slots"]) == 102
+    assert a["last"] == datetime(2026, 11, 2, 1, 28, tzinfo=UTC)
+    assert a["next"] == datetime(2026, 11, 2, 3, 30, tzinfo=UTC)
+    # reports go out every half hour: after two hours of nothing there is nothing to judge it by
+    late = (await _network(engine, NOW + timedelta(minutes=30)))["aftn"]
+    assert (late["state"], late["next"]) == ("unknown", None)
+
+
 async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
     """D4 and D9 on a made-up 3 November: CDP2 sent a METAR at 08:00 (a fault), then CDP1 issued two METARs at 10:00
     and 10:30 and its AFTN log stayed empty."""
@@ -205,6 +224,12 @@ async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
     assert items["aftn_not_sent"]["params"] == {"n": 2}
     assert items["aftn_not_sent"]["link"].endswith("day=2026-11-03&type=metar&aftn=not_sent")
     assert items["aftn_other_cdp"]["params"] == {"n": 1, "cdp": "CDP2", "sender": "CDP1"}
+    page = await _network(engine, now)  # the network page says the same (FR-NET-004)
+    assert (page["aftn"]["state"], page["aftn"]["since"]) == ("stopped", made_up[0].logged_at)
+    assert (page["aftn"]["sent"], page["aftn"]["not_sent"], page["aftn"]["next"]) == (0, 2, None)
+    assert [(e["from"], e["to"], e["reports"]) for e in page["events"] if e["kind"] == "aftn"] == [
+        (made_up[0].logged_at, None, 2)
+    ]
     assert month["total"] == 117 and month["sent"] == 115 and month["not_sent"] == 2
     assert issued == {  # FR-INT-004: the same counts for a shift
         "issued": 117,
