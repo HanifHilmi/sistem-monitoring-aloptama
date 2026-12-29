@@ -127,8 +127,9 @@ Never write a password anywhere in it, nor an address in a name: SIMOLA refuses 
 A system nobody has drawn yet starts empty, with everything it has in the list on the left.
 
 - **Edit diagram** (on a computer, not on a phone): drag things from the left into the drawing, drag them around, and pull
-  the **+** beside a thing to another one to connect them. The kind of line is chosen above. Drag an area's name to move
-  the area with everything in it. *Undo* or Ctrl+Z takes back one step at a time.
+  the **+** beside a thing to another one to connect them. The kind of line is chosen above: LAN cable,
+  wireless LAN, serial, radio or power; click a line to change it. Cables find their own way and never join. Drag an
+  area's name to move the area with everything in it, and its corner to resize it. *Undo* or Ctrl+Z takes back one step at a time.
 - **Nothing is kept before *Save*.** If another Admin saved meanwhile, SIMOLA says who and when, and asks which drawing to
   keep.
 - Click a thing for its name in the drawing, its address, its picture and its connections. *Add a second end* puts the

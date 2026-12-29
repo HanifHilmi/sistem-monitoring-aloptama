@@ -2368,9 +2368,10 @@
       "arrange": "Seret alat untuk memindahkannya. Tarik tanda + di sampingnya ke alat lain untuk menyambungkan. Seret nama area untuk memindahkan seluruh isinya."
     },
     "line": {
-      "cable": "Kabel",
+      "cable": "Kabel LAN",
+      "wireless": "Wireless LAN",
+      "serial": "Serial",
       "radio": "Radio",
-      "wireless": "Nirkabel",
       "power": "Listrik"
     },
     "legend": {

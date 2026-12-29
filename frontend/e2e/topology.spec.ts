@@ -183,6 +183,38 @@ test.describe('Arranging a topology', () => {
     expect((await middle(node(page, 'Hub'))).x).toBeCloseTo(outside.x, 0)
   })
 
+  test('an area is resized by its corner, which its card leaves free', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    // the largest area of the drawing, and a new one, which is chosen at once
+    await page.getByRole('button', { name: 'Server & Client', exact: true }).click()
+    for (const by of [-40, 60]) {
+      await expect(popup(page)).toBeVisible()
+      const area = page.locator('.area.chosen')
+      const before = (await area.boundingBox())!
+      const corner = await middle(page.locator('.corner'))
+      await drag(page, page.locator('.corner'), { x: corner.x + by, y: corner.y - 30 })
+      const after = (await area.boundingBox())!
+      expect(Math.abs(after.width - before.width - by)).toBeLessThan(14)
+      expect(Math.abs(after.height - before.height + 30)).toBeLessThan(14)
+      await page.locator('[data-palette=area]').press('Enter')
+    }
+  })
+
+  test('a line says what kind it is, and can be changed', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    await node(page, 'Hub').press('Enter')
+    await popup(page).getByRole('button', { name: 'Server 1', exact: true }).click()
+    const kinds = popup(page).getByRole('group', { name: t('topology.lineKind') })
+    await expect(kinds.getByRole('button')).toHaveText(
+      ['cable', 'wireless', 'serial', 'radio', 'power'].map((k) => t(`topology.line.${k}`)),
+    )
+    await kinds.getByRole('button', { name: t('topology.line.serial') }).click()
+    await expect(page.getByTestId('topology-stage').locator('path.line.serial')).toHaveCount(1)
+    await expect(lines(page)).toHaveCount(12)
+  })
+
   test('addresses are for Admins, and never part of a name', async ({ page, t }) => {
     await open(page, t, 'andi')
     await page.getByRole('button', { name: t('topology.showAddresses') }).click()

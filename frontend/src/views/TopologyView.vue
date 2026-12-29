@@ -7,6 +7,7 @@ import { TOPO_LINES, type Equipment, type NetworkResponse, type Topology } from 
 import EquipmentForm from '@/components/records/EquipmentForm.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import TopoIcon from '@/components/topology/TopoIcon.vue'
+import TopoLinePath from '@/components/topology/TopoLinePath.vue'
 import TopologyDetails from '@/components/topology/TopologyDetails.vue'
 import TopologyEditor from '@/components/topology/TopologyEditor.vue'
 import TopologyList from '@/components/topology/TopologyList.vue'
@@ -269,7 +270,7 @@ const lastSaved = computed(() =>
             :aria-pressed="board.line.value === k"
             @click="board.line.value = k"
           >
-            <svg width="24" height="8" aria-hidden="true"><path class="line" :class="k" d="M0 4H24" /></svg
+            <svg width="24" height="8" aria-hidden="true"><TopoLinePath :kind="k" d="M0 4H24" /></svg
             >{{ t(`topology.line.${k}`) }}
           </button>
         </div>
@@ -361,7 +362,7 @@ const lastSaved = computed(() =>
           </TopologyStage>
           <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-ink-2">
             <span v-for="k in TOPO_LINES" :key="k" class="flex items-center gap-2">
-              <svg width="34" height="8" aria-hidden="true"><path class="line" :class="k" d="M0 4H34" /></svg
+              <svg width="34" height="8" aria-hidden="true"><TopoLinePath :kind="k" d="M0 4H34" /></svg
               >{{ t(`topology.line.${k}`) }}
             </span>
             <template v-if="auth.canView">

@@ -291,8 +291,8 @@
   }
 }
 
-/* The lines of a topology, in the drawing and in its key (FR-REG-010). Each kind has its own dashes, not only its own
-   colour. */
+/* The lines of a topology, in the drawing and in its key (FR-REG-010). A cable is an unbroken line, what goes through the
+   air is dashed; within these each kind has its own shape, not only its own colour. */
 path.line {
   fill: none;
   stroke: var(--s-ink-3);
@@ -308,13 +308,25 @@ path.line.wireless {
   stroke-linecap: round;
   stroke-width: 3;
 }
+path.line.serial {
+  stroke: var(--s-flag-text);
+  stroke-width: 5;
+}
+path.line-core {
+  fill: none;
+  stroke: var(--s-sunken);
+  stroke-width: 2;
+}
 path.line.power {
   stroke: var(--s-warn-text);
-  stroke-dasharray: 7 4;
+  stroke-width: 3.5;
 }
 path.line.silent {
   stroke: var(--s-bad);
 }
 path.line.chosen {
-  stroke-width: 4;
+  stroke-width: 5;
+}
+path.line.serial.chosen {
+  stroke-width: 8;
 }

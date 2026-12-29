@@ -1,8 +1,8 @@
 # SIMOLA design: topology of a system
 
 **Status:** approved by the Product Owner on 2026-12-30 from a working mockup, and built the same day (PRD v2.33,
-FR-REG-010, D:TOPO). Asked on 2026-12-29, instead of a plain list of the supporting equipment in the system's menu. Not on
-staging or production yet: each has its own approval.
+FR-REG-010, D:TOPO). Asked on 2026-12-29, instead of a plain list of the supporting equipment in the system's menu. On
+staging and production since 2026-12-29 (UTC); AWOS CAT.III's drawing is loaded on production.
 
 ## 1. Why
 
@@ -14,7 +14,7 @@ and a Viewer has no list at all. A diagram also shows what a list can't: what ha
 | | Topic | Decision |
 |---|---|---|
 | T1 | Where | *Topologi* in each system's menu, after its sites. Everybody sees the saved drawing (PO, 2026-12-29): names, areas and lines. The public gets **no address, no details and no status**, and nothing opens. A Viewer opens the details, without addresses |
-| T2 | What stands in it | Three kinds of things: the system's **supporting equipment** (opens its page), what SIMOLA **measures** (a site with its sensors, AFTN), and things that are **only in the drawing**, such as a hub or a camera, with a dashed border. One item can stand in more than one place under its own label, such as a radio link with an end at Stamet and one at ATC. Areas group them. The runway is a plain strip: the sites stand beside it, never on it. Lines are a cable, a data radio, a wireless link or power |
+| T2 | What stands in it | Three kinds of things: the system's **supporting equipment** (opens its page), what SIMOLA **measures** (a site with its sensors, AFTN), and things that are **only in the drawing**, such as a hub or a camera, with a dashed border. One item can stand in more than one place under its own label, such as a radio link with an end at Stamet and one at ATC. Areas group them. The runway is a plain strip: the sites stand beside it, never on it. Lines: T10 |
 | T3 | Status | A dot only where SIMOLA has data: the computers it reads, the sites, AFTN. Everything else has no dot, which means *not monitored*, never *normal*. When a site's data stops, its path turns red up to the receiver, and the text says that the cause can't be told from here. SIMOLA asks nothing on the AWOS network for this: no ping and no program. The BMKG intranet stands in the drawing too; its server has a dot where the *Jaringan* page checks it (`network.md`, N12), and the drawing itself never connects to anything |
 | T4 | Changing it | Admins only: drag, connect, group, take out, undo. Nothing is saved before *Simpan*. Equipment taken out goes back to the tray and is never deleted. Every save is audited; when somebody else saved meanwhile, the later one is told instead of overwriting |
 | T5 | Addresses | Typed by an Admin while editing, hidden until *Tampilkan alamat*, and shown to Admins only (PO, 2026-12-29). The server leaves them out of every other answer instead of the page hiding them. A name that looks like an address is refused, because names are public. Not in the audit log's text, not for other applications, never in this repository |
@@ -22,6 +22,7 @@ and a Viewer has no list at all. A diagram also shows what a list can't: what ha
 | T7 | A list too | *Diagram* and *Daftar* are two views of the same page. The list goes by area, names what each thing is connected to, and serves phones, screen readers and whoever searches a name |
 | T8 | Phone and keyboard | On a phone: looking, moving and zooming, without editing. By keyboard: Tab, Enter, arrow keys, Delete and Ctrl+Z; a line is made in the thing's own form (*Sambungkan ke*). Ctrl and the wheel zooms; the wheel alone scrolls the page |
 | T9 | Counted | Nothing. No figure, no laik operasi, no problem and no other application's answer changes |
+| T10 | Lines (PO, 2026-12-30, PRD v2.34) | Five kinds: **LAN cable, wireless LAN, serial, radio, power**. A cable is an unbroken line, also for power; what goes through the air is dashed. Serial is a double line and power a thick one, so no kind is known by its colour alone. **Cables never join:** each has its own place on the box and its own track, a cable that can go straight does, and one that has to cross another goes over it with a small bridge. The page works the ways out; only which things are connected, and how, is saved. Lines saved as *cable* before are LAN cables now |
 
 ## 3. Storage
 

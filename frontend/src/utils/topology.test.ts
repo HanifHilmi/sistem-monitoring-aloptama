@@ -4,9 +4,9 @@ import {
   areaOf,
   bounds,
   byArea,
+  cardSpot,
   draftOf,
   fitView,
-  linePath,
   looksLikeAddress,
   namesOf,
   neighbours,
@@ -37,14 +37,34 @@ const area = (id: string, x: number, y: number, w: number, h: number, kind: Topo
 })
 const link = (id: string, a: string, b: string): TopoLink => ({ id, a, b, type: 'cable' })
 
-describe('the lines', () => {
-  it('goes straight up, straight across, or round a corner', () => {
-    expect(linePath({ x: 100, y: 0 }, { x: 140, y: 200 }, 'cable')).toBe('M120 0V200')
-    expect(linePath({ x: 0, y: 100 }, { x: 400, y: 120 }, 'power')).toBe('M0 110H400')
-    expect(linePath({ x: 0, y: 0 }, { x: 400, y: 200 }, 'cable')).toBe('M0 0H200V200H400')
+describe('the card of a chosen thing', () => {
+  const stage = { w: 1000, h: 600 }
+  const card = { w: 300, h: 250 }
+  const corner = (b: { x: number; y: number; w: number; h: number }) => ({ x: b.x + b.w, y: b.y + b.h })
+
+  it('opens on the right, or on the left where the right has no room', () => {
+    expect(cardSpot({ x: 100, y: 80, w: 200, h: 60 }, card, stage, [])).toEqual({ left: 314, top: 80 })
+    expect(cardSpot({ x: 750, y: 80, w: 200, h: 60 }, card, stage, [])).toEqual({ left: 436, top: 80 })
   })
-  it('a radio link is as the waves go', () =>
-    expect(linePath({ x: 0, y: 0 }, { x: 40, y: 200 }, 'radio')).toBe('M0 0L40 200'))
+
+  it('never lies on the handles of an area, however large the area is', () => {
+    for (const [x, y] of [
+      [0, 0],
+      [40, 30],
+      [300, 200],
+      [-200, -100],
+    ] as const)
+      for (const w of [200, 420, 700, 960, 1400])
+        for (const h of [120, 300, 560, 900]) {
+          const area = { x, y, w, h }
+          const c = corner(area)
+          if (c.x > stage.w || c.y > stage.h) continue // out of sight
+          const s = cardSpot(area, card, stage, [c, { x: x + 24, y: c.y - 22 }])
+          const on = c.x > s.left && c.x < s.left + card.w && c.y > s.top && c.y < s.top + card.h
+          expect(on, `${x} ${y} ${w} ${h}`).toBe(false)
+          expect(s.left >= 8 && s.left + card.w <= stage.w && s.top >= 8).toBe(true)
+        }
+  })
 })
 
 describe('the view', () => {

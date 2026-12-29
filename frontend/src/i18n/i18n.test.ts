@@ -122,6 +122,8 @@ const SAME_IN_BOTH = new Set([
   // The topology (FR-REG-010): the technicians' own words for the equipment
   'topology.asDiagram',
   'topology.status.valid',
+  'topology.line.wireless',
+  'topology.line.serial',
   'topology.line.radio',
   'topology.area',
   'topology.runway',

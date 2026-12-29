@@ -159,6 +159,15 @@ def test_a_name_of_its_own_in_the_drawing() -> None:
     assert [n.name for n in d.nodes] == ["Server at Stamet", None, "Test server"]
 
 
+def test_the_kinds_of_lines() -> None:
+    link = {"id": "l1", "a": "n1", "b": "n3"}
+    for kind in ("cable", "wireless", "serial", "radio", "power"):
+        [line] = _drawing(links=[link | {"type": kind}]).links
+        assert line.type == kind
+    with pytest.raises(ValidationError):
+        _drawing(links=[link | {"type": "string"}])
+
+
 # ------------------------------------------------------------------------------------------ what can be saved
 @pytest.mark.parametrize(
     "name",

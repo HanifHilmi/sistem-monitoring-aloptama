@@ -2368,9 +2368,10 @@
       "arrange": "Drag an item to move it. Pull the + beside it to another item to connect them. Drag the name of an area to move everything in it."
     },
     "line": {
-      "cable": "Cable",
+      "cable": "LAN cable",
+      "wireless": "Wireless LAN",
+      "serial": "Serial",
       "radio": "Radio",
-      "wireless": "Wireless",
       "power": "Power"
     },
     "legend": {

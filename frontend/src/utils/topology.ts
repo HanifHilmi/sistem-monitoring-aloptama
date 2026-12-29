@@ -1,5 +1,5 @@
 // The drawing of a system's topology (FR-REG-010): its geometry and what follows from it. Nothing here is stored.
-import type { TopoArea, TopoLine, TopoLink, TopoNode, TopologyDraft } from '@/api/types'
+import type { TopoArea, TopoLink, TopoNode, TopologyDraft } from '@/api/types'
 
 /** Every thing is a box of this size around its middle. */
 export const BOX = { w: 190, h: 60 }
@@ -18,23 +18,6 @@ export interface Drawing {
   areas: TopoArea[]
   nodes: TopoNode[]
   links: TopoLink[]
-}
-
-/** The way of a line between two boxes: radio links are straight, the others go along the edges of the paper. */
-export function linePath(a: Point, b: Point, type: TopoLine): string {
-  if (type === 'radio' || type === 'wireless') return `M${a.x} ${a.y}L${b.x} ${b.y}`
-  const dx = Math.abs(a.x - b.x)
-  const dy = Math.abs(a.y - b.y)
-  if (dx < BOX.w - 16) {
-    const x = (a.x + b.x) / 2
-    return `M${x} ${a.y}V${b.y}`
-  }
-  if (dy < BOX.h - 16) {
-    const y = (a.y + b.y) / 2
-    return `M${a.x} ${y}H${b.x}`
-  }
-  if (dx >= BOX.w + 16) return `M${a.x} ${a.y}H${(a.x + b.x) / 2}V${b.y}H${b.x}`
-  return `M${a.x} ${a.y}V${(a.y + b.y) / 2}H${b.x}V${b.y}`
 }
 
 /** What the whole drawing takes up; null when there is nothing in it. */
@@ -72,6 +55,40 @@ export function fitView(box: Rect, width: number, height: number, margin: number
 export function zoomView(v: View, by: number, x: number, y: number): View {
   const k = Math.min(ZOOM.most, Math.max(ZOOM.least, v.k * by))
   return { k, x: x - ((x - v.x) * k) / v.k, y: y - ((y - v.y) * k) / v.k }
+}
+
+/**
+ * Where the card of a chosen thing opens, all in pixels of the stage: beside it, on the side with room. It may lie on the
+ * thing itself when that fills the stage, but never on ``keep``, the handles one pulls to move or resize it.
+ */
+export function cardSpot(
+  box: Rect,
+  card: { w: number; h: number },
+  stage: { w: number; h: number },
+  keep: Point[],
+) {
+  const [edge, gap] = [8, 14]
+  const within = (v: number, most: number) => Math.max(edge, Math.min(v, most - edge))
+  const shared = (a: number, b: number, c: number, d: number) => Math.max(0, Math.min(b, d) - Math.max(a, c))
+  const [right, below] = [box.x + box.w, box.y + box.h]
+  const spots = [
+    [right + gap, box.y],
+    [box.x - card.w - gap, box.y],
+    [box.x, box.y - card.h - gap],
+    [box.x, below + gap],
+    [stage.w, edge],
+    [edge, edge],
+    [stage.w, stage.h],
+  ].map(([x, y]) => {
+    const [left, top] = [within(x!, stage.w - card.w), within(y!, stage.h - card.h)]
+    const covers = keep.some(
+      (p) => p.x > left - 16 && p.x < left + card.w + 16 && p.y > top - 16 && p.y < top + card.h + 16,
+    )
+    const lies = shared(left, left + card.w, box.x, right) * shared(top, top + card.h, box.y, below)
+    return { left, top, cost: lies + (covers ? 1e9 : 0) }
+  })
+  const { left, top } = spots.reduce((best, s) => (s.cost < best.cost ? s : best))
+  return { left, top }
 }
 
 export const inside = (r: Rect, p: Point) => p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h

@@ -9,15 +9,17 @@ import {
   areaOf,
   bounds,
   boxAt,
+  cardSpot,
   fitView,
-  linePath,
   snap,
   zoomView,
   type Point,
   type View,
 } from '@/utils/topology'
+import { waysOf } from '@/utils/topologyLines'
 import type { TopoStatus } from '@/utils/topologyStatus'
 import TopoIcon from './TopoIcon.vue'
+import TopoLinePath from './TopoLinePath.vue'
 
 // The drawing itself (FR-REG-010): looking at it, moving it, and for an Admin who is editing moving what is in it.
 // It asks nothing and saves nothing: every change goes to the board.
@@ -42,6 +44,8 @@ const pop = ref<HTMLElement | null>(null)
 const view = ref<View>({ x: 0, y: 0, k: 1 })
 const size = ref({ w: 0, h: 480 })
 const margin = computed(() => (phone.value ? 10 : 20))
+/** While editing, the fitted drawing stays above the zoom buttons: they would lie on the name that moves an area. */
+const foot = computed(() => (editing.value ? 44 : 0))
 
 // ---------------------------------------------------------------------------------------------- the view
 /** As tall as the drawing needs at this width, within reason. */
@@ -51,7 +55,7 @@ function measure() {
   const tall = window.innerHeight
   let h = Math.round(tall * (phone.value ? 0.62 : 0.74))
   if (box && w && !phone.value) {
-    const need = box.h * Math.min((w - 2 * margin.value) / box.w, 1) + 2 * margin.value
+    const need = box.h * Math.min((w - 2 * margin.value) / box.w, 1) + 2 * margin.value + foot.value
     h = Math.max(h, Math.min(need, 900))
     if (!editing.value) h = Math.min(h, Math.max(need, 360))
   }
@@ -60,7 +64,9 @@ function measure() {
 function fit() {
   const box = bounds(state.value)
   if (!size.value.w) return
-  view.value = box ? fitView(box, size.value.w, size.value.h, margin.value) : { x: 0, y: 0, k: 0.85 }
+  view.value = box
+    ? fitView(box, size.value.w, size.value.h - foot.value, margin.value)
+    : { x: 0, y: 0, k: 0.85 }
 }
 /** How the drawing opens: whole; on a phone, where that is too small to read, at the area with the most in it. */
 function start() {
@@ -290,10 +296,11 @@ function click(e: MouseEvent, kind: 'node' | 'area', id: string) {
 
 // ---------------------------------------------------------------------------------------------- what is drawn
 const places = computed(() => new Map(state.value.nodes.map((n) => [n.id, n])))
+const ways = computed(() => waysOf(state.value.nodes, state.value.links))
 const lines = computed(() =>
   state.value.links.flatMap((l) => {
-    const [a, b] = [places.value.get(l.a), places.value.get(l.b)]
-    return a && b ? [{ ...l, d: linePath(a, b, l.type) }] : []
+    const way = ways.value.get(l.id)
+    return way ? [{ ...l, d: way.d }] : []
   }),
 )
 const drawn = computed(() => {
@@ -319,25 +326,29 @@ watch(
     const s = selected.value
     if (!s || !pop.value) return
     let box = { x: 0, y: 0, w: 0, h: 0 }
+    const keep: Point[] = [] // the handles of an area: its name moves it, its corner resizes it
     if (s.kind === 'node') {
       const n = places.value.get(s.id)
       if (n) box = { x: n.x - BOX.w / 2, y: n.y - BOX.h / 2, w: BOX.w, h: BOX.h }
     } else if (s.kind === 'area') {
       const a = state.value.areas.find((x) => x.id === s.id)
-      if (a) box = { x: a.x, y: a.y, w: Math.min(a.w, 200), h: a.h }
+      if (a) {
+        box = { x: a.x, y: a.y, w: a.w, h: a.h }
+        keep.push({ x: a.x + a.w, y: a.y + a.h })
+        if (a.kind === 'area') keep.push({ x: a.x + 24, y: a.y + a.h - 22 })
+      }
     } else {
-      const l = state.value.links.find((x) => x.id === s.id)
-      const [a, b] = [places.value.get(l?.a ?? ''), places.value.get(l?.b ?? '')]
-      if (a && b) box = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, w: 0, h: 0 }
+      const way = ways.value.get(s.id)
+      if (way) box = { ...way.mid, w: 0, h: 0 }
     }
     const { x, y, k } = view.value
-    const [w, h] = [pop.value.offsetWidth, pop.value.offsetHeight]
-    let left = (box.x + box.w) * k + x + 14
-    if (left + w > size.value.w - 8) left = box.x * k + x - w - 14
-    spot.value = {
-      left: Math.max(8, Math.min(left, size.value.w - w - 8)),
-      top: Math.max(8, Math.min(box.y * k + y, size.value.h - h - 8)),
-    }
+    const seen = (p: Point) => ({ x: p.x * k + x, y: p.y * k + y })
+    spot.value = cardSpot(
+      { ...seen(box), w: box.w * k, h: box.h * k },
+      { w: pop.value.offsetWidth, h: pop.value.offsetHeight },
+      size.value,
+      keep.map(seen),
+    )
   },
   { deep: true, flush: 'post' },
 )
@@ -384,15 +395,16 @@ watch(
       </div>
       <svg width="10" height="10" aria-hidden="true">
         <template v-for="l in lines" :key="l.id">
-          <path
-            class="line"
-            :class="[l.type, { silent: silent.has(l.id), chosen: chosen('link', l.id) }]"
+          <TopoLinePath
+            :kind="l.type"
             :d="l.d"
+            :silent="silent.has(l.id)"
+            :chosen="chosen('link', l.id)"
             :data-line="l.id"
           />
           <path v-if="editing" class="hit" :d="l.d" :data-link="l.id" />
         </template>
-        <path v-if="drawn" class="line" :class="line" :d="drawn" />
+        <TopoLinePath v-if="drawn" :kind="line" :d="drawn" />
       </svg>
       <template v-for="a in state.areas" :key="`label-${a.id}`">
         <component
