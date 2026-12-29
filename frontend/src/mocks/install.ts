@@ -13,6 +13,7 @@ import * as equipment from './equipment'
 import { flagsRoute, publicFlags } from './flags'
 import { network, networkProblems } from './network'
 import { picture, pictures } from './pictures'
+import * as topology from './topology'
 import * as widb from './widb'
 import * as digi from './digi'
 
@@ -127,6 +128,12 @@ function route(url: URL, method: string, body: unknown): Response {
       ? json(found)
       : json({ code: 'equipment_not_found', title: 'no such equipment', status: 404 }, 404)
   }
+  // The drawing of a system's topology (FR-REG-010): for everybody, each role with its own answer
+  const drawn = p.match(/^\/systems\/([^/]+)\/topology$/)
+  if (drawn) {
+    const found = topology.view(decodeURIComponent(drawn[1]!), currentUser()?.role ?? null, now)
+    return found ? json(found) : json({ code: 'system_not_found', title: 'no such system', status: 404 }, 404)
+  }
   const pic = p.match(/^\/systems\/([^/]+)\/pictures(?:\/(?:days\/)?([^/]+)\.jpg)?$/)
   if (pic) {
     if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
@@ -147,6 +154,18 @@ function route(url: URL, method: string, body: unknown): Response {
     if (dq) return dq
     const admin = adminRoute(p, url, method, body, me.username)
     if (admin) return admin
+    if (p === '/admin/topology' && method === 'PUT') {
+      const system = url.searchParams.get('system') ?? ''
+      // the browser's store `simola-sample-topology-changed`: another Admin was faster, once
+      if (localStorage.getItem('simola-sample-topology-changed')) {
+        localStorage.removeItem('simola-sample-topology-changed')
+        topology.saveElsewhere(system, now)
+      }
+      const saved = topology.save(system, body as never, me.username, now)
+      if (typeof saved !== 'string') return json(saved)
+      const status = saved === 'topology_changed' ? 409 : saved === 'system_not_found' ? 404 : 422
+      return json({ code: saved, title: saved, status }, status)
+    }
     if (p === '/admin/alarm-names' && method === 'GET') return json(alarms.names(Date.now()))
     const an = p.match(/^\/admin\/alarm-names\/([^/]+)$/)
     if (an && method === 'PUT') {
@@ -199,7 +218,10 @@ function route(url: URL, method: string, body: unknown): Response {
   }
   if (p === '/settings/display')
     return json({ color_thresholds: { good: 99, warning: 95 }, grace_minutes: 3 })
-  if (p === '/registry') return json([data.SYSTEM, widb.SYSTEM, digi.SYSTEM])
+  if (p === '/registry')
+    return json(
+      [data.SYSTEM, widb.SYSTEM, digi.SYSTEM].map((s) => ({ ...s, topology: topology.has(s.code) })),
+    )
   if (p === '/systems') return json([...data.systems(now), widb.summary(now), digi.summary(now)])
   if (p === `/systems/${data.SYSTEM.code}`) return json(data.SYSTEM)
   if (p.endsWith('/kpis')) return json(data.kpis(from, to, now))

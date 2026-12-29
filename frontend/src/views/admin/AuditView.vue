@@ -48,6 +48,7 @@ const ENTITIES = [
   'mandatory',
   'component',
   'equipment',
+  'topology',
   'flag',
   'rule',
   'detection',

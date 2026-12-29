@@ -30,7 +30,8 @@
     "quality": "Kualitas data",
     "definitions": "Definisi",
     "exports": "Ekspor",
-    "network": "Jaringan"
+    "network": "Jaringan",
+    "topology": "Topologi"
   },
   "common": {
     "close": "Tutup",
@@ -767,7 +768,8 @@
       "equipment_added": "Menambah peralatan",
       "equipment_changed": "Mengubah peralatan",
       "equipment_deleted": "Menghapus peralatan",
-      "part_deleted": "Menghapus catatan part"
+      "part_deleted": "Menghapus catatan part",
+      "topology_saved": "Menyimpan topologi"
     },
     "entity": {
       "user": "pengguna",
@@ -786,7 +788,8 @@
       "calibration": "kalibrasi",
       "alarm": "alarm",
       "export": "ekspor",
-      "equipment": "peralatan"
+      "equipment": "peralatan",
+      "topology": "topologi"
     },
     "yes": "ya",
     "no": "tidak",
@@ -849,7 +852,15 @@
       "scope": "Boleh membaca",
       "last_used_at": "Terakhir dipakai",
       "place": "Lokasi",
-      "code": "Kode"
+      "code": "Kode",
+      "things": "Jumlah alat",
+      "areas": "Jumlah area",
+      "links": "Jumlah sambungan",
+      "added": "Ditambahkan",
+      "taken_out": "Dikeluarkan",
+      "renamed": "Nama diubah",
+      "moved": "Alat dipindahkan",
+      "addresses_changed": "Alamat diubah"
     },
     "reason": {
       "password": "kata sandi salah",
@@ -1556,7 +1567,9 @@
       "invalid_period": "'Mulai' harus sebelum 'sampai'.",
       "equipment_is_read": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri atau dihapus.",
       "equipment_not_found": "Peralatan ini tidak ada.",
-      "part_of_a_sensor": "Part sensor tidak bisa dihapus: kalibrasinya dihitung menurut part yang terpasang."
+      "part_of_a_sensor": "Part sensor tidak bisa dihapus: kalibrasinya dihitung menurut part yang terpasang.",
+      "name_is_address": "Nama tidak boleh berisi alamat jaringan: nama di diagram dapat dilihat publik.",
+      "invalid_drawing": "Diagram ini tidak dapat disimpan: ada garis atau area yang tidak cocok. Muat ulang halaman dan coba lagi."
     },
     "pn": "P/N {pn}",
     "openPage": "Buka halaman sensor ini",
@@ -2119,7 +2132,7 @@
   },
   "network": {
     "title": "Jaringan",
-    "lead": "Apakah jaringan internet, intranet, dan AFTN stasiun berfungsi. Diperiksa setiap menit.",
+    "lead": "Apakah jaringan internet, intranet, dan AFTN stasiun berfungsi. Internet diperiksa setiap menit, intranet setiap 5 menit.",
     "nowTitle": "Sekarang",
     "now": "kini",
     "stillOn": "sekarang",
@@ -2133,7 +2146,7 @@
     "downFor": "terputus {time}",
     "stripLabel": "{name}, menit demi menit selama {period}",
     "namesFail": "Pencarian nama situs (DNS) gagal pada pemeriksaan terakhir.",
-    "intranetNote": "Server intranet dihubungi setiap menit, tanpa uji kecepatan.",
+    "intranetNote": "Server intranet dihubungi setiap 5 menit, tanpa uji kecepatan.",
     "intranetNotSet": "Server intranet yang dihubungi belum dipilih. Setelah dipilih, bagian ini terisi sendiri.",
     "began": "Diukur sejak {time}.",
     "footnote": "Semua waktu UTC. Angka ini tidak masuk SLA atau OLA.",
@@ -2319,5 +2332,153 @@
     "deleteHint": "Hapus hanya bila salah dicatat. Supaya riwayatnya tetap ada: ubah saja data yang keliru, ganti part-nya bila unitnya baru, dan isi tanggal akhir bila tidak dipakai lagi.",
     "deleteAsk": "Hapus {name}? Ini tidak bisa dibatalkan. Log audit tetap menyimpan catatannya.",
     "deleteAskParts": "Hapus {name} beserta {n} catatan part? Ini tidak bisa dibatalkan. Log audit tetap menyimpan catatannya."
+  },
+  "topology": {
+    "viewAs": "Tampilan",
+    "asDiagram": "Diagram",
+    "asList": "Daftar",
+    "showAddresses": "Tampilkan alamat",
+    "hideAddresses": "Sembunyikan alamat",
+    "arrange": "Atur diagram",
+    "undo": "Urungkan",
+    "newLine": "Jenis sambungan baru",
+    "throwAway": "Buang semua perubahan?",
+    "throwYes": "Buang",
+    "throwNo": "Lanjut mengatur",
+    "leave": "Perubahan pada diagram belum disimpan. Tinggalkan halaman ini?",
+    "saved": "Tersimpan.",
+    "lastSaved": "Terakhir disimpan {time} oleh {name}.",
+    "changed": "{name} menyimpan diagram ini pada {time}, setelah Anda mulai mengaturnya. Perubahan Anda belum disimpan dan masih ada di layar.",
+    "takeTheirs": "Pakai yang terbaru",
+    "keepMine": "Timpa dengan milik saya",
+    "none": "Topologi sistem ini belum disusun.",
+    "blank": "Diagram ini masih kosong. Pilih \"Atur diagram\", lalu seret alat ke dalamnya. Publik baru melihatnya setelah Anda menyimpannya.",
+    "dropHere": "Seret alat dari kiri ke sini",
+    "stage": "Diagram topologi {system}. Pilihan \"Daftar\" menampilkan isi yang sama sebagai teks.",
+    "details": "Rincian",
+    "fit": "Paskan",
+    "zoomIn": "Perbesar",
+    "zoomOut": "Perkecil",
+    "zoomHint": "Perbesar (Ctrl + roda mouse)",
+    "pull": "Tarik ke alat lain untuk menyambungkan",
+    "resize": "Tarik untuk mengubah ukuran area",
+    "hint": {
+      "public": "Susunan peralatan dan sambungannya.",
+      "pick": "Pilih sebuah alat untuk melihat rinciannya.",
+      "arrange": "Seret alat untuk memindahkannya. Tarik tanda + di sampingnya ke alat lain untuk menyambungkan. Seret nama area untuk memindahkan seluruh isinya."
+    },
+    "line": {
+      "cable": "Kabel",
+      "radio": "Radio",
+      "wireless": "Nirkabel",
+      "power": "Listrik"
+    },
+    "legend": {
+      "watched": "Dipantau SIMOLA",
+      "drawn": "Hanya di diagram",
+      "noDot": "Tanpa titik: tidak dipantau, jadi tidak berarti normal."
+    },
+    "status": {
+      "valid": "{n}/{total} valid",
+      "noData": "Tidak ada data",
+      "data": "Ada data",
+      "unknown": "Tidak diketahui",
+      "lost": "Tidak terhubung"
+    },
+    "since": "sejak {time}",
+    "notMonitored": "Tidak dipantau SIMOLA",
+    "siteSilent": "SIMOLA hanya tahu bahwa datanya berhenti. Penyebabnya bisa DCP, radio, atau catu daya di lokasi.",
+    "address": "Alamat",
+    "equipment": "Peralatan",
+    "parts": "Part",
+    "partCount": "{n} part tercatat",
+    "noParts": "Belum ada part yang dicatat",
+    "connected": "Tersambung",
+    "to": "tersambung ke {names}",
+    "ended": "Peralatan ini sudah tidak dipakai lagi.",
+    "onlyDrawn": "Hanya di diagram, belum dicatat sebagai peralatan.",
+    "open": {
+      "equipment": "Buka peralatan",
+      "site": "Buka lokasi",
+      "network": "Buka Jaringan"
+    },
+    "kind": {
+      "equipment": "Peralatan di SIMOLA",
+      "site": "Lokasi sensor",
+      "aftn": "Dari halaman Jaringan",
+      "intranet": "Dari halaman Jaringan: server intranet yang diperiksa",
+      "free": "Hanya di diagram"
+    },
+    "nameHere": "Nama di diagram",
+    "nameOwn": "Kosongkan untuk memakai namanya di SIMOLA.",
+    "addressAdmin": "Alamat, hanya terlihat oleh Admin",
+    "addressEmpty": "kosong",
+    "addressWrong": "Hanya huruf, angka, spasi, dan tanda . : / , - _",
+    "picture": "Gambar",
+    "connections": "Sambungan",
+    "connection": "Sambungan",
+    "connectTo": "Sambungkan ke",
+    "chooseItem": "Pilih alat …",
+    "connect": "Sambungkan",
+    "lineKind": "Jenis sambungan",
+    "removeLink": "Hapus sambungan",
+    "record": "Catat sebagai peralatan",
+    "again": "Tambah ujung kedua",
+    "againHint": "Alat yang sama berdiri di dua tempat, misalnya kedua ujung radio link",
+    "takeOut": "Keluarkan dari diagram",
+    "area": "Area",
+    "areaName": "Nama area",
+    "unnamedArea": "Area tanpa nama",
+    "noArea": "Di luar area",
+    "areaStays": "Alat di dalamnya tetap di diagram.",
+    "removeArea": "Hapus area",
+    "removeRunway": "Hapus runway",
+    "runway": "Runway",
+    "left": "Ujung kiri",
+    "right": "Ujung kanan",
+    "tray": {
+      "title": "Belum di diagram",
+      "waiting": "Belum di diagram · {n}",
+      "empty": "Semuanya sudah di diagram.",
+      "drag": "Seret ke diagram.",
+      "back": "Peralatan yang dikeluarkan kembali ke sini, tidak terhapus.",
+      "drawn": "Hanya untuk gambar",
+      "drawnNote": "Untuk benda yang tidak dicatat sebagai peralatan. Bergaris putus-putus.",
+      "public": "Terlihat oleh publik",
+      "publicNote": "Nama alat, nama area, dan garisnya dapat dilihat siapa saja. Jangan menulis alamat atau kata sandi di dalam nama."
+    },
+    "palette": {
+      "hub": "Hub",
+      "camera": "Kamera",
+      "radio": "Radio",
+      "pc": "PC",
+      "cloud": "Internet",
+      "box": "Lainnya",
+      "area": "Area"
+    },
+    "new": {
+      "hub": "Hub baru",
+      "camera": "Kamera baru",
+      "radio": "Radio baru",
+      "pc": "PC baru",
+      "cloud": "Internet",
+      "box": "Alat baru",
+      "area": "Area baru"
+    },
+    "icon": {
+      "server": "Server",
+      "pc": "PC",
+      "hub": "Hub",
+      "radio": "Radio",
+      "ap": "Radio link",
+      "camera": "Kamera",
+      "cloud": "Internet",
+      "ups": "UPS",
+      "solar": "Panel surya",
+      "site": "Lokasi sensor",
+      "sensor": "Sensor",
+      "aftn": "AFTN",
+      "box": "Lainnya"
+    }
   }
 }

@@ -65,8 +65,10 @@ def _rows(t: datetime) -> list[dict[str, Any]]:
                 "exit": THEIRS,
             }
         )
-    if t >= at(2, 0, 0):  # the intranet server was set up later
-        down = _within(t, (at(2, 0, 30), at(2, 0, 32)))
+    if (
+        t >= at(2, 0, 0) and t.minute % 5 == 0
+    ):  # the intranet server was set up later, and is asked less often
+        down = _within(t, (at(2, 0, 30), at(2, 0, 40)))
         row = {"up": False, "cause": "server"} if down else {"up": True, "ms": 23.0}
         out.append({"t": stamp, "line": "intranet", **row})
     if t.minute in (10, 40):
@@ -145,7 +147,13 @@ async def test_the_page_of_a_day(engine: AsyncEngine) -> None:
         ("down", at(2, 2, 53), at(2, 3, 0), "provider"),
     ]
     assert len(wlan["delays"]) == 96 and wlan["delays"][0] == 13.0  # the middle one of 15
-    assert intranet["measured"] == 177 and intranet["runs"][0]["kind"] == "off"
+    # 35 checks, each for the five minutes until the next one; the one at 01:00 was missed
+    assert (intranet["measured"], intranet["up"], intranet["state"]) == (175, 165, "up")
+    assert [(r["kind"], r["from"], r["to"]) for r in intranet["runs"]] == [
+        ("off", at(1, 3, 0), at(2, 0, 0)),
+        ("down", at(2, 0, 30), at(2, 0, 40)),
+        ("off", at(2, 1, 0), at(2, 1, 5)),
+    ]
     assert intranet["exit"] is None and intranet["speed"] is None
 
     speed = wlan["speed"]
@@ -158,7 +166,7 @@ async def test_the_page_of_a_day(engine: AsyncEngine) -> None:
     ] == [
         ("down", "wlan", at(2, 2, 53), None, 7),
         ("off", None, at(2, 1, 0), at(2, 1, 3), 3),
-        ("down", "intranet", at(2, 0, 30), at(2, 0, 32), 2),
+        ("down", "intranet", at(2, 0, 30), at(2, 0, 40), 10),
         ("down", "wlan", at(1, 12, 0), at(1, 12, 10), 10),
         ("exit", "lan", at(1, 3, 10), at(1, 3, 40), 30),
     ]
@@ -230,7 +238,7 @@ async def test_the_figures_for_another_application_are_the_pages(engine: AsyncEn
         (at(1, 12, 0), at(1, 12, 10), 10, "provider", True),
         (at(2, 2, 53), at(2, 3, 0), 7, "provider", True),
     ]
-    assert _outages(intranet) == [(at(2, 0, 30), at(2, 0, 32), 2, "server", False)]
+    assert _outages(intranet) == [(at(2, 0, 30), at(2, 0, 40), 10, "server", True)]
 
 
 async def test_an_interruption_is_judged_whole_at_the_edge_of_a_shift(engine: AsyncEngine) -> None:
@@ -324,14 +332,19 @@ async def test_what_is_a_problem(engine: AsyncEngine) -> None:
     async with engine.begin() as conn:
         put = text("""INSERT INTO network_minute (time, line, up, cause) VALUES (:t, :l, false, :c)
                       ON CONFLICT (line, time) DO UPDATE SET up = false, cause = :c, delay_ms = NULL""")
-        for i in range(2):
-            for line in ("lan", "intranet"):
-                await conn.execute(put, {"t": NEWEST - timedelta(minutes=i), "l": line, "c": "router"})
-    assert await codes(NOW) == ["net_wlan_down"]  # two minutes are not yet a problem
+        for t, line in ((59, "lan"), (58, "lan"), (55, "intranet")):
+            await conn.execute(put, {"t": at(2, 2, t), "l": line, "c": "router"})
+    assert await codes(NOW) == [
+        "net_wlan_down"
+    ]  # two minutes, or one check of the intranet: not yet a problem
     async with engine.begin() as conn:
-        for line in ("lan", "intranet"):
-            await conn.execute(put, {"t": NEWEST - timedelta(minutes=2), "l": line, "c": "router"})
+        for t, line in ((57, "lan"), (50, "intranet")):
+            await conn.execute(put, {"t": at(2, 2, t), "l": line, "c": "router"})
     assert await codes(NOW) == ["net_lan_down", "net_wlan_down"]  # the intranet is out because the LAN is
+    async with engine.begin() as conn:
+        for t in (50, 55):
+            await conn.execute(put, {"t": at(2, 2, t), "l": "intranet", "c": "server"})
+    assert await codes(NOW) == ["net_lan_down", "net_intranet_down", "net_wlan_down"]  # its own fault
 
 
 async def test_only_signed_in_users_see_it_and_no_address_is_in_it(engine: AsyncEngine) -> None:

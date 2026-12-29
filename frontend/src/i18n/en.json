@@ -30,7 +30,8 @@
     "quality": "Data quality",
     "definitions": "Definitions",
     "exports": "Exports",
-    "network": "Network"
+    "network": "Network",
+    "topology": "Topology"
   },
   "common": {
     "close": "Close",
@@ -767,7 +768,8 @@
       "equipment_added": "Added equipment",
       "equipment_changed": "Changed equipment",
       "equipment_deleted": "Deleted equipment",
-      "part_deleted": "Deleted a part record"
+      "part_deleted": "Deleted a part record",
+      "topology_saved": "Saved the topology"
     },
     "entity": {
       "user": "user",
@@ -786,7 +788,8 @@
       "calibration": "calibration",
       "alarm": "alarm",
       "export": "export",
-      "equipment": "equipment"
+      "equipment": "equipment",
+      "topology": "topology"
     },
     "yes": "yes",
     "no": "no",
@@ -849,7 +852,15 @@
       "scope": "May read",
       "last_used_at": "Last used",
       "place": "Place",
-      "code": "Code"
+      "code": "Code",
+      "things": "Items",
+      "areas": "Areas",
+      "links": "Connections",
+      "added": "Added",
+      "taken_out": "Taken out",
+      "renamed": "Renamed",
+      "moved": "Items moved",
+      "addresses_changed": "Addresses changed"
     },
     "reason": {
       "password": "wrong password",
@@ -1556,7 +1567,9 @@
       "invalid_period": "'From' must be before 'until'.",
       "equipment_is_read": "SIMOLA reads its data from this computer, so it cannot be ended or deleted.",
       "equipment_not_found": "This equipment does not exist.",
-      "part_of_a_sensor": "A sensor’s part cannot be deleted: its calibrations count by the parts it had."
+      "part_of_a_sensor": "A sensor’s part cannot be deleted: its calibrations count by the parts it had.",
+      "name_is_address": "A name must not contain a network address: names in the diagram are public.",
+      "invalid_drawing": "This diagram cannot be saved: a line or area does not fit. Reload the page and try again."
     },
     "pn": "P/N {pn}",
     "openPage": "Open this sensor's page",
@@ -2119,7 +2132,7 @@
   },
   "network": {
     "title": "Network",
-    "lead": "Whether the station's internet, intranet and AFTN work. Checked every minute.",
+    "lead": "Whether the station's internet, intranet and AFTN work. The internet is checked every minute, the intranet every 5 minutes.",
     "nowTitle": "Now",
     "now": "now",
     "stillOn": "now",
@@ -2133,7 +2146,7 @@
     "downFor": "down {time}",
     "stripLabel": "{name}, minute by minute over {period}",
     "namesFail": "Looking up a site's name (DNS) failed in the last check.",
-    "intranetNote": "The intranet server is contacted every minute, without a speed test.",
+    "intranetNote": "The intranet server is contacted every 5 minutes, without a speed test.",
     "intranetNotSet": "The intranet server to contact hasn't been chosen yet. Once it is, this part fills itself.",
     "began": "Measured since {time}.",
     "footnote": "All times UTC. These figures are not part of SLA or OLA.",
@@ -2319,5 +2332,153 @@
     "deleteHint": "Delete it only when it was recorded by mistake. To keep its history: change details that are wrong, replace the part when the unit is new, and give it an end date when it is no longer used.",
     "deleteAsk": "Delete {name}? This cannot be undone. The audit log keeps the record.",
     "deleteAskParts": "Delete {name} with its {n} part record? This cannot be undone. The audit log keeps the records. | Delete {name} with its {n} part records? This cannot be undone. The audit log keeps the records."
+  },
+  "topology": {
+    "viewAs": "View",
+    "asDiagram": "Diagram",
+    "asList": "List",
+    "showAddresses": "Show addresses",
+    "hideAddresses": "Hide addresses",
+    "arrange": "Edit diagram",
+    "undo": "Undo",
+    "newLine": "Kind of a new line",
+    "throwAway": "Discard all changes?",
+    "throwYes": "Discard",
+    "throwNo": "Keep editing",
+    "leave": "The changes to the diagram are not saved. Leave this page?",
+    "saved": "Saved.",
+    "lastSaved": "Last saved {time} by {name}.",
+    "changed": "{name} saved this diagram at {time}, after you started editing it. Your changes are not saved and are still on the screen.",
+    "takeTheirs": "Use the newest",
+    "keepMine": "Replace it with mine",
+    "none": "The topology of this system has not been drawn yet.",
+    "blank": "This diagram is still empty. Choose \"Edit diagram\" and drag the items into it. The public sees it only after you save it.",
+    "dropHere": "Drag items from the left to here",
+    "stage": "Topology diagram of {system}. \"List\" shows the same content as text.",
+    "details": "Details",
+    "fit": "Fit",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomHint": "Zoom in (Ctrl + mouse wheel)",
+    "pull": "Pull to another item to connect them",
+    "resize": "Pull to resize the area",
+    "hint": {
+      "public": "The equipment and how it is connected.",
+      "pick": "Select an item to see its details.",
+      "arrange": "Drag an item to move it. Pull the + beside it to another item to connect them. Drag the name of an area to move everything in it."
+    },
+    "line": {
+      "cable": "Cable",
+      "radio": "Radio",
+      "wireless": "Wireless",
+      "power": "Power"
+    },
+    "legend": {
+      "watched": "Monitored by SIMOLA",
+      "drawn": "Only in the diagram",
+      "noDot": "No dot: not monitored, so it does not mean normal."
+    },
+    "status": {
+      "valid": "{n}/{total} valid",
+      "noData": "No data",
+      "data": "Data received",
+      "unknown": "Unknown",
+      "lost": "Not connected"
+    },
+    "since": "since {time}",
+    "notMonitored": "Not monitored by SIMOLA",
+    "siteSilent": "SIMOLA only knows that the data stopped. The cause can be the DCP, the radio or the power at the site.",
+    "address": "Address",
+    "equipment": "Equipment",
+    "parts": "Parts",
+    "partCount": "{n} part recorded | {n} parts recorded",
+    "noParts": "No parts recorded yet",
+    "connected": "Connected to",
+    "to": "connected to {names}",
+    "ended": "This equipment is no longer in use.",
+    "onlyDrawn": "Only in the diagram, not recorded as equipment.",
+    "open": {
+      "equipment": "Open equipment",
+      "site": "Open site",
+      "network": "Open Network"
+    },
+    "kind": {
+      "equipment": "Equipment in SIMOLA",
+      "site": "Sensor site",
+      "aftn": "From the Network page",
+      "intranet": "From the Network page: the intranet server that is checked",
+      "free": "Only in the diagram"
+    },
+    "nameHere": "Name in the diagram",
+    "nameOwn": "Leave empty to use its name in SIMOLA.",
+    "addressAdmin": "Address, visible to Admins only",
+    "addressEmpty": "empty",
+    "addressWrong": "Only letters, digits, spaces and . : / , - _",
+    "picture": "Picture",
+    "connections": "Connections",
+    "connection": "Connection",
+    "connectTo": "Connect to",
+    "chooseItem": "Choose an item …",
+    "connect": "Connect",
+    "lineKind": "Kind of line",
+    "removeLink": "Delete connection",
+    "record": "Record as equipment",
+    "again": "Add a second end",
+    "againHint": "The same item stands in two places, such as both ends of a radio link",
+    "takeOut": "Take out of the diagram",
+    "area": "Area",
+    "areaName": "Name of the area",
+    "unnamedArea": "Unnamed area",
+    "noArea": "Outside any area",
+    "areaStays": "The items in it stay in the diagram.",
+    "removeArea": "Delete area",
+    "removeRunway": "Delete runway",
+    "runway": "Runway",
+    "left": "Left end",
+    "right": "Right end",
+    "tray": {
+      "title": "Not in the diagram yet",
+      "waiting": "Not in the diagram yet · {n}",
+      "empty": "Everything is in the diagram.",
+      "drag": "Drag it into the diagram.",
+      "back": "Equipment you take out comes back here; it is not deleted.",
+      "drawn": "Only for drawing",
+      "drawnNote": "For things that are not recorded as equipment. Shown with a dashed border.",
+      "public": "Visible to the public",
+      "publicNote": "Anyone can see the names of the items and areas, and the lines. Do not write an address or password in a name."
+    },
+    "palette": {
+      "hub": "Hub",
+      "camera": "Camera",
+      "radio": "Radio",
+      "pc": "PC",
+      "cloud": "Internet",
+      "box": "Other",
+      "area": "Area"
+    },
+    "new": {
+      "hub": "New hub",
+      "camera": "New camera",
+      "radio": "New radio",
+      "pc": "New PC",
+      "cloud": "Internet",
+      "box": "New item",
+      "area": "New area"
+    },
+    "icon": {
+      "server": "Server",
+      "pc": "PC",
+      "hub": "Hub",
+      "radio": "Radio",
+      "ap": "Radio link",
+      "camera": "Camera",
+      "cloud": "Internet",
+      "ups": "UPS",
+      "solar": "Solar panel",
+      "site": "Sensor site",
+      "sensor": "Sensor",
+      "aftn": "AFTN",
+      "box": "Other"
+    }
   }
 }

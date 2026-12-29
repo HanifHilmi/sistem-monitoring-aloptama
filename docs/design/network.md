@@ -1,8 +1,8 @@
 # SIMOLA design: network page
 
 **Status:** approved by the Product Owner on 2026-12-28, as drawn and with N1–N11, and built the same day (PRD v2.27,
-FR-NET-001 to 004, D:NET). Not on staging or production yet: each has its own approval. The questions in §6 are still
-open; until an intranet server is chosen, its part of the page says "not set up".
+FR-NET-001 to 004, D:NET). On staging and production since 2026-12-28. The intranet server was named on 2026-12-30
+(N12, PRD v2.33), which is not deployed yet; Q2 and Q3 in §6 are still open.
 **Source:** the Product Owner's request of 2026-12-28, quoted in §1. Facts in §2 come from read-only checks and one
 small speed measurement per line on the same day. Internal addresses are left out: this repository is public.
 
@@ -70,11 +70,12 @@ tried on both lines. Coolify's source shows that it accepts such a container; st
 | N4 | Which speed test service | **Cloudflare's.** It already carries SIMOLA's public site, so nobody new learns our address. M-Lab publishes the address of whoever tests. Ookla's terms for automatic use could not be confirmed |
 | N5 | AFTN's status | From the messages: **going out**, with the time of the last one, or **not going out**, by the rule that exists (two issued reports in a row not sent, FR-DSH-010). The AWOS alarm is shown beside it but never decides. AFTN can't be known every minute, only when a report was due |
 | N6 | Who sees the page | **Signed-in users only**, as with AFTN today. Weak spots of the station's network are not for the public |
-| N7 | Problems panel, signed-in only | LAN or intranet down for 3 minutes: Critical. WLAN down for 5 minutes: Major. AFTN keeps its present items. A slow line is shown on the page but raises nothing until there are a few weeks of measurements to set a limit from |
+| N7 | Problems panel, signed-in only | LAN down for 3 minutes, or two intranet checks in a row (N12): Critical. WLAN down for 5 minutes: Major. AFTN keeps its present items. A slow line is shown on the page but raises nothing until there are a few weeks of measurements to set a limit from |
 | N8 | SLA and OLA | **Not touched.** The page has its own figures: how much of the time each line was up |
 | N9 | Staging | Checks every minute like production, but its speed test is off after the trial, so the lines aren't tested twice |
 | N10 | History | Every minute and every speed test is kept |
 | N11 | Which line the LAN really uses | **The page notices a change.** With each check SIMOLA compares the LAN's public address with the one before and with the WLAN's. If the LAN leaves through another line, the page says so and since when; the internet still counts as up. The address itself is not shown |
+| N12 | The intranet server (2026-12-30) | **One server, one address, every 5 minutes, from production only.** The Product Owner named it and allowed that single address; the rest of its range stays off limits. A check stands for its 5 minutes, and two failed checks in a row are a problem. Staging has no intranet server and says so |
 
 **The page.** Three parts, one per network, each with its state now, since when, and the share of time up; a strip of
 the day's minutes per line; the delay; and the speed tests of the period as a chart per line. No plain tables
@@ -90,7 +91,9 @@ the day's minutes per line; the delay; and the speed tests of the period as a ch
 - **Passwords:** Coolify gives every container of an application all of its variables, passwords included (found while
   building). So the checker starts itself again with only the few settings it needs, before it opens any connection.
 - **Off-limits addresses:** every connection it makes goes through one function that refuses the ranges in
-  `SIMOLA_FORBIDDEN_NETS`. With an intranet server set but no such range, it doesn't start.
+  `SIMOLA_FORBIDDEN_NETS`. With an intranet server set but no such range, it doesn't start. `SIMOLA_NET_ALLOWED`
+  names the single addresses inside such a range that the intranet check may reach (N12): no range and no name, and only
+  on the port of that check.
 - **Public addresses** are never written down or logged. A line's address becomes a fingerprint, made with a secret that
   stays in the shared folder. The fingerprint is enough to tell "the same as before" from "another one".
 - **The price:** a container on the server's own network can reach everything the server can. The points above keep
@@ -114,7 +117,7 @@ the day's minutes per line; the delay; and the speed tests of the period as a ch
 
 ## 6. Questions only the Product Owner can answer
 
-- **Q1.** Which one or two servers on the BMKG intranet are always on and may be asked every minute?
+- **Q1.** Answered on 2026-12-30: see N12.
 - **Q2.** Does Indibiz or Astinet have a data limit or a fair-use rule that 50 GB a month would touch?
 - **Q3.** Does the LAN's public address match the one in the Astinet contract? That would confirm §2. And does the
   station's router keep Indibiz as a spare for the LAN?

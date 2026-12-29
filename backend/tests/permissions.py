@@ -129,6 +129,9 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("DELETE", "/api/v1/admin/equipment/{item}"): "admin",
     ("POST", "/api/v1/admin/equipment/{item}/parts"): "admin",
     ("DELETE", "/api/v1/admin/parts/{part_id}"): "admin",  # supporting equipment's only
+    # The drawing of the topology (FR-REG-010): the public's answer has names, areas and lines only
+    ("GET", "/api/v1/systems/{code}/topology"): "public",
+    ("PUT", "/api/v1/admin/topology"): "admin",
     # One sensor's own page: its parts and calibrations with their history
     ("GET", "/api/v1/systems/{code}/sites/{slug}/components/{component_type}"): "viewer",
     ("GET", "/api/v1/admin/alarm-names"): "admin",

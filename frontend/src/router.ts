@@ -42,6 +42,13 @@ export const router = createRouter({
       props: true,
       meta: { role: 'viewer' },
     },
+    // The drawing of its topology (FR-REG-010): everybody sees the names and lines, signed-in users the details.
+    {
+      path: '/systems/:code/topology',
+      name: 'topology',
+      component: () => import('@/views/TopologyView.vue'),
+      props: true,
+    },
     // Wall screen / TV: current month, no controls, larger type, refreshes itself.
     {
       path: '/systems/:code/data-quality',

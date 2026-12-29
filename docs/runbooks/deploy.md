@@ -64,6 +64,9 @@ For each of **simola-staging** (branch `staging`) and **simola-production** (bra
    - The network checks (H-7, [design](../design/network.md)): `SIMOLA_NET_LAN` and `SIMOLA_NET_WLAN` hold the names of
      the server's own connections (`ip -br link`); an empty one isn't checked. `SIMOLA_FORBIDDEN_NETS` holds the ranges
      the checks may never connect to; set it before `SIMOLA_NET_INTRANET`, or the container doesn't start.
+     `SIMOLA_NET_INTRANET` is `<address>:<port>` of the BMKG server, on production only; it is checked every 5 minutes.
+     When it lies in a range that is off limits, `SIMOLA_NET_ALLOWED` must hold that single address, and nothing else:
+     only an address the Product Owner allowed by name goes there. Staging leaves both empty.
      `SIMOLA_NET_SPEED=on` in production only (staging: just for a trial), or both lines are tested twice.
    - `SIMOLA_API_WORKERS` (default 2) sets the API's worker processes; give `SIMOLA_API_MEM` about 150 MB per process plus 100 MB (512m for 2). One process cannot meet NFR-PERF-001/002 under load.
    - Use different passwords per environment, generated with `openssl rand -hex 24` (hex only: `/`, `+` or `@` would break the database URL).

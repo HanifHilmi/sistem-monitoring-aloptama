@@ -2,6 +2,7 @@
 // is real: names, codes, models and numbers are made up.
 import type { ComponentRecord, Equipment, EquipmentDraft, Part, PartDraft } from '@/api/types'
 import { SERVER_PLACE } from '@/api/types'
+import { looksLikeAddress } from '@/utils/topology'
 import { SYSTEM } from './data'
 import * as digi from './digi'
 import * as rec from './records'
@@ -96,6 +97,11 @@ export const list = (system: string, now: number): Equipment[] =>
   current()
     .filter((e) => e.system === system)
     .map((e) => view(e, false, now))
+/** The same with their numbers, for the topology. */
+export const numbered = (system: string, now: number): (Equipment & { id: number })[] =>
+  current()
+    .filter((e) => e.system === system)
+    .map((e) => ({ ...view(e, false, now), id: e.id }))
 export function one(system: string, code: string, now: number): Equipment | null {
   const e = find(system, code)
   return e && view(e, true, now)
@@ -105,6 +111,7 @@ export function one(system: string, code: string, now: number): Equipment | null
 function check(system: string, d: EquipmentDraft, cdp: string | null): string | null {
   const sites = SYSTEMS.find((s) => s.code === system)?.sites ?? []
   if (!d.name?.trim()) return 'name_required'
+  if (looksLikeAddress(d.name)) return 'name_is_address'
   if (d.place !== SERVER_PLACE && !sites.some((s) => s.slug === d.place)) return 'place_required'
   if (d.in_service_from && d.in_service_to && d.in_service_from >= d.in_service_to) return 'invalid_period'
   if (cdp && d.in_service_to) return 'equipment_is_read'

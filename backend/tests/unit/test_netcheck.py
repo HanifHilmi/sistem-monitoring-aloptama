@@ -56,6 +56,19 @@ def test_an_intranet_server_that_is_refused(intranet: str, ranges: str, why: str
     assert intranet.split(":")[0] not in str(error.value)  # the message goes to the log: no address in it
 
 
+def test_one_server_in_a_range_that_is_off_limits_can_be_allowed() -> None:
+    env = {"SIMOLA_FORBIDDEN_NETS": OFF_LIMITS, "SIMOLA_NET_ALLOWED": "198.51.100.7"}
+    setup = nc.read_setup({**env, "SIMOLA_NET_INTRANET": "198.51.100.7:80"})
+    assert setup.intranet == setup.allowed == (("198.51.100.7", 80),)
+    with pytest.raises(nc.SetupError, match="off limits"):  # only the address that is named
+        nc.read_setup({**env, "SIMOLA_NET_INTRANET": "198.51.100.8:80"})
+    assert nc.read_setup(env).allowed == ()  # an exception by itself opens nothing
+    assert nc.read_setup({**env, "SIMOLA_NET_INTRANET": "192.0.2.10"}).allowed == ()
+    for bad in ("198.51.100.0/24", "server.example"):
+        with pytest.raises(nc.SetupError, match="single addresses"):
+            nc.read_setup({**env, "SIMOLA_NET_ALLOWED": bad})
+
+
 def test_a_connection_name_that_is_refused() -> None:
     with pytest.raises(nc.SetupError):
         nc.read_setup({"SIMOLA_NET_LAN": "lan0; reboot"})
@@ -111,6 +124,30 @@ def test_an_address_that_is_off_limits_is_never_contacted(monkeypatch: pytest.Mo
             nc.secure("lan0", "name.example", "198.51.100.7")
     finally:
         nc.keep_away_from(())
+
+
+def test_only_the_allowed_server_is_contacted_at_its_own_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    dialled: list[Any] = []
+
+    class Sock:
+        def __init__(self, *_: Any) -> None: ...
+        def setsockopt(self, *_: Any) -> None: ...
+        def settimeout(self, _: float) -> None: ...
+        def connect(self, server: Any) -> None:
+            dialled.append(server)
+
+        def close(self) -> None: ...
+
+    monkeypatch.setattr(nc.socket, "socket", Sock)
+    nc.keep_away_from((ipaddress.IPv4Network(OFF_LIMITS),), (("198.51.100.7", 80),))
+    try:
+        nc.dial("lan0", ("198.51.100.7", 80), 1.0)
+        for server in (("198.51.100.7", 443), ("198.51.100.8", 80)):
+            with pytest.raises(PermissionError):
+                nc.dial("lan0", server, 1.0)
+    finally:
+        nc.keep_away_from(())
+    assert dialled == [("198.51.100.7", 80)]
 
 
 @pytest.mark.parametrize(
@@ -309,9 +346,12 @@ def test_the_intranet(
     monkeypatch.setattr(nc, "check_internet", lambda *_: lan)
     monkeypatch.setattr(nc, "reach", lambda *_, **__: intranet_ms)
     setup = nc.Setup(lan="lan0", wlan="wlan0", intranet=(("192.0.2.10", 443),))
-    out = nc.check_minute(setup, SECRET)
+    due = datetime(2026, 12, 30, 8, 10, tzinfo=UTC)
+    out = nc.check_minute(setup, SECRET, due)
     assert (out["intranet"].up, out["intranet"].cause) == expected
-    assert set(nc.check_minute(nc.Setup(lan="lan0"), SECRET)) == {"lan"}  # no server set up: no result
+    assert set(nc.check_minute(nc.Setup(lan="lan0"), SECRET, due)) == {"lan"}  # no server set up: no result
+    asked = [m for m in range(60) if "intranet" in nc.check_minute(setup, SECRET, due.replace(minute=m))]
+    assert asked == list(range(0, 60, 5))  # BMKG's server is asked every five minutes, not every minute
 
 
 # ------------------------------------------------------------------------------------------ the speed test

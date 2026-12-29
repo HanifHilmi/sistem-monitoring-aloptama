@@ -73,6 +73,8 @@ def registry_view(system: System) -> dict[str, Any]:
         "aftn": system.aftn,
         # AWS Digi: no AWOS alarm or report logs (docs/design/aws-digi.md)
         "logs": system.logs,
+        # whether there is a drawing of its topology for everybody (FR-REG-010)
+        "topology": system.topology,
     }
 
 

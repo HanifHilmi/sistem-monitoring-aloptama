@@ -79,6 +79,8 @@ import type {
   TemporaryPassword,
   TraceEvent,
   UserRow,
+  Topology,
+  TopologyDraft,
 } from './types'
 
 /** RFC 9457 problem returned by the API; `code` is stable and translatable. */
@@ -320,6 +322,10 @@ export const api = {
       `/admin/equipment/${encodeURIComponent(item)}/parts?system=${encodeURIComponent(system)}`,
       draft,
     ),
+  // The drawing of a system's topology (FR-REG-010): the answer depends on who asks
+  topology: (code: string) => get<Topology>(`/systems/${encodeURIComponent(code)}/topology`),
+  saveTopology: (system: string, draft: TopologyDraft) =>
+    send<Topology>('PUT', `/admin/topology?system=${encodeURIComponent(system)}`, draft),
   componentRecord: (code: string, slug: string, type: string) =>
     get<ComponentRecord>(
       `/systems/${encodeURIComponent(code)}/sites/${encodeURIComponent(slug)}/components/${encodeURIComponent(type)}`,

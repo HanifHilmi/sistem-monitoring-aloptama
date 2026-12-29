@@ -52,6 +52,8 @@ export interface SystemInfo {
   aftn?: boolean
   /** false for a system without AWOS alarm and report logs (AWS Digi): no Reports or Alarms pages */
   logs?: boolean
+  /** whether an Admin has saved a drawing of its topology: the public's menu shows the page only then (FR-REG-010) */
+  topology?: boolean
 }
 
 export interface SystemSummary {
@@ -778,6 +780,108 @@ export type EquipmentDraft = Pick<
   Equipment,
   'code' | 'name' | 'place' | 'in_service_from' | 'in_service_to' | 'notes'
 >
+
+/** The drawing of a system's topology (FR-REG-010). The public's answer has names, areas and lines only; a Viewer's
+ * says what each thing is; an Admin's has the addresses as well. */
+export const TOPO_ICONS = [
+  'server',
+  'pc',
+  'hub',
+  'radio',
+  'ap',
+  'camera',
+  'cloud',
+  'ups',
+  'solar',
+  'site',
+  'sensor',
+  'aftn',
+  'box',
+] as const
+export type TopoIcon = (typeof TOPO_ICONS)[number]
+export const TOPO_LINES = ['cable', 'radio', 'wireless', 'power'] as const
+export type TopoLine = (typeof TOPO_LINES)[number]
+/** equipment and sites are SIMOLA's own, `aftn` and `intranet` come from the page Jaringan, `free` is only drawn */
+export type TopoKind = 'equipment' | 'site' | 'aftn' | 'intranet' | 'free'
+export interface TopoArea {
+  id: string
+  kind: 'area' | 'runway'
+  label: string | null
+  /** a runway's two ends */
+  left: string | null
+  right: string | null
+  x: number
+  y: number
+  w: number
+  h: number
+}
+export interface TopoEquipment {
+  id: number
+  code: string
+  name: string
+  place: string
+  place_name: string
+  cdp: string | null
+  in_service: boolean
+  /** how many parts are installed */
+  parts: number
+}
+export interface TopoNode {
+  id: string
+  name: string
+  icon: TopoIcon
+  /** its middle */
+  x: number
+  y: number
+  kind?: TopoKind
+  /** what SIMOLA calls it; null for a thing that is only drawn */
+  own_name?: string | null
+  site?: string | null
+  equipment?: TopoEquipment | null
+  address?: string | null
+}
+export interface TopoLink {
+  id: string
+  a: string
+  b: string
+  type: TopoLine
+}
+/** What could stand in the drawing and doesn't */
+export interface TopoWaiting {
+  kind: Exclude<TopoKind, 'free'>
+  name: string
+  icon: TopoIcon
+  site: string | null
+  equipment: TopoEquipment | null
+}
+export interface Topology {
+  system: string
+  /** false: nobody has saved a drawing: it is empty, and for signed-in users everything is in `tray` */
+  saved: boolean
+  areas: TopoArea[]
+  nodes: TopoNode[]
+  links: TopoLink[]
+  tray?: TopoWaiting[]
+  saved_at?: string | null
+  saved_by?: string | null
+  version?: number
+}
+export interface TopologyDraft {
+  version: number
+  areas: TopoArea[]
+  nodes: {
+    id: string
+    kind: TopoKind
+    equipment: number | null
+    site: string | null
+    name: string | null
+    icon: TopoIcon
+    x: number
+    y: number
+    address: string | null
+  }[]
+  links: TopoLink[]
+}
 
 /** Replace a part: the old one is removed on ``removed_on`` and ``part`` is installed in its place. */
 export interface PartReplacement {

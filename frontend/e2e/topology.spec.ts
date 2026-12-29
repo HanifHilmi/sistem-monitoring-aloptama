@@ -1,0 +1,256 @@
+// The topology of a system (FR-REG-010): who sees what, and an Admin arranging it by dragging. Sample data only: a saved
+// drawing must never reach a deployed site from a test run.
+import type { Locator, Page } from '@playwright/test'
+import { BOARD, expect, expectNoPageScroll, signIn, test } from './fixtures'
+
+test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: never saves a drawing on a deployed site')
+
+const PAGE = `${BOARD}/topology`
+const NONE = '/systems/WIDB-CAT1/topology'
+type T = (key: string) => string
+const node = (page: Page, name: string) =>
+  page.getByTestId('topology-node').filter({ has: page.getByText(name, { exact: true }) })
+const popup = (page: Page) => page.getByTestId('topology-popup')
+const lines = (page: Page) => page.getByTestId('topology-stage').locator('path.line')
+
+async function open(page: Page, t: T, who: string, path = PAGE) {
+  await page.goto(`/login?next=${path}`)
+  await signIn(page, t, who)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t('nav.topology'))
+}
+async function middle(of: Locator) {
+  const b = (await of.boundingBox())!
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
+}
+async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
+  const a = await middle(from)
+  await page.mouse.move(a.x, a.y)
+  await page.mouse.down()
+  await page.mouse.move((a.x + to.x) / 2, (a.y + to.y) / 2, { steps: 4 })
+  await page.mouse.move(to.x, to.y, { steps: 4 })
+  await page.mouse.up()
+}
+
+test.describe('Topology', () => {
+  test('the public sees names, areas and lines, and nothing else', async ({ page, t }) => {
+    await page.goto(PAGE)
+    await expect(page.getByTestId('topology-node')).toHaveCount(13)
+    await expect(lines(page)).toHaveCount(12)
+    const stage = page.getByTestId('topology-stage')
+    await expect(stage).toContainText('Server & Client')
+    // no status, no address, nothing that opens
+    await expect(stage.locator('.dot')).toHaveCount(0)
+    await expect(stage).not.toContainText(/192\.0\.2|valid/)
+    await expect(page.getByTestId('topology-node').locator('xpath=self::*[@tabindex]')).toHaveCount(0)
+    await node(page, 'Server 1').dispatchEvent('click')
+    await expect(popup(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: t('topology.arrange') })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: t('topology.showAddresses') })).toHaveCount(0)
+    await expectNoPageScroll(page)
+
+    // the same as a list, without links
+    await page.getByRole('button', { name: t('topology.asList') }).click()
+    const list = page.getByTestId('topology-list')
+    await expect(list).toContainText('Radio main')
+    await expect(list.getByRole('link')).toHaveCount(0)
+    await expectNoPageScroll(page)
+
+    // a system nobody has drawn yet says so
+    await page.goto(NONE)
+    await expect(page.getByTestId('topology-none')).toBeVisible()
+  })
+
+  test('a Viewer opens the details, without addresses', async ({ page, t }) => {
+    await open(page, t, 'siti')
+    const server = node(page, 'Server 1')
+    await expect(server.locator('.dot')).toHaveAttribute('data-tone', 'ok')
+    await server.press('Enter')
+    await expect(popup(page)).toContainText('Server 1')
+    await expect(popup(page).getByTestId('topology-status')).toContainText(t('topology.status.data'))
+    await expect(popup(page)).toContainText('Hub')
+    await expect(popup(page).getByTestId('topology-address')).toHaveCount(0)
+    await popup(page)
+      .getByRole('link', { name: t('topology.open.equipment') })
+      .click()
+    await expect(page).toHaveURL(new RegExp(`${BOARD}/equipment/SERVER-1$`))
+
+    // what SIMOLA doesn't read says so
+    await page.goto(PAGE)
+    await node(page, 'Hub').press('Enter')
+    await expect(popup(page).getByTestId('topology-status')).toHaveText(t('topology.notMonitored'))
+    await page.keyboard.press('Escape')
+    await expect(popup(page)).toHaveCount(0)
+    await expect(page.getByRole('button', { name: t('topology.arrange') })).toHaveCount(0)
+
+    // where nothing was drawn, signed-in users still find the equipment in the list
+    await page.goto(NONE)
+    await expect(page.getByTestId('topology-none')).toHaveText(t('topology.none'))
+    await page.getByRole('button', { name: t('topology.asList') }).click()
+    await expect(page.getByRole('link', { name: 'Solar power' })).toBeVisible()
+  })
+
+  test('on a phone the details come up from below and nothing can be moved', async ({
+    page,
+    t,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phones only')
+    await open(page, t, 'andi')
+    await expect(page.getByRole('button', { name: t('topology.arrange') })).toHaveCount(0)
+    await page.getByRole('button', { name: t('topology.fit') }).tap()
+    await node(page, 'Hub').tap()
+    const sheet = (await popup(page).boundingBox())!
+    expect(Math.round(sheet.y + sheet.height)).toBe(page.viewportSize()!.height)
+    expect(Math.round(sheet.width)).toBe(page.viewportSize()!.width)
+    await expectNoPageScroll(page)
+  })
+})
+
+test.describe('Arranging a topology', () => {
+  test.beforeEach(({ isMobile }) => test.skip(!!isMobile, 'arranging needs a wider screen'))
+
+  test('an Admin drags, connects, undoes and saves', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    const bar = page.getByTestId('topology-bar')
+    const save = bar.getByRole('button', { name: t('records.save') })
+    const undo = bar.getByRole('button', { name: t('topology.undo') })
+    await expect(save).toBeDisabled()
+    await expect(undo).toBeDisabled()
+
+    // a thing goes where it is let go
+    const hub = node(page, 'Hub')
+    const before = await middle(hub)
+    await drag(page, hub, { x: before.x + 60, y: before.y - 40 })
+    const after = await middle(hub)
+    expect(Math.abs(after.x - before.x - 60)).toBeLessThan(12)
+    expect(Math.abs(after.y - before.y + 40)).toBeLessThan(12)
+    await expect(popup(page)).toHaveCount(0)
+
+    // from the tray into the drawing, and connected with a power line
+    const chip = page.getByTestId('topology-chip').filter({ hasText: 'UPS' })
+    const client = await middle(node(page, 'Client'))
+    await drag(page, chip, { x: client.x - 120, y: client.y - 60 })
+    await expect(node(page, 'UPS')).toBeVisible()
+    await expect(chip).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await popup(page)
+      .getByRole('button', { name: t('common.close') })
+      .click()
+    await bar.getByRole('button', { name: t('topology.line.power') }).click()
+    await node(page, 'UPS').hover()
+    await drag(page, node(page, 'UPS').locator('.port'), await middle(node(page, 'Server 1')))
+    await expect(lines(page)).toHaveCount(13)
+    await expect(page.getByTestId('topology-stage').locator('path.line.power')).toHaveCount(1)
+
+    // Ctrl+Z takes back the line, and only the line
+    await page.keyboard.press('Control+z')
+    await expect(lines(page)).toHaveCount(12)
+    await expect(node(page, 'UPS')).toBeVisible()
+
+    // the same without a pointer: the item's own list, arrows and Delete
+    await node(page, 'UPS').press('Enter')
+    await popup(page).getByLabel(t('topology.connectTo')).selectOption({ label: 'Server 1' })
+    await popup(page)
+      .getByRole('button', { name: t('topology.connect'), exact: true })
+      .click()
+    await expect(lines(page)).toHaveCount(13)
+    const x = (await middle(node(page, 'Radio A'))).x
+    await node(page, 'Radio A').press('ArrowRight')
+    await expect.poll(async () => (await middle(node(page, 'Radio A'))).x).toBeGreaterThan(x)
+    await node(page, 'AFTN').press('Delete')
+    await expect(node(page, 'AFTN')).toHaveCount(0)
+    await expect(page.getByTestId('topology-chip').filter({ hasText: 'AFTN' })).toBeVisible()
+
+    await save.click()
+    await expect(page.getByText(t('topology.saved'))).toBeVisible()
+    await page.reload()
+    await expect(node(page, 'UPS')).toBeVisible()
+    await expect(node(page, 'AFTN')).toHaveCount(0)
+  })
+
+  test('an area moves with what stands in it', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    const label = page.getByRole('button', { name: 'Tower', exact: true })
+    const [from, inside, outside] = [
+      await middle(label),
+      await middle(node(page, 'AFTN')),
+      await middle(node(page, 'Hub')),
+    ]
+    await drag(page, label, { x: from.x - 30, y: from.y + 20 })
+    expect((await middle(node(page, 'AFTN'))).x).toBeLessThan(inside.x - 15)
+    expect((await middle(node(page, 'Hub'))).x).toBeCloseTo(outside.x, 0)
+  })
+
+  test('addresses are for Admins, and never part of a name', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.showAddresses') }).click()
+    await expect(node(page, 'Server 1')).toContainText('192.0.2.10')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    await node(page, 'Hub').press('Enter')
+    const name = popup(page).getByLabel(t('topology.nameHere'))
+    await name.fill('Hub 192.0.2.5')
+    await expect(popup(page).getByRole('alert')).toHaveText(t('records.error.name_is_address'))
+    await name.blur()
+    await expect(node(page, 'Hub')).toBeVisible() // not taken over
+    await name.fill('Hub tower')
+    await popup(page).getByLabel(t('topology.addressAdmin')).fill('192.0.2.5')
+    await popup(page).getByLabel(t('topology.addressAdmin')).blur()
+    await expect(node(page, 'Hub tower')).toContainText('192.0.2.5')
+  })
+
+  test('nothing is lost: another Admin was faster, or the changes are thrown away', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    const bar = page.getByTestId('topology-bar')
+    await node(page, 'Hub').press('Delete')
+    await page.evaluate(() => localStorage.setItem('simola-sample-topology-changed', '1'))
+    await bar.getByRole('button', { name: t('records.save') }).click()
+    const problem = page.getByTestId('topology-problem')
+    await expect(problem).toContainText('budi')
+    await expect(node(page, 'Hub')).toHaveCount(0) // still mine on the screen
+    await problem.getByRole('button', { name: t('topology.keepMine') }).click()
+    await expect(page.getByText(t('topology.saved'))).toBeVisible()
+    await expect(node(page, 'Hub')).toHaveCount(0)
+
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    await node(page, 'Client').press('Delete')
+    await bar.getByRole('button', { name: t('flags.form.cancel') }).click()
+    await bar.getByRole('button', { name: t('topology.throwYes') }).click()
+    await expect(node(page, 'Client')).toBeVisible()
+  })
+
+  test('a first drawing is saved for everybody, with something recorded as equipment on the way', async ({
+    page,
+    t,
+  }) => {
+    await open(page, t, 'andi', NONE)
+    await expect(page.getByTestId('topology-none')).toHaveText(t('topology.blank'))
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    // a blank sheet: everything waits on the left, and there is nothing to save yet
+    await expect(node(page, 'Solar power')).toHaveCount(0)
+    await expect(page.getByTestId('topology-chip').filter({ hasText: 'Solar power' })).toBeVisible()
+    await expect(page.getByText(t('topology.dropHere'))).toBeVisible()
+    await expect(
+      page.getByTestId('topology-bar').getByRole('button', { name: t('records.save') }),
+    ).toBeDisabled()
+    await page.locator('[data-palette=radio]').press('Enter')
+    await popup(page).getByLabel(t('topology.nameHere')).fill('Radio 7')
+    await popup(page)
+      .getByRole('button', { name: t('topology.record') })
+      .click()
+    const form = page.getByTestId('equipment-form')
+    await expect(form.getByLabel(t('equipment.code'), { exact: true })).toHaveValue('RADIO-7')
+    await form.getByRole('button', { name: t('equipment.server') }).click()
+    await form.getByRole('button', { name: t('records.save') }).click()
+    await expect(form).toHaveCount(0)
+    await expect(popup(page)).toContainText(t('topology.kind.equipment'))
+    await page
+      .getByTestId('topology-bar')
+      .getByRole('button', { name: t('records.save') })
+      .click()
+    await expect(page.getByText(t('topology.saved'))).toBeVisible()
+    await expect(node(page, 'Radio 7')).not.toHaveClass(/drawn/)
+  })
+})

@@ -53,5 +53,10 @@ export const useDisplayStore = defineStore('display', () => {
     }
   }
 
-  return { thresholds, systems, registry, loadSettings, loadRegistry, system }
+  /** A drawing of a system's topology was saved just now: the menu needn't wait for the next visit. */
+  function hasTopology(code: string, topology: boolean) {
+    registry.value = registry.value?.map((s) => (s.code === code ? { ...s, topology } : s)) ?? null
+  }
+
+  return { thresholds, systems, registry, loadSettings, loadRegistry, system, hasTopology }
 })

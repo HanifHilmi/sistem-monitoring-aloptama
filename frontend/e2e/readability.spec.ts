@@ -4,7 +4,14 @@ import type { Page } from '@playwright/test'
 import { BOARD, expect, expectNoPageScroll, matrix, signIn, site, test } from './fixtures'
 
 const DIGI = '/systems/DIGI-AWS'
-const PUBLIC = ['/', `${BOARD}?p=month:2026-10-01`, `${BOARD}?p=year:2026-01-01`, DIGI, site('04')]
+const PUBLIC = [
+  '/',
+  `${BOARD}?p=month:2026-10-01`,
+  `${BOARD}?p=year:2026-01-01`,
+  DIGI,
+  site('04'),
+  `${BOARD}/topology`,
+]
 const SIGNED_IN = [
   // with the picture of the system's own web page (FR-PIC-003)
   BOARD,
@@ -20,6 +27,9 @@ const SIGNED_IN = [
   // one sensor, and one piece of supporting equipment (FR-REG-009)
   `${site('04')}/components/ATRH`,
   `${BOARD}/equipment/UPS`,
+  // the drawing of its topology, and the same as a list (FR-REG-010)
+  `${BOARD}/topology`,
+  `${BOARD}/topology?view=list`,
 ]
 const ADMIN = [
   '/',

@@ -48,9 +48,17 @@ def test_a_period_is_cut_into_whole_parts(period: network.Period) -> None:
 
 def test_the_state_of_a_line() -> None:
     assert network._state(None, NOW) == "none"
-    assert network._state(Row(time=at(8, 11), up=True), NOW) == "up"
-    assert network._state(Row(time=at(8, 9), up=False), NOW) == "down"
-    assert network._state(Row(time=at(8, 7), up=True), NOW) == "unknown"  # up then, but nobody knows now
+
+    def state(line: str, minute: int, up: bool = True) -> str:
+        return network._state(Row(line=line, time=at(8, minute), up=up), NOW)
+
+    assert (state("lan", 11), state("lan", 9, up=False)) == ("up", "down")
+    assert state("lan", 7) == "unknown"  # up then, but nobody knows now
+    assert (state("intranet", 5), state("intranet", 5, up=False)) == (
+        "up",
+        "down",
+    )  # checked every five minutes
+    assert network._state(Row(line="intranet", time=at(8, 0), up=True), NOW) == "unknown"
 
 
 def test_what_is_not_up_in_a_line_s_strip() -> None:
@@ -66,6 +74,26 @@ def test_what_is_not_up_in_a_line_s_strip() -> None:
         ("off", at(7, 58), at(8, 0)),
     ]
     assert network.runs(start, end, start, at(7, 59), [], []) == []
+
+
+def test_a_check_every_five_minutes_leaves_no_holes() -> None:
+    five = network.STEP["intranet"]
+    start, end = at(6, 2), at(8, 2)  # the first check in the period is at 06:05
+    assert network.runs(start, end, at(6, 5), at(8, 0), [], [], five) == []
+    down = [Row(first=at(7, 55), last=at(8, 0), cause="server")]
+    out = network.runs(start, end, at(6, 10), at(8, 0), [Row(before=at(7, 0), time=at(7, 10))], down, five)
+    assert [(r["kind"], r["from"], r["to"]) for r in out] == [
+        ("off", at(6, 2), at(6, 10)),
+        ("off", at(7, 5), at(7, 10)),
+        ("down", at(7, 55), at(8, 2)),  # not beyond the period
+    ]
+
+
+def test_how_often_the_intranet_is_checked_is_the_same_everywhere() -> None:
+    from simola import netcheck
+
+    assert network.STEP["intranet"] == timedelta(minutes=netcheck.INTRANET_EVERY)
+    assert f"INTERVAL '{netcheck.INTRANET_EVERY} minutes'" in network.STEP_SQL
 
 
 # ------------------------------------------------------------------------------------------ the line a line uses

@@ -1,7 +1,8 @@
 """The station's supporting equipment: servers, computers, links and power (FR-REG-008, D:EQUIP).
 
 It is a list of its own beside the registry. Nothing here is ever counted: the figures, laik operasi and the Problems
-panel read components only. Each piece has part records like a sensor's (``simola.records``). Signed-in users only.
+panel read components only. Each piece has part records like a sensor's (``simola.records``). Signed-in users only,
+except for the name of what an Admin put in the drawing of the topology (``simola.topology``).
 
 Everything about it can be corrected, its code too, and it can be deleted. Links with an earlier code keep working; other
 applications go by the id, which never changes.
@@ -25,6 +26,14 @@ SERVER = "server"  # the place of what stands at no site
 SERVER_NAME = "Server & Client"
 CODE = re.compile(r"[A-Z0-9]+(-[A-Z0-9]+)*")
 MAX_CODE = 20
+# A network address in a name: names can be public, in the drawing of the topology (FR-REG-010).
+ADDRESS = re.compile(
+    r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\d)"  # a whole one
+    r"|(?<![\d.])(?:10\.\d{1,3}|192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}(?!\d)"  # the start of a private one
+    r"|(?<![0-9a-f])(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}(?![0-9a-f])"  # of a network card
+    r"|\w+://",
+    re.IGNORECASE,
+)
 # What an Admin can change, besides the code. Which computer SIMOLA reads from comes with the import.
 FIELDS = ("name", "place", "in_service_from", "in_service_to", "notes")
 
@@ -42,6 +51,15 @@ class Equipment:
     in_service_to: datetime | None
     notes: str | None
     former_codes: tuple[str, ...] = ()
+
+
+def looks_like_address(name: str) -> bool:
+    return ADDRESS.search(name) is not None
+
+
+def public_name(name: str) -> str:
+    """The name without an address that got into it before such names were refused."""
+    return ADDRESS.sub("…", name)
 
 
 def where(system: System, item: Equipment) -> str:
@@ -79,6 +97,8 @@ def check_fields(system: System, d: dict[str, Any], *, cdp: str | None) -> None:
     """The fields of ``FIELDS`` as they would be saved."""
     if not d["name"]:
         raise records.RecordError("name_required")
+    if looks_like_address(d["name"]):
+        raise records.RecordError("name_is_address")
     if d["place"] != SERVER and system.site_by_slug(d["place"] or "") is None:
         raise records.RecordError("place_required")
     start, end = d["in_service_from"], d["in_service_to"]

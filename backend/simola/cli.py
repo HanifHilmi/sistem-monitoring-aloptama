@@ -12,6 +12,7 @@ simola create-admin --username <name> --reset          # new password for an Adm
 simola propose-rules [--refresh]                       # proposed validity rules from the history, all off
 simola import-records <file.json|-> --actor <name> [--dry-run]   # sensor records and calibrations, audited
 simola import-equipment <file.json|-> --actor <name> [--dry-run] # supporting equipment, audited
+simola import-topology <file.json|-> --actor <name> [--replace] [--dry-run]   # a system's drawing, audited
 simola import-rules <file.json|-> --actor <name> [--dry-run]     # agreed validity rules, all off, audited
 simola dev-reset                                       # development only
 """
@@ -446,6 +447,36 @@ async def _cmd_import_equipment(a: argparse.Namespace) -> int:
         await engine.dispose()
 
 
+async def _cmd_import_topology(a: argparse.Namespace) -> int:
+    """The drawing of a system's topology from a private JSON file (see simola/topology_import.py), audited under
+    --actor. With --dry-run everything is checked, then rolled back."""
+    from simola.records_import import ImportRefused
+    from simola.registry import load_systems
+    from simola.topology_import import TopologyDoc, run_import
+
+    doc = await _import_doc(a, TopologyDoc)
+    if doc is None:
+        return 2
+    actor = a.actor.strip()
+    engine = make_engine(get_settings().database_url, pool_size=1, application_name="simola-cli")
+    try:
+        async with engine.connect() as conn:
+            trans = await conn.begin()
+            try:
+                result = await run_import(conn, await load_systems(conn), doc, actor=actor, replace=a.replace)
+            except ImportRefused as exc:
+                await trans.rollback()
+                return _refused(exc.problems)
+            if a.dry_run:
+                await trans.rollback()
+            else:
+                await trans.commit()
+        print(json.dumps({"system": doc.system, **result, "dry_run": a.dry_run, "actor": actor}))
+        return 0
+    finally:
+        await engine.dispose()
+
+
 async def _cmd_dev_reset(_a: argparse.Namespace) -> int:
     settings = get_settings()
     if settings.environment != "development":
@@ -512,6 +543,13 @@ def build_parser() -> argparse.ArgumentParser:
     ie.add_argument("file", help="the JSON file, or - for standard input; each entry names its system")
     ie.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
     ie.add_argument("--dry-run", action="store_true", help="check and count, then roll back")
+    it = sub.add_parser(
+        "import-topology", help="the drawing of a system's topology from a private JSON file, audited"
+    )
+    it.add_argument("file", help="the JSON file, or - for standard input; it names its own system")
+    it.add_argument("--actor", required=True, help="the name the audit log shows for the save")
+    it.add_argument("--replace", action="store_true", help="put it in the place of the saved drawing")
+    it.add_argument("--dry-run", action="store_true", help="check, then roll back")
     iu = sub.add_parser("import-rules", help="agreed validity rules from a JSON file, all off, audited")
     iu.add_argument("file", help="the JSON file, or - for standard input; it names its own system")
     iu.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
@@ -532,6 +570,7 @@ COMMANDS = {
     "propose-rules": _cmd_propose_rules,
     "import-records": _cmd_import_records,
     "import-equipment": _cmd_import_equipment,
+    "import-topology": _cmd_import_topology,
     "import-rules": _cmd_import_rules,
     "dev-reset": _cmd_dev_reset,
 }

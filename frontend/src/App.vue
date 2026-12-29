@@ -14,7 +14,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM, useLiveStore } from '@/stores/live'
 import { useAdminStore } from '@/stores/admin'
-import { boardPath, sitePath } from '@/utils/paths'
+import { boardPath, sitePath, topologyPath } from '@/utils/paths'
 import { shortName, upcoming as stillToCome } from '@/utils/systems'
 import { applyTheme, savedTheme, type ThemeChoice } from '@/utils/theme'
 
@@ -72,6 +72,8 @@ const menus = computed(() =>
     items: [
       { to: boardPath(s.code), label: t('nav.system'), exact: true },
       ...s.sites.map((x) => ({ to: sitePath(s.code, x.slug), label: x.name[lc.value] })),
+      // Its topology (FR-REG-010): the public has something to see only once an Admin has saved a drawing.
+      ...(auth.canView || s.topology ? [{ to: topologyPath(s.code), label: t('nav.topology') }] : []),
       // METAR, MET REPORT and TAF are for signed-in users (D:RPT); an AWS has no AWOS report or alarm logs (AWS Digi)
       ...(auth.canView && s.logs !== false
         ? [{ to: `/systems/${s.code}/reports`, label: t('nav.reports') }]

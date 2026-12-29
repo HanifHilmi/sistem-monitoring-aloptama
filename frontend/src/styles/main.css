@@ -290,3 +290,31 @@
     grid-template-columns: 8.5rem repeat(var(--n), minmax(0.5rem, 1fr)) 3.6rem 5.6rem;
   }
 }
+
+/* The lines of a topology, in the drawing and in its key (FR-REG-010). Each kind has its own dashes, not only its own
+   colour. */
+path.line {
+  fill: none;
+  stroke: var(--s-ink-3);
+  stroke-width: 2;
+}
+path.line.radio {
+  stroke: var(--s-accent);
+  stroke-dasharray: 12 5 2 5;
+}
+path.line.wireless {
+  stroke: var(--s-accent);
+  stroke-dasharray: 2 6;
+  stroke-linecap: round;
+  stroke-width: 3;
+}
+path.line.power {
+  stroke: var(--s-warn-text);
+  stroke-dasharray: 7 4;
+}
+path.line.silent {
+  stroke: var(--s-bad);
+}
+path.line.chosen {
+  stroke-width: 4;
+}

@@ -1,0 +1,38 @@
+# SIMOLA design: topology of a system
+
+**Status:** approved by the Product Owner on 2026-12-30 from a working mockup, and built the same day (PRD v2.33,
+FR-REG-010, D:TOPO). Asked on 2026-12-29, instead of a plain list of the supporting equipment in the system's menu. Not on
+staging or production yet: each has its own approval.
+
+## 1. Why
+
+The supporting equipment (`equipment.md`) can only be found under *Admin*. An Admin looks for it in the system's own menu,
+and a Viewer has no list at all. A diagram also shows what a list can't: what hangs on what.
+
+## 2. Decisions (D:TOPO)
+
+| | Topic | Decision |
+|---|---|---|
+| T1 | Where | *Topologi* in each system's menu, after its sites. Everybody sees the saved drawing (PO, 2026-12-29): names, areas and lines. The public gets **no address, no details and no status**, and nothing opens. A Viewer opens the details, without addresses |
+| T2 | What stands in it | Three kinds of things: the system's **supporting equipment** (opens its page), what SIMOLA **measures** (a site with its sensors, AFTN), and things that are **only in the drawing**, such as a hub or a camera, with a dashed border. One item can stand in more than one place under its own label, such as a radio link with an end at Stamet and one at ATC. Areas group them. The runway is a plain strip: the sites stand beside it, never on it. Lines are a cable, a data radio, a wireless link or power |
+| T3 | Status | A dot only where SIMOLA has data: the computers it reads, the sites, AFTN. Everything else has no dot, which means *not monitored*, never *normal*. When a site's data stops, its path turns red up to the receiver, and the text says that the cause can't be told from here. SIMOLA asks nothing on the AWOS network for this: no ping and no program. The BMKG intranet stands in the drawing too; its server has a dot where the *Jaringan* page checks it (`network.md`, N12), and the drawing itself never connects to anything |
+| T4 | Changing it | Admins only: drag, connect, group, take out, undo. Nothing is saved before *Simpan*. Equipment taken out goes back to the tray and is never deleted. Every save is audited; when somebody else saved meanwhile, the later one is told instead of overwriting |
+| T5 | Addresses | Typed by an Admin while editing, hidden until *Tampilkan alamat*, and shown to Admins only (PO, 2026-12-29). The server leaves them out of every other answer instead of the page hiding them. A name that looks like an address is refused, because names are public. Not in the audit log's text, not for other applications, never in this repository |
+| T6 | The first drawing | **A blank sheet** (PO, 2026-12-30): an Admin begins with an empty diagram, and everything the system has waits in the tray. Nothing is arranged automatically. Until a drawing is saved, signed-in users find the equipment in the list, and **the public sees nothing**: no name becomes public by itself. A system whose topology exists on paper is prepared from it as a private file (`simola import-topology`), and an Admin corrects it |
+| T7 | A list too | *Diagram* and *Daftar* are two views of the same page. The list goes by area, names what each thing is connected to, and serves phones, screen readers and whoever searches a name |
+| T8 | Phone and keyboard | On a phone: looking, moving and zooming, without editing. By keyboard: Tab, Enter, arrow keys, Delete and Ctrl+Z; a line is made in the thing's own form (*Sambungkan ke*). Ctrl and the wheel zooms; the wheel alone scrolls the page |
+| T9 | Counted | Nothing. No figure, no laik operasi, no problem and no other application's answer changes |
+
+## 3. Storage
+
+One row per system: the drawing as JSON (areas, things, lines, positions), its version, who saved it and when. Equipment
+and sites are named by their id, so a new name or code shows at once, and deleted equipment leaves the drawing. The server
+checks sizes, kinds and ids before it saves. No new package: the mockup shows that the browser's own means are enough.
+
+## 4. Checks before release
+
+- A visitor's answer holds names, pictures, places on the page and lines, and nothing else: no address, status, code or part, also not of things still waiting in the tray. A Viewer's answer has no address. Neither can save.
+- Two Admins at once: the later save is refused with a message, and nothing is lost on the screen.
+- Deleting or ending equipment leaves a drawing that still opens.
+- KPI answers, laik operasi and the answers for other applications equal those from before.
+- Keyboard, screen reader names, both themes, both languages, and 200 % text (`readability.md`).

@@ -6,11 +6,16 @@ import { SERVER_PLACE, type Equipment, type EquipmentDraft } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { suggestCode } from '@/utils/parts'
+import { looksLikeAddress } from '@/utils/topology'
 import DeleteRecord from './DeleteRecord.vue'
 
 // Adds supporting equipment, changes everything about it, or deletes it (FR-REG-008). A computer SIMOLA reads from can't
 // be ended or deleted here.
-const props = defineProps<{ system: string; value?: Equipment }>()
+const props = defineProps<{
+  system: string
+  value?: Equipment
+  /** a new one's name to begin with */ suggested?: string
+}>()
 const emit = defineEmits<{ done: [saved: Equipment]; deleted: []; cancel: [] }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
@@ -25,9 +30,9 @@ void useDisplayStore()
 const toInput = (iso: string | null | undefined) => (iso ? iso.slice(0, 16) : '')
 const fromInput = (v: string) => (v ? `${v}:00Z` : null)
 const form = reactive({
-  name: props.value?.name ?? '',
+  name: props.value?.name ?? props.suggested ?? '',
   place: props.value?.place ?? SERVER_PLACE,
-  code: props.value?.code ?? '',
+  code: props.value?.code ?? (props.suggested ? suggestCode(props.suggested) : ''),
   from: toInput(props.value?.in_service_from),
   to: toInput(props.value?.in_service_to),
   notes: props.value?.notes ?? '',
@@ -47,6 +52,7 @@ function typeCode(e: Event) {
 
 const issue = computed(() => {
   if (!form.name.trim()) return 'name_required'
+  if (looksLikeAddress(form.name)) return 'name_is_address'
   if (!form.code) return 'code_required'
   if (!/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(form.code)) return 'invalid_code'
   if (form.from && form.to && form.from >= form.to) return 'invalid_period'

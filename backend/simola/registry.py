@@ -85,6 +85,8 @@ class System:
     source: str = "share"
     # Whether the AFTN check applies (WIDB doesn't use AFTN, D:WIDB-T2).
     aftn: bool = True
+    # Whether an Admin has saved a drawing of its topology (FR-REG-010): the public's menu shows the page only then.
+    topology: bool = False
 
     @property
     def fetched(self) -> bool:
@@ -125,7 +127,9 @@ async def load_systems(conn: AsyncConnection) -> list[System]:
                 text(
                     """
         SELECT s.id, s.code, s.type_code, t.kpi_profile, s.name_en, s.name_id, s.icao, s.coverage_start,
-               s.source, s.aftn
+               s.source, s.aftn, EXISTS (
+                   SELECT 1 FROM topology d WHERE d.system_id = s.id AND d.drawing->'nodes' <> '[]'::jsonb
+               ) AS topology
         FROM system s JOIN system_type t ON t.code = s.type_code ORDER BY s.sort, s.id
         """
                 )
@@ -245,6 +249,7 @@ async def load_systems(conn: AsyncConnection) -> list[System]:
                 fields,
                 sy["source"],
                 sy["aftn"],
+                sy["topology"],
             )
         )
     return out

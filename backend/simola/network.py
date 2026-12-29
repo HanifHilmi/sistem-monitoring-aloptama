@@ -7,6 +7,9 @@ interruption. These figures are no part of SLA or OLA [D:NET].
 A public address is known only as a fingerprint (FR-NET-003). The LAN's usual one is the one seen most in the last 30
 days. The WLAN's changes by itself, as an ordinary connection's does, so for it only "it leaves through the LAN's line"
 is told.
+
+The intranet is checked every five minutes (N12). A check stands for the time until the next one is due, so its figures
+are in minutes like the others'.
 """
 
 from __future__ import annotations
@@ -25,14 +28,17 @@ from simola.registry import System
 
 LINES = ("lan", "wlan", "intranet")
 INTERNET = ("lan", "wlan")
+# How often a line is checked: ``netcheck.INTRANET_EVERY`` for the intranet. STEP_SQL says the same for ``line``.
+STEP = {"lan": MINUTE, "wlan": MINUTE, "intranet": 5 * MINUTE}
+STEP_SQL = "CASE WHEN line = 'intranet' THEN INTERVAL '5 minutes' ELSE INTERVAL '1 minute' END"
 FRESH = timedelta(minutes=3)  # a newest check older than this: not measured now
 USUAL_DAYS = 7
-USUAL_MIN_CHECKS = 360  # six hours; a range from less says nothing
+USUAL_MIN = timedelta(hours=6)  # a range from less says nothing
 EXIT_DAYS = 30
 LOOK_BACK = timedelta(days=366)  # how far back the start of the present state is looked for
 MAX_EVENTS = 100
-# N7: this many checked minutes in a row down before it is a problem
-PROBLEM_AFTER = {"lan": 3, "intranet": 3, "wlan": 5}
+# N7: this many checks in a row down before it is a problem. For the intranet two, five minutes apart (N12)
+PROBLEM_AFTER = {"lan": 3, "intranet": 2, "wlan": 5}
 SEVERITY = {"lan": "critical", "intranet": "critical", "wlan": "major"}
 AFTN_ALARM = "AFTNSocketFailedPortConnectionWarning"
 AFTN_SILENT = timedelta(
@@ -93,7 +99,7 @@ async def _present(conn: AsyncConnection, now: datetime) -> dict[str, Any]:
 def _state(row: Any, now: datetime) -> str:
     if row is None:
         return "none"
-    if now - row.time > FRESH + MINUTE:
+    if now - row.time > FRESH + STEP[row.line]:
         return "unknown"
     return "up" if row.up else "down"
 
@@ -104,23 +110,23 @@ TOTALS = sql("""
            count(*) AS measured, count(*) FILTER (WHERE up) AS up, min(time) AS first, max(time) AS last
     FROM network_minute WHERE time >= :a AND time < :b GROUP BY 1, 2 ORDER BY 1, 2
 """)
-OUTAGES = sql("""
+OUTAGES = sql(f"""
     SELECT line, min(time) AS first, max(time) AS last, count(*) AS minutes,
            mode() WITHIN GROUP (ORDER BY cause) AS cause
     FROM (
         SELECT line, time, cause,
-               time - row_number() OVER (PARTITION BY line ORDER BY time) * INTERVAL '1 minute' AS run
+               time - row_number() OVER (PARTITION BY line ORDER BY time) * {STEP_SQL} AS run
         FROM network_minute WHERE time >= :a AND time < :b AND NOT up
     ) d GROUP BY line, run ORDER BY first
 """)
-# Minutes without a check between two that have one: per line, and for all lines together (line NULL).
-GAPS = sql("""
+# Time without a check between two that have one: per line, and for all lines together (line NULL).
+GAPS = sql(f"""
     WITH m AS (SELECT line, time FROM network_minute WHERE time >= :a AND time < :b)
     SELECT line, before, time FROM (
         SELECT line, time, lag(time) OVER (PARTITION BY line ORDER BY time) AS before FROM m
         UNION ALL
         SELECT NULL, time, lag(time) OVER (ORDER BY time) FROM (SELECT DISTINCT time FROM m) t
-    ) g WHERE time - before > INTERVAL '1 minute' ORDER BY time
+    ) g WHERE time - before > {STEP_SQL} ORDER BY time
 """)
 DELAYS = sql("""
     SELECT line,
@@ -157,14 +163,16 @@ def runs(
     last: datetime,
     gaps: Iterable[Any],
     outages: Iterable[Any],
+    step: timedelta = MINUTE,
 ) -> list[dict[str, Any]]:
-    """What isn't "up" in a line's strip of minutes: its interruptions and the minutes that weren't measured."""
-    out = [_iso_run("down", o.first, o.last + MINUTE, o.cause) for o in outages]
-    out += [_iso_run("off", g.before + MINUTE, g.time) for g in gaps]
-    if first > start:
+    """What isn't "up" in a line's strip of minutes: its interruptions and the time that wasn't measured. A check stands
+    for ``step`` from its own minute on, but never beyond the period."""
+    out = [_iso_run("down", o.first, min(o.last + step, end), o.cause) for o in outages]
+    out += [_iso_run("off", g.before + step, g.time) for g in gaps]
+    if first - start >= step:
         out.append(_iso_run("off", start, first))
-    if last + MINUTE < end:
-        out.append(_iso_run("off", last + MINUTE, end))
+    if last + step < end:
+        out.append(_iso_run("off", last + step, end))
     return sorted(out, key=lambda r: r["from"])
 
 
@@ -319,7 +327,7 @@ async def view(
     usual = {
         r.line: r.ms
         for r in await conn.execute(USUAL, {"a": end - USUAL_DAYS * DAY, "b": end})
-        if r.n >= USUAL_MIN_CHECKS
+        if r.n * STEP[r.line] >= USUAL_MIN
     }
     speeds = {
         (r.line, r.slot): r for r in await conn.execute(SPEEDS, {**at, "w": shape.speed.total_seconds()})
@@ -369,21 +377,24 @@ async def view(
         }
 
     def line_view(line: str) -> dict[str, Any]:
-        row, mine = present.get(line), totals.get(line, [])
+        row, mine, step = present.get(line), totals.get(line, []), STEP[line]
+        each = step // MINUTE
         state = _state(row, now)
         out: dict[str, Any] = {
             "line": line,
             "state": state,
             # While it isn't measured: since the first minute without a check.
-            "since": None if row is None else row.time + MINUTE if state == "unknown" else row.since,
+            "since": None if row is None else row.time + step if state == "unknown" else row.since,
             "since_exact": row is not None and (state == "unknown" or row.turned),
             "cause": row.cause if row is not None and state == "down" else None,
             "delay_ms": _ms(row.delay_ms) if row is not None and state == "up" else None,
             "usual_ms": [_ms(x) for x in usual[line]] if line in usual else None,
             "names_ok": row.names_ok if row is not None and state == "up" else None,
-            "measured": sum(r.measured for r in mine),
-            "up": sum(r.up for r in mine),
-            "runs": runs(start, end, mine[0].first, mine[-1].last, gaps.get(line, []), outages.get(line, []))
+            "measured": sum(r.measured for r in mine) * each,
+            "up": sum(r.up for r in mine) * each,
+            "runs": runs(
+                start, end, mine[0].first, mine[-1].last, gaps.get(line, []), outages.get(line, []), step
+            )
             if mine
             else [_iso_run("off", start, end)],
             "delays": [_ms(delays.get((line, i))) for i in range(-(-(end - start) // shape.delay))],
@@ -395,8 +406,8 @@ async def view(
             out["days"] = [
                 {
                     "day": (start + i * DAY).date(),
-                    "measured": by_day[i].measured if i in by_day else 0,
-                    "up": by_day[i].up if i in by_day else 0,
+                    "measured": by_day[i].measured * each if i in by_day else 0,
+                    "up": by_day[i].up * each if i in by_day else 0,
                 }
                 for i in range(30)
             ]
@@ -443,11 +454,13 @@ def _events(
     ) -> dict[str, Any]:
         return {"kind": kind, "line": line, "from": first, "to": to, "minutes": minutes, **more}
 
-    def ends(last: datetime) -> datetime | None:
-        return None if last + MINUTE == running_end else last + MINUTE
+    def ends(last: datetime, step: timedelta = MINUTE) -> datetime | None:
+        return None if running_end is not None and last + step >= running_end else last + step
 
     out = [
-        item("down", line, o.first, ends(o.last), o.minutes, cause=o.cause)
+        item(
+            "down", line, o.first, ends(o.last, STEP[line]), o.minutes * (STEP[line] // MINUTE), cause=o.cause
+        )
         for line, found in outages.items()
         for o in found
     ]

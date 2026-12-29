@@ -59,6 +59,7 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/daily` | Public |
 |  | `GET /api/v1/systems/{code}/minutes` | Public |
 |  | `GET /api/v1/definitions` | Public |
+| View the drawing of a system's topology: names, areas and lines (what each thing is only signed in; addresses only for Admins) | `GET /api/v1/systems/{code}/topology` | Public |
 | View confirmed flags and detections; data-quality summary (suspects only signed in) | `GET /api/v1/systems/{code}/flags` | Public |
 |  | `GET /api/v1/systems/{code}/detections` | Public |
 |  | `GET /api/v1/systems/{code}/data-quality` | Public |
@@ -129,6 +130,7 @@ audit log itself stays Admin-only.
 |  | `DELETE /api/v1/admin/equipment/{item}` | Admin |
 |  | `POST /api/v1/admin/equipment/{item}/parts` | Admin |
 |  | `DELETE /api/v1/admin/parts/{part_id}` | Admin |
+|  | `PUT /api/v1/admin/topology` | Admin |
 |  | `GET /api/v1/admin/alarm-names` | Admin |
 |  | `PUT /api/v1/admin/alarm-names/{name}` | Admin |
 | Start reprocess / recompute jobs | `GET /api/v1/admin/jobs` | Admin |

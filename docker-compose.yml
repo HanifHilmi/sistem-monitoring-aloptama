@@ -185,6 +185,8 @@ services:
       SIMOLA_NET_WLAN: ${SIMOLA_NET_WLAN:-}
       # One or two BMKG intranet servers, <address>:<port>, comma-separated. Empty: "not set up" on the page.
       SIMOLA_NET_INTRANET: ${SIMOLA_NET_INTRANET:-}
+      # An intranet server in a range that is off limits is refused unless its address is named here too.
+      SIMOLA_NET_ALLOWED: ${SIMOLA_NET_ALLOWED:-}
       # Ranges it may never connect to. Without them it refuses to start with an intranet server.
       SIMOLA_FORBIDDEN_NETS: ${SIMOLA_FORBIDDEN_NETS:-}
       # The speed test every 30 minutes: "on" in one environment only, or the lines are tested twice.

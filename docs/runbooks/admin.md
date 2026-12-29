@@ -119,6 +119,30 @@ there, under this code or with this code earlier, stays as it is and only its pa
 comes back. One refusal stops the import and nothing is written; run it with
 `--dry-run` first. Keep the file private: the repository is public and the station's list is not.
 
+## Topology (a system's menu → Topology)
+
+A drawing of the system: what there is and how it is connected (PRD v2.33, FR-REG-010). **Anyone can see the names, the
+areas and the lines once a drawing is saved**; signed-in users also the status and details; only Admins the addresses.
+Never write a password anywhere in it, nor an address in a name: SIMOLA refuses names that look like one.
+A system nobody has drawn yet starts empty, with everything it has in the list on the left.
+
+- **Edit diagram** (on a computer, not on a phone): drag things from the left into the drawing, drag them around, and pull
+  the **+** beside a thing to another one to connect them. The kind of line is chosen above. Drag an area's name to move
+  the area with everything in it. *Undo* or Ctrl+Z takes back one step at a time.
+- **Nothing is kept before *Save*.** If another Admin saved meanwhile, SIMOLA says who and when, and asks which drawing to
+  keep.
+- Click a thing for its name in the drawing, its address, its picture and its connections. *Add a second end* puts the
+  same equipment in two places, such as both ends of a radio link.
+- **Take out of the diagram** deletes nothing: equipment goes back to the list on the left.
+- Things from *Only for drawing* have a dashed border. *Record as equipment* makes one a real item of the list.
+- **A dot means that SIMOLA reads its data.** No dot means not monitored, not that all is well.
+- Every save is in the audit log, under *topology*: what was added, taken out, renamed and moved. For addresses only how
+  many changed.
+
+**Loading a first drawing:** `simola import-topology <file.json|-> --actor <name> [--replace] [--dry-run]` in the worker
+container; the file's form is described in `backend/simola/topology_import.py`. A system that has a saved drawing keeps it,
+unless `--replace` is given. Keep the file private, like the equipment list.
+
 ## Sensor parts (a sensor's page, or an equipment's)
 
 A sensor is made of physical parts, each with its own numbers: the thermohygrometer and its MARS, the barometer and

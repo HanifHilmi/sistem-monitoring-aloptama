@@ -1,10 +1,12 @@
-"""The station's internet and intranet lines, checked every minute (FR-NET-001 to FR-NET-003, docs/design/network.md).
+"""The station's internet lines, checked every minute, and the BMKG intranet, every five (FR-NET-001 to FR-NET-003,
+docs/design/network.md).
 
 A small program of its own, in its own container on the server's own network: SIMOLA's other containers always leave
 through the LAN, and only there can a program choose the line for each connection. So it is kept as small as it can
 be: standard library only, no database, no password, no open port. It opens connections to the addresses below and in
 its settings, and writes what it found to a folder, one file a day, that the worker reads (``ingestion/net_files.py``).
-Every connection goes through ``dial``, which refuses the address ranges that are off limits for this server.
+Every connection goes through ``dial``, which refuses the address ranges that are off limits for this server. One server
+in such a range can be checked all the same, when the settings name it twice: as the server and as the exception.
 
 A connection is tied to a line with SO_BINDTODEVICE, which needs no special right. Whether the router answers is
 found by connecting to it: a refused connection is an answer too. When it drops them all, the server's own list of
@@ -63,6 +65,7 @@ SPEED_HOST = "speed.cloudflare.com"  # N4: it already carries SIMOLA's public si
 ROUTER_PORTS = (80, 443, 53, 22)
 
 CHECK_AT_S = 5.0  # seconds after the minute
+INTRANET_EVERY = 5  # minutes: BMKG's servers are asked less often (N12); ``network.STEP`` counts with it
 TIMEOUT_S = 5.0  # a line may be slow to open a connection without being down
 RETRY_AFTER_S = 8.0  # N2: once more within the same minute before it counts as down
 SPEED_AT_S = 30.0  # after the minute's check, so the two never overlap
@@ -83,6 +86,7 @@ class Setup:
     wlan: str | None = None
     intranet: tuple[Server, ...] = ()
     off_limits: tuple[ipaddress.IPv4Network, ...] = ()
+    allowed: tuple[Server, ...] = ()  # intranet servers in a range that is off limits, named as exceptions
     speed: bool = False
     folder: Path = Path("/data/net")
 
@@ -104,11 +108,21 @@ def _device(value: str) -> str | None:
 
 def read_setup(env: Mapping[str, str]) -> Setup:
     """The settings, from Coolify. An intranet server has to be an address: a name could later lead elsewhere. One in
-    a range that is off limits is refused, and so is any without those ranges given, so they can't be forgotten."""
+    a range that is off limits is refused unless SIMOLA_NET_ALLOWED names it too, one address at a time. Without those
+    ranges given any server is refused, so they can't be forgotten."""
     ranges = tuple(
         ipaddress.IPv4Network(n.strip()) for n in env.get("SIMOLA_FORBIDDEN_NETS", "").split(",") if n.strip()
     )
+    try:
+        exceptions = {
+            ipaddress.IPv4Address(a.strip())
+            for a in env.get("SIMOLA_NET_ALLOWED", "").split(",")
+            if a.strip()
+        }
+    except ValueError:
+        raise SetupError("SIMOLA_NET_ALLOWED: give single addresses, not names or ranges") from None
     servers: list[Server] = []
+    allowed: list[Server] = []
     for entry in (e.strip() for e in env.get("SIMOLA_NET_INTRANET", "").split(",")):
         if not entry:
             continue
@@ -123,7 +137,9 @@ def read_setup(env: Mapping[str, str]) -> Setup:
         if not 0 < number < 65536:
             raise SetupError("SIMOLA_NET_INTRANET: a port is a number from 1 to 65535")
         if any(address in net for net in ranges):
-            raise SetupError("SIMOLA_NET_INTRANET: a server is in a range that is off limits")
+            if address not in exceptions:
+                raise SetupError("SIMOLA_NET_INTRANET: a server is in a range that is off limits")
+            allowed.append((str(address), number))
         servers.append((str(address), number))
     if servers and not ranges:
         raise SetupError("SIMOLA_NET_INTRANET needs SIMOLA_FORBIDDEN_NETS, the ranges that are off limits")
@@ -132,24 +148,27 @@ def read_setup(env: Mapping[str, str]) -> Setup:
         wlan=_device(env.get("SIMOLA_NET_WLAN", "")),
         intranet=tuple(servers),
         off_limits=ranges,
+        allowed=tuple(allowed),
         speed=env.get("SIMOLA_NET_SPEED", "off").strip().lower() == "on",
         folder=Path(env.get("SIMOLA_NET_DIR", "/data/net")),
     )
 
 
 # ------------------------------------------------------------------------------------------ one connection
-_off_limits: tuple[ipaddress.IPv4Network, ...] = ()  # set once, before the first check
+_off_limits: tuple[ipaddress.IPv4Network, ...] = ()  # both are set once, before the first check
+_allowed: tuple[Server, ...] = ()
 
 
-def keep_away_from(ranges: tuple[ipaddress.IPv4Network, ...]) -> None:
-    global _off_limits
-    _off_limits = ranges
+def keep_away_from(ranges: tuple[ipaddress.IPv4Network, ...], allowed: tuple[Server, ...] = ()) -> None:
+    global _off_limits, _allowed
+    _off_limits, _allowed = ranges, allowed
 
 
 def dial(device: str, server: Server, timeout: float = TIMEOUT_S) -> socket.socket:
     """A TCP connection to ``server`` that leaves through ``device``. Never to an address that is off limits, wherever
-    it came from (the settings, a name lookup or the list of routes): that counts as a server that doesn't answer."""
-    if any(ipaddress.IPv4Address(server[0]) in net for net in _off_limits):
+    it came from (the settings, a name lookup or the list of routes): that counts as a server that doesn't answer. The
+    only exception is a server the settings allow, at its own port."""
+    if server not in _allowed and any(ipaddress.IPv4Address(server[0]) in net for net in _off_limits):
         raise PermissionError("off limits")
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -368,13 +387,17 @@ def check_internet(device: str, secret: bytes) -> Result:
         )
 
 
-def check_minute(setup: Setup, secret: bytes) -> dict[str, Result]:
-    """Every line at once. Without an intranet server set up there is no result for it."""
+def intranet_due(setup: Setup, minute: datetime) -> bool:
+    return bool(setup.lan and setup.intranet) and minute.minute % INTRANET_EVERY == 0
+
+
+def check_minute(setup: Setup, secret: bytes, minute: datetime) -> dict[str, Result]:
+    """Every line at once. There is no result for the intranet in a minute it isn't due, or without a server set up."""
     with ThreadPoolExecutor(3) as pool:
         jobs = {k: pool.submit(check_internet, d, secret) for k, d in setup.lines.items()}
         intranet = (
             pool.submit(reach, setup.lan, setup.intranet, refused_counts=True)
-            if setup.lan and setup.intranet
+            if setup.lan and intranet_due(setup, minute)
             else None
         )
         out = {k: j.result() for k, j in jobs.items()}
@@ -532,7 +555,7 @@ class Checker:
             self.state[line] = now
 
     def minute(self, minute: datetime) -> None:
-        results = check_minute(self.setup, self.secret)
+        results = check_minute(self.setup, self.secret, minute)
         write(self.setup.folder, minute, check_lines(minute, results))
         self.note_changes(results)
         if minute.hour == 0 and minute.minute == 0:
@@ -568,7 +591,7 @@ def next_minute(now: datetime, last: datetime | None) -> datetime:
 
 
 def run(setup: Setup) -> None:
-    keep_away_from(setup.off_limits)
+    keep_away_from(setup.off_limits, setup.allowed)
     checker = Checker(setup, load_secret(setup.folder)) if setup.lines else None
     if checker is None:
         logger.warning("nothing to check: neither SIMOLA_NET_LAN nor SIMOLA_NET_WLAN is set")

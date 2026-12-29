@@ -15,7 +15,7 @@ from sqlalchemy import text as sql
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from simola import aftn, network
-from simola.core.timeutil import DAY, MINUTE
+from simola.core.timeutil import DAY, MINUTE, minutes_between
 from simola.registry import System
 
 MAX_OUTAGES = 200
@@ -33,13 +33,13 @@ TOTALS = sql("""
 """)
 # ``whole``: the minutes down between two minutes up, as Problems counts them. A minute that wasn't checked cuts the
 # interruption in two entries, as on the page, but doesn't end it.
-OUTAGES = sql("""
+OUTAGES = sql(f"""
     WITH m AS (
         SELECT line, time, up, cause, count(*) FILTER (WHERE up) OVER (PARTITION BY line ORDER BY time) AS n
         FROM network_minute WHERE time >= :before AND time < :after
     ), d AS (
         SELECT line, time, cause, n, count(*) OVER (PARTITION BY line, n) AS whole,
-               time - row_number() OVER (PARTITION BY line ORDER BY time) * INTERVAL '1 minute' AS run
+               time - row_number() OVER (PARTITION BY line ORDER BY time) * {network.STEP_SQL} AS run
         FROM m WHERE NOT up
     )
     SELECT line, min(time) AS first, max(time) AS last, count(*) AS minutes,
@@ -54,19 +54,31 @@ SPEEDS = sql("""
 """)
 
 
-def outages_view(line: str, found: Iterable[Any]) -> list[dict[str, Any]]:
-    """A line's interruptions: problems first, then the longest, at most ``MAX_OUTAGES``."""
+def outages_view(line: str, found: Iterable[Any], until: datetime) -> list[dict[str, Any]]:
+    """A line's interruptions: problems first, then the longest, at most ``MAX_OUTAGES``. None lasts beyond ``until``."""
+    step = network.STEP[line]
     out = [
         {
             "from": o.first,
-            "to": o.last + MINUTE,
-            "minutes": o.minutes,
+            "to": min(o.last + step, until),
+            "minutes": minutes_between(o.first, min(o.last + step, until)),
             "cause": o.cause,
             "problem": o.whole >= network.PROBLEM_AFTER[line],
         }
         for o in found
     ]
     return sorted(out, key=lambda o: (not o["problem"], -o["minutes"], o["from"]))[:MAX_OUTAGES]
+
+
+def minutes_of(
+    line: str, total: Any, outages: Iterable[Any], start: datetime, until: datetime
+) -> tuple[int, int]:
+    """The minutes measured and the minutes up in [start, until). A check of the intranet stands for the five minutes
+    until the next one, but never for more than the period has."""
+    step = network.STEP[line]
+    measured = min(total.measured * (step // MINUTE), minutes_between(start, until))
+    down = sum(minutes_between(o.first, min(o.last + step, until)) for o in outages)
+    return measured, max(0, min(total.up * (step // MINUTE), measured - down))
 
 
 def stops_in(
@@ -117,6 +129,7 @@ async def figures_between(
     at = {"a": start, "b": end}
     known = (await conn.execute(NEWEST, {"lines": list(network.LINES)})).one()
     counted = min(known.newest + MINUTE, end) if known.newest is not None else None
+    until = counted if counted is not None and counted > start else end
     totals = {r.line: r for r in await conn.execute(TOTALS, at)}
     outages: dict[str, list[Any]] = {}
     for o in await conn.execute(OUTAGES, {**at, "before": start - AROUND, "after": end + AROUND}):
@@ -127,11 +140,13 @@ async def figures_between(
     def line_view(line: str) -> dict[str, Any]:
         total, speed = totals.get(line), speeds.get(line)
         internet = line in network.INTERNET
+        out = outages.get(line, [])
+        measured, up = minutes_of(line, total, out, start, until) if total else (0, 0)
         return {
             "line": line,
-            "measured": total.measured if total else 0,
-            "up": total.up if total else 0,
-            "outages": outages_view(line, outages.get(line, [])),
+            "measured": measured,
+            "up": up,
+            "outages": outages_view(line, out, until),
             "detour_minutes": detours[line] if internet and detours is not None else None,
             "speed": {
                 "tests": speed.tests if speed else 0,
@@ -147,7 +162,7 @@ async def figures_between(
     return {
         "from": start,
         "to": end,
-        "counted_to": counted if counted is not None and counted > start else None,
+        "counted_to": until if counted is not None and counted > start else None,
         "lines": [line_view(x) for x in network.LINES if x in network.INTERNET or known.intranet],
         "aftn": await _aftn(conn, reporting, start, end, now) if reporting else None,
     }

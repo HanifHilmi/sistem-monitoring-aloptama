@@ -30,6 +30,7 @@ from simola.api.routers import (
     public,
     records,
     reports,
+    topology,
 )
 from simola.api.security import principal
 from simola.core.config import get_settings
@@ -122,6 +123,8 @@ def create_app() -> FastAPI:
     app.include_router(records.admin_router)
     app.include_router(equipment.router)
     app.include_router(equipment.admin_router)
+    app.include_router(topology.router)
+    app.include_router(topology.admin_router)
     app.include_router(alarms.router)
     app.include_router(alarms.admin_router)
     app.include_router(reports.router)
