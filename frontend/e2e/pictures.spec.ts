@@ -60,11 +60,16 @@ test('no answer: the last picture stays, and it says so', async ({ page, t }) =>
   await expect(card(page)).not.toContainText(t('pictures.latest'))
 })
 
-test('AWS Digi: the broken sensor is named', async ({ page, t }) => {
+test('AWS Digi: the broken sensor is named on the card, not in the large view', async ({ page, t }) => {
   await open(page, t, '/systems/DIGI-AWS')
   await expect(page.getByTestId('picture-broken')).toContainText('Total Evaporation')
   await expect(card(page)).toContainText(t('pictures.sourceAws'))
   await expect(card(page)).not.toContainText('SERVER')
+  await card(page)
+    .getByRole('button', { name: t('pictures.enlarge'), exact: true })
+    .click()
+  await expect(page.getByRole('dialog').getByTestId('picture-large')).toBeVisible()
+  await expect(page.getByRole('dialog')).not.toContainText('Total Evaporation')
 })
 
 test('the card and the large view fit the screen', async ({ page, t }) => {

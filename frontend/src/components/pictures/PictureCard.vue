@@ -51,7 +51,7 @@ const every = computed(() => {
   return n >= 60 ? t('pictures.everyHours') : t('pictures.every', { n })
 })
 const warning = computed(() => (latest.value ? stateKey(latest.value) : null))
-/** What the page shows of a sensor that is marked as broken can't be used (D:MARK). */
+/** What the page shows of a sensor that is marked as broken can't be used (D:MARK). On the card only, not in large. */
 const broken = computed(() =>
   (list.data.value?.broken ?? []).map((b) => {
     const site = props.info.sites.find((s) => s.slug === b.site)
@@ -63,8 +63,7 @@ const broken = computed(() =>
     }).format(new Date(b.since))
     // some pages show such a sensor's value under another name: AWS Digi's level sensor as the evaporation
     const own = `pictures.brokenAs.${b.component}`
-    const text = te(own) ? t(own, { time }) : t('pictures.broken', { sensor, time })
-    return { text, since: b.since }
+    return te(own) ? t(own, { time }) : t('pictures.broken', { sensor, time })
   }),
 )
 const taken = computed(() => (latest.value?.taken_at ? pictureTime(latest.value.taken_at, lc.value) : ''))
@@ -116,13 +115,8 @@ const newestSaved = computed(() => list.data.value?.days.at(-1)?.day)
       <p class="num mt-2 text-[0.6875rem] text-ink-2">{{ t('pictures.taken', { time: taken }) }}</p>
       <p class="text-[0.6875rem] text-ink-3">{{ source }} · {{ every }}</p>
     </template>
-    <p
-      v-for="b in broken"
-      :key="b.text"
-      class="mt-1.5 text-[0.6875rem] text-warn"
-      data-testid="picture-broken"
-    >
-      {{ b.text }}
+    <p v-for="b in broken" :key="b" class="mt-1.5 text-[0.6875rem] text-warn" data-testid="picture-broken">
+      {{ b }}
     </p>
     <footer v-if="list.data.value" class="mt-2 flex justify-between gap-3 border-t border-line pt-2 text-xs">
       <button
@@ -152,7 +146,6 @@ const newestSaved = computed(() => list.data.value?.days.at(-1)?.day)
       :month="month"
       :pictures="list.data.value"
       :newest="blob ? { blob, url } : null"
-      :notes="broken"
       @close="open = null"
     />
   </section>

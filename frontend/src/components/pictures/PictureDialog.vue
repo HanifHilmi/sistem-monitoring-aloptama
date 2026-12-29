@@ -21,8 +21,6 @@ const props = defineProps<{
   month: { from: string; to: string }
   pictures: Pictures
   newest: Shown | null
-  /** sensors marked as broken, and since when: they hold for every picture after that */
-  notes: { text: string; since: string }[]
 }>()
 /** 'latest' or a UTC day */
 const which = defineModel<string | null>({ required: true })
@@ -56,7 +54,6 @@ const about = computed(() =>
   isLatest.value ? props.pictures.latest : (props.pictures.days.find((d) => d.day === which.value) ?? null),
 )
 const taken = computed(() => (about.value?.taken_at ? pictureTime(about.value.taken_at, lc.value) : ''))
-const noted = computed(() => props.notes.filter((n) => (about.value?.taken_at ?? '') >= n.since))
 const warning = computed(() =>
   isLatest.value && props.pictures.latest ? stateKey(props.pictures.latest) : null,
 )
@@ -154,7 +151,6 @@ onBeforeUnmount(() => {
             class="mx-auto block max-h-[calc(100dvh-19rem)] max-w-full rounded-md border border-line max-sm:max-h-none"
             data-testid="picture-large"
           />
-          <p v-for="n in noted" :key="n.text" class="mt-2 text-xs text-warn">{{ n.text }}</p>
 
           <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2">
             <div>

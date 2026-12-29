@@ -48,7 +48,7 @@ web pages the same day. Internal addresses are left out: this repository is publ
 | S3 | Saved picture | **One a day at 00:00 UTC**, kept. If a page doesn't answer then, the first good picture until 01:00 UTC counts, with its own time. After that the day has none; an old picture is never used instead |
 | S4 | Which CDP | CDP1. If it doesn't answer, CDP2, and the caption says so |
 | S5 | No answer, old data | The latest picture stays, dimmed, with "no answer, last picture" and its time. The same mark appears when the time on the page is more than 5 minutes behind ours; such a picture isn't saved for the day |
-| S6 | Unchanged | The picture is kept exactly as the page shows it. System, CDP and time stand in a caption beside it, never drawn over it. The caption also names a sensor with an open fault mark [D:MARK]: AWS Digi's page shows an evaporation of 0.0 while the pan's level sensor is broken |
+| S6 | Unchanged | The picture is kept exactly as the page shows it. System, CDP and time stand in a caption beside it, never drawn over it. The caption on the card also names a sensor with an open fault mark [D:MARK], the large view doesn't (Product Owner, 2026-12-29, after seeing it on production): AWS Digi's page shows an evaporation of 0.0 while the pan's level sensor is broken |
 | S7 | Where | At the top of the System page's right column (below the grid on a phone). A click opens it large, with the saved days of the chosen month under it and a download. **Behind the login only**, because the pages show the METAR [D:RPT] |
 | S8 | No account | SIMOLA signs in nowhere for the pictures. AWS Digi's account keeps its three calls [D:DIGI-D4]; its full dashboard is left out |
 

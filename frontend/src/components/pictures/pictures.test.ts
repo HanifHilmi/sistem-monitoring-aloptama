@@ -124,6 +124,12 @@ describe('the card', () => {
     )
     expect(w.text()).toContain('Halaman web AWS Digi · diperbarui')
     expect(w.text()).not.toContain('SERVER')
+    // on the card only: the large view shows the picture alone
+    await w.findAll('footer button')[0]!.trigger('click')
+    await flushPromises()
+    const large = document.querySelector('[role=dialog]')!
+    expect(large.textContent).toContain('Gambar tersimpan')
+    expect(large.textContent).not.toContain('Total Evaporation')
     w.unmount()
     const two = await show({ broken: [{ component: 'BARO', site: 's1', since }] }, info('AWOS_CAT3', 3))
     expect(two.find('[data-testid=picture-broken]').text()).toContain('Barometer Lokasi 1 rusak sejak')
