@@ -162,7 +162,8 @@ async def picture(order: Order, line: Line) -> bytes:
             )
             await page.evaluate("() => document.fonts.ready.then(() => true)")
             await page.wait_for_timeout(SETTLE_MS)
-            return await page.screenshot(type="jpeg", quality=QUALITY)
+            image: bytes = await page.screenshot(type="jpeg", quality=QUALITY)
+            return image
         finally:
             await browser.close()
 
