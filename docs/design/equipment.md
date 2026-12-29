@@ -2,7 +2,7 @@
 
 **Status:** design of 2026-12-29, answered by the Product Owner the same day (§8). Built on 2026-12-29 (PRD v2.31, FR-REG-008 and
 FR-REG-009); on staging and production since 2026-12-29 (67b94ef). The list
-itself is loaded on staging; production's is still empty. Codes that can change and items that can be deleted (E3, E5):
+itself is loaded on staging, and on production since 2026-12-29 15:15 UTC. Codes that can change and items that can be deleted (E3, E5):
 on staging and production since the same day (PRD v2.32, 78ad6b7).
 **Source:** a request from LOGTEK, the station's logbook application, of 2026-12-29. It says the Product Owner decided
 there that SIMOLA becomes the only place where parts are edited for AWOS CAT.III, AWOS CAT.I and AWS Digi, and that
