@@ -25,6 +25,7 @@ import { JOB_SOURCES, type JobSource } from '@/api/types'
 import { SYSTEM } from './data'
 import { dqState } from './dqStore'
 import { allFlags } from './flagStore'
+import * as equipment from './equipment'
 import * as rec from './records'
 
 interface Job extends JobRow {
@@ -42,6 +43,24 @@ interface State {
 const KEY = 'simola.mock.admin'
 const H = 3_600_000
 const iso = (ms: number) => new Date(ms).toISOString()
+
+/** Every sensor with the in-service period an Admin gave it. */
+export function componentRows(now: number): ComponentRow[] {
+  const { service } = load(now)
+  return components(calibrationWindow(now), now).map((c) => {
+    const from = service[c.id]?.from ?? c.in_service_from
+    const to = service[c.id]?.to ?? c.in_service_to
+    const today = Math.floor(now / 86_400_000) * 86_400_000
+    // in service at some moment of today (UTC), as the server counts it (records.in_service_on)
+    const in_service = !(from && Date.parse(from) >= today + 86_400_000) && !(to && Date.parse(to) <= today)
+    return {
+      ...c,
+      in_service_from: from,
+      in_service_to: to,
+      calibration: { ...c.calibration, in_service },
+    }
+  })
+}
 
 export function components(window = 30, now = Date.now()): ComponentRow[] {
   let id = 0
@@ -286,7 +305,11 @@ export function adminRoute(
   body: unknown,
   user: string,
 ): Response | null {
-  if (!/^\/admin\/(jobs|settings|mandatory-fields|components|station|sites|calibrations|parts)/.test(path))
+  if (
+    !/^\/admin\/(jobs|settings|mandatory-fields|components|equipment|station|sites|calibrations|parts)/.test(
+      path,
+    )
+  )
     return null
   const now = Date.now()
   const s = load(now)
@@ -441,6 +464,20 @@ export function adminRoute(
     rec.setSiteMeta(decodeURIComponent(sitem[1]!), m)
     return done(json(rec.siteMeta(decodeURIComponent(sitem[1]!))))
   }
+  // Supporting equipment (FR-REG-008)
+  const eq = path.match(/^\/admin\/equipment(?:\/([^/]+)(\/parts)?)?$/)
+  if (eq) {
+    const system = url.searchParams.get('system') ?? SYSTEM.code
+    const code = eq[1] === undefined ? null : decodeURIComponent(eq[1])
+    const saved =
+      code === null
+        ? equipment.add(system, b as unknown as Parameters<typeof equipment.add>[1], now)
+        : eq[2]
+          ? equipment.addPart(system, code, b as unknown as PartDraft, user, now)
+          : equipment.update(system, code, b as unknown as Parameters<typeof equipment.update>[2], now)
+    if (typeof saved !== 'string') return done(json(saved, method === 'POST' ? 201 : 200))
+    return problem(saved === 'code_taken' ? 409 : saved === 'equipment_not_found' ? 404 : 422, saved)
+  }
   const metam = path.match(/^\/admin\/components\/(\d+)\/(meta|calibrations|parts)$/)
   if (metam) {
     const c = components(window, now).find((x) => x.id === Number(metam[1]))
@@ -459,7 +496,8 @@ export function adminRoute(
       const d = b as unknown as PartDraft
       const code = rec.checkPart(d, now)
       if (code) return problem(422, code)
-      return done(json(rec.publicPartOf(rec.addPart(c.id, c.site, c.type, d, user, now), true), 201))
+      const owner = { component_id: c.id, site: c.site, type: c.type }
+      return done(json(rec.publicPartOf(rec.addPart(owner, d, user, now), true), 201))
     }
   }
   const partm = path.match(/^\/admin\/parts\/(\d+)(?:\/(replace|remove))?$/)
@@ -542,25 +580,7 @@ export function adminRoute(
     }
   }
 
-  if (path === '/admin/components' && method === 'GET')
-    return done(
-      json(
-        components(window, now).map((c) => {
-          const from = s.service[c.id]?.from ?? c.in_service_from
-          const to = s.service[c.id]?.to ?? c.in_service_to
-          const today = Math.floor(now / 86_400_000) * 86_400_000
-          // in service at some moment of today (UTC), as the server counts it (records.in_service_on)
-          const in_service =
-            !(from && Date.parse(from) >= today + 86_400_000) && !(to && Date.parse(to) <= today)
-          return {
-            ...c,
-            in_service_from: from,
-            in_service_to: to,
-            calibration: { ...c.calibration, in_service },
-          }
-        }),
-      ),
-    )
+  if (path === '/admin/components' && method === 'GET') return done(json(componentRows(now)))
   const cm = path.match(/^\/admin\/components\/(\d+)$/)
   if (cm && method === 'PATCH') {
     const c = components().find((x) => x.id === Number(cm[1]))

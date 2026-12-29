@@ -1,7 +1,7 @@
 // Fetch interceptor for sample-data mode (VITE_MOCK=1). Only bundled when that flag is set at build time.
 import type { MatrixBucket } from '@/api/types'
 import { accountsRoute, currentUser, signedIn } from './accounts'
-import { adminRoute, assets, calibrationProblems, recalculating, trace } from './admin'
+import { adminRoute, assets, calibrationProblems, componentRows, recalculating, trace } from './admin'
 import * as alarms from './alarms'
 import * as quality from './quality'
 import * as reports from './reports'
@@ -9,6 +9,7 @@ import * as data from './data'
 import { exportFile, reportFile } from './exports'
 import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections } from './dq'
 import { driftProblems, siteDrift } from './drift'
+import * as equipment from './equipment'
 import { flagsRoute, publicFlags } from './flags'
 import { network, networkProblems } from './network'
 import { picture, pictures } from './pictures'
@@ -108,6 +109,23 @@ function route(url: URL, method: string, body: unknown): Response {
     if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
     if (p === '/network') return json(network((url.searchParams.get('period') ?? '24h') as never, now))
     return json({ generated_at: new Date(now).toISOString(), problems: networkProblems(now) })
+  }
+  // Supporting equipment and one sensor's own page (FR-REG-008), for signed-in users
+  const own = p.match(/^\/systems\/([^/]+)\/(?:equipment(?:\/([^/]+))?|sites\/([^/]+)\/components\/([^/]+))$/)
+  if (own) {
+    if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
+    const [code, item, slug, type] = own.slice(1).map((x) => (x === undefined ? x : decodeURIComponent(x)))
+    if (type) {
+      const found = equipment.componentRecord(componentRows(now), code!, slug!, type)
+      return found
+        ? json(found)
+        : json({ code: 'component_not_found', title: 'no such component', status: 404 }, 404)
+    }
+    if (!item) return json(equipment.list(code!, now))
+    const found = equipment.one(code!, item, now)
+    return found
+      ? json(found)
+      : json({ code: 'equipment_not_found', title: 'no such equipment', status: 404 }, 404)
   }
   const pic = p.match(/^\/systems\/([^/]+)\/pictures(?:\/(?:days\/)?([^/]+)\.jpg)?$/)
   if (pic) {

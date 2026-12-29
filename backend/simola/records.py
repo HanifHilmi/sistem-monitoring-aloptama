@@ -1,6 +1,7 @@
 """Station, site and sensor records, sensor parts, calibration status and the figure change trace (R2.5, R3.7).
 
 PRD FR-REG-004 (records; a sensor's parts with their own part and serial numbers, hidden from the public),
+FR-REG-008 (supporting equipment has parts of the same kind, see ``simola.equipment``),
 FR-REG-005 (calibration history and, derived on read, a status: OK, due soon, overdue, unknown, and whether the
 component counts as laik operasi; a calibration counts only while the sensor it was done on is installed, D:SWAP; the
 public only sees calibrated or not, D:LAIK), FR-AUD-003 (which changes moved a component's
@@ -12,8 +13,9 @@ from __future__ import annotations
 import calendar
 import json
 from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
-from typing import Any
+from typing import Any, Literal, Protocol
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -48,7 +50,7 @@ PART_SIGNED_IN = (
     "updated_at",
 )
 PART_COLUMNS = (
-    "p.id, p.component_id, p.role, p.manufacturer, p.model, p.part_number, p.serial_number, p.firmware, "
+    "p.id, p.role, p.manufacturer, p.model, p.part_number, p.serial_number, p.firmware, "
     "p.installed_on, p.removed_on, p.removed_reason, p.replaces, p.notes, p.created_by, p.created_at, "
     "p.updated_by, p.updated_at, n.id AS replaced_by"
 )
@@ -95,6 +97,27 @@ RESULTS = (LAIK, TIDAK_LAIK)
 # The states of a component on a day; the first two count as laik operasi
 LAIK_STATES = ("laik", "process", "tidak_laik", "overdue", "replaced", "none")
 COUNTED = ("laik", "process")
+
+
+# Whose part it is. A part belongs to exactly one of them, and its row to exactly one column.
+OwnerKind = Literal["component", "equipment"]
+OTHER_OWNER = {"component": ("equipment_id",), "equipment": ("component_id",)}
+
+
+@dataclass(frozen=True)
+class PartOwner:
+    """The sensor or the piece of equipment a part belongs to, and how the audit log names it."""
+
+    kind: OwnerKind
+    id: int
+    name: str
+
+
+class Period(Protocol):
+    @property
+    def in_service_from(self) -> datetime | None: ...
+    @property
+    def in_service_to(self) -> datetime | None: ...
 
 
 class RecordError(ValueError):
@@ -219,11 +242,11 @@ def calibration_status(
     }
 
 
-def in_service_on(comp: Component, day: date) -> bool:
-    """Whether the component was in service at some moment of the day (UTC)."""
+def in_service_on(item: Period, day: date) -> bool:
+    """Whether the component (or piece of equipment) was in service at some moment of the day (UTC)."""
     start = datetime.combine(day, time(), UTC)
-    began = comp.in_service_from is None or comp.in_service_from < start + timedelta(days=1)
-    return began and (comp.in_service_to is None or comp.in_service_to > start)
+    began = item.in_service_from is None or item.in_service_from < start + timedelta(days=1)
+    return began and (item.in_service_to is None or item.in_service_to > start)
 
 
 def laik_count(calibrations: Iterable[dict[str, Any]]) -> dict[str, int]:
@@ -420,31 +443,35 @@ async def site_meta(conn: AsyncConnection, system: System) -> dict[int, dict[str
 
 
 async def parts_of(
-    conn: AsyncConnection, component_ids: list[int], *, removed: bool = False
+    conn: AsyncConnection, ids: list[int], *, removed: bool = False, owner: OwnerKind = "component"
 ) -> dict[int, list[dict[str, Any]]]:
-    """Each component's parts: installed ones, or every part ever recorded with ``removed`` (oldest first)."""
+    """Each component's (or piece of equipment's) parts: installed ones, or every part ever recorded with ``removed``
+    (oldest first)."""
+    column = f"{owner}_id"
     rows = await conn.execute(
         text(f"""
-        SELECT {PART_COLUMNS} FROM component_part p LEFT JOIN component_part n ON n.replaces = p.id
-        WHERE p.component_id = ANY(:ids) {"" if removed else "AND p.removed_on IS NULL"}
-        ORDER BY p.component_id, p.id
+        SELECT p.{column}, {PART_COLUMNS} FROM component_part p LEFT JOIN component_part n ON n.replaces = p.id
+        WHERE p.{column} = ANY(:ids) {"" if removed else "AND p.removed_on IS NULL"}
+        ORDER BY p.{column}, p.id
     """),
-        {"ids": component_ids},
+        {"ids": ids},
     )
-    out: dict[int, list[dict[str, Any]]] = {cid: [] for cid in component_ids}
+    out: dict[int, list[dict[str, Any]]] = {i: [] for i in ids}
     for r in rows.mappings():
-        out[int(r["component_id"])].append(dict(r))
+        out[int(r[column])].append(dict(r))
     return out
 
 
 async def part_row(conn: AsyncConnection, part_id: int, *, lock: bool = False) -> dict[str, Any] | None:
+    """One part, with the id of the component or the piece of equipment it belongs to."""
     if lock:
         await conn.execute(text("SELECT id FROM component_part WHERE id = :id FOR UPDATE"), {"id": part_id})
     row = (
         (
             await conn.execute(
                 text(f"""
-            SELECT {PART_COLUMNS} FROM component_part p LEFT JOIN component_part n ON n.replaces = p.id
+            SELECT p.component_id, p.equipment_id, {PART_COLUMNS}
+            FROM component_part p LEFT JOIN component_part n ON n.replaces = p.id
             WHERE p.id = :id
         """),
                 {"id": part_id},
@@ -453,7 +480,10 @@ async def part_row(conn: AsyncConnection, part_id: int, *, lock: bool = False) -
         .mappings()
         .first()
     )
-    return dict(row) if row else None
+    if row is None:
+        return None
+    owner: OwnerKind = "component" if row["component_id"] is not None else "equipment"
+    return {k: v for k, v in row.items() if k not in OTHER_OWNER[owner]}
 
 
 async def assets(conn: AsyncConnection, system: System, *, full: bool, today: date) -> dict[str, Any]:
@@ -510,25 +540,27 @@ def certificate_says(cal: dict[str, Any]) -> str | None:
 
 
 async def parts_on(
-    conn: AsyncConnection, component_ids: list[int], day: date
+    conn: AsyncConnection, ids: list[int], day: date, *, owner: OwnerKind = "component"
 ) -> dict[int, list[dict[str, Any]]]:
-    """Each component's parts installed at the end of the day. A replacement without an installation date counts from
-    the day the part before it came out; other parts without one count as always installed."""
+    """Each component's (or piece of equipment's) parts installed at the end of the day. A replacement without an
+    installation date counts from the day the part before it came out; other parts without one count as always
+    installed."""
+    column = f"{owner}_id"
     rows = await conn.execute(
-        text("""
-        SELECT p.component_id, p.role, p.manufacturer, p.model, p.part_number, p.serial_number, p.firmware,
+        text(f"""
+        SELECT p.{column}, p.role, p.manufacturer, p.model, p.part_number, p.serial_number, p.firmware,
                p.installed_on
         FROM component_part p LEFT JOIN component_part o ON o.id = p.replaces
-        WHERE p.component_id = ANY(:ids) AND coalesce(p.installed_on, o.removed_on, '-infinity') <= :day
+        WHERE p.{column} = ANY(:ids) AND coalesce(p.installed_on, o.removed_on, '-infinity') <= :day
           AND (p.removed_on IS NULL OR p.removed_on > :day)
-        ORDER BY p.component_id, p.id
+        ORDER BY p.{column}, p.id
     """),
-        {"ids": component_ids, "day": day},
+        {"ids": ids, "day": day},
     )
-    out: dict[int, list[dict[str, Any]]] = {cid: [] for cid in component_ids}
+    out: dict[int, list[dict[str, Any]]] = {i: [] for i in ids}
     for r in rows.mappings():
         part = dict(r)
-        out[int(part.pop("component_id"))].append(part)
+        out[int(part.pop(column))].append(part)
     return out
 
 
@@ -593,6 +625,10 @@ def where(system: System, comp: Component) -> str:
     """How the audit log names a component: "<site slug>:<type>"."""
     site = next(s for s in system.sites if s.id == comp.site_id)
     return f"{site.slug}:{comp.type_code}"
+
+
+def sensor(system: System, comp: Component) -> PartOwner:
+    return PartOwner("component", comp.id, where(system, comp))
 
 
 def _calibration_view(r: Any) -> dict[str, Any]:
@@ -792,8 +828,7 @@ def part_audit_view(p: dict[str, Any]) -> dict[str, Any]:
 
 async def add_part(
     conn: AsyncConnection,
-    system: System,
-    comp: Component,
+    owner: PartOwner,
     d: dict[str, Any],
     *,
     actor: str,
@@ -804,14 +839,14 @@ async def add_part(
     ``replace_part`` audits as a whole."""
     part_id = (
         await conn.execute(
-            text("""
-        INSERT INTO component_part (component_id, role, manufacturer, model, part_number, serial_number, firmware,
+            text(f"""
+        INSERT INTO component_part ({owner.kind}_id, role, manufacturer, model, part_number, serial_number, firmware,
                                     installed_on, notes, replaces, created_by)
-        VALUES (:c, :role, :manufacturer, :model, :part_number, :serial_number, :firmware, :installed_on, :notes,
+        VALUES (:owner, :role, :manufacturer, :model, :part_number, :serial_number, :firmware, :installed_on, :notes,
                 :replaces, :by)
         RETURNING id
     """),
-            {**{k: d.get(k) for k in PART_FIELDS}, "c": comp.id, "replaces": replaces, "by": actor},
+            {**{k: d.get(k) for k in PART_FIELDS}, "owner": owner.id, "replaces": replaces, "by": actor},
         )
     ).scalar_one()
     row = await part_row(conn, part_id)
@@ -821,8 +856,8 @@ async def add_part(
             conn,
             "part_added",
             actor=actor,
-            entity_type="component",
-            entity_id=where(system, comp),
+            entity_type=owner.kind,
+            entity_id=owner.name,
             after=part_audit_view(row),
             source_ip=source_ip,
         )
@@ -831,8 +866,7 @@ async def add_part(
 
 async def update_part(
     conn: AsyncConnection,
-    system: System,
-    comp: Component,
+    owner: PartOwner,
     old: dict[str, Any],
     d: dict[str, Any],
     *,
@@ -859,8 +893,8 @@ async def update_part(
             conn,
             "part_changed",
             actor=actor,
-            entity_type="component",
-            entity_id=where(system, comp),
+            entity_type=owner.kind,
+            entity_id=owner.name,
             before={"part": old["role"], "part_id": old["id"], **before},
             after=after,
             source_ip=source_ip,
@@ -885,8 +919,7 @@ async def _close_part(
 
 async def remove_part(
     conn: AsyncConnection,
-    system: System,
-    comp: Component,
+    owner: PartOwner,
     old: dict[str, Any],
     removed_on: date,
     reason: str | None,
@@ -900,8 +933,8 @@ async def remove_part(
         conn,
         "part_removed",
         actor=actor,
-        entity_type="component",
-        entity_id=where(system, comp),
+        entity_type=owner.kind,
+        entity_id=owner.name,
         before=part_audit_view(old),
         after={"part": row["role"], "part_id": row["id"], "removed_on": removed_on, "removed_reason": reason},
         source_ip=source_ip,
@@ -911,8 +944,7 @@ async def remove_part(
 
 async def replace_part(
     conn: AsyncConnection,
-    system: System,
-    comp: Component,
+    owner: PartOwner,
     old: dict[str, Any],
     removed_on: date,
     reason: str | None,
@@ -924,14 +956,14 @@ async def replace_part(
     """A physical swap: the old part is removed on ``removed_on`` and the new one installed in its place, linked
     to it. One audit entry, ``part_replaced``, holds both."""
     removed = await _close_part(conn, old["id"], removed_on, reason, actor)
-    added = await add_part(conn, system, comp, d, actor=actor, replaces=old["id"])
+    added = await add_part(conn, owner, d, actor=actor, replaces=old["id"])
     removed = await part_row(conn, old["id"]) or removed  # now with replaced_by
     await audit.record(
         conn,
         "part_replaced",
         actor=actor,
-        entity_type="component",
-        entity_id=where(system, comp),
+        entity_type=owner.kind,
+        entity_id=owner.name,
         before=part_audit_view(removed),
         after=part_audit_view(added),
         source_ip=source_ip,

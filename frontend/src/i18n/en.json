@@ -760,10 +760,12 @@
       "calibration_removed": "Removed calibration",
       "alarm_mapping_changed": "Changed alarm mapping",
       "export": "Downloaded an export",
-      "part_added": "Added sensor part",
-      "part_changed": "Changed sensor part",
-      "part_replaced": "Replaced sensor part",
-      "part_removed": "Removed sensor part"
+      "part_added": "Added a part",
+      "part_changed": "Changed a part",
+      "part_replaced": "Replaced a part",
+      "part_removed": "Removed a part",
+      "equipment_added": "Added equipment",
+      "equipment_changed": "Changed equipment"
     },
     "entity": {
       "user": "user",
@@ -781,7 +783,8 @@
       "site": "site",
       "calibration": "calibration",
       "alarm": "alarm",
-      "export": "export"
+      "export": "export",
+      "equipment": "equipment"
     },
     "yes": "yes",
     "no": "no",
@@ -842,7 +845,8 @@
       "sensor_type": "Sensor type",
       "name": "Name",
       "scope": "May read",
-      "last_used_at": "Last used"
+      "last_used_at": "Last used",
+      "place": "Place"
     },
     "reason": {
       "password": "wrong password",
@@ -995,7 +999,8 @@
     "toHint": "Empty: still in service.",
     "order": "'From' must be before 'until'.",
     "effect": "Saving recomputes the figures for all days and is recorded in the audit log. Minutes outside the period stop being expected, so this component's, its site's and the OLA figures change for those days.",
-    "save": "Save period"
+    "save": "Save period",
+    "period": "In-service period"
   },
   "flags": {
     "title": "Flags",
@@ -1403,7 +1408,6 @@
     "onDate": "On",
     "preview": "Next due {date}, today | Next due {date}, in {n} day | Next due {date}, in {n} days",
     "save": "Save calibration",
-    "history": "History",
     "none": "No calibration recorded yet.",
     "interval": "every {n} months",
     "removeConfirm": "Remove this record? The removal stays in the audit log.",
@@ -1474,18 +1478,12 @@
       "all": "Choose all {n}",
       "clear": "Clear the choice",
       "save": "Save calibrations | Save {n} calibration | Save {n} calibrations"
-    }
+    },
+    "latest": "Latest calibration"
   },
   "records": {
     "title": "Registry and records",
     "subtitle": "The station, its sites and each sensor: what is installed, its calibration and its in-service period. Calibrations, serial numbers and part numbers are for signed-in users only.",
-    "tabs": "Sensor sections",
-    "tab": {
-      "details": "Details",
-      "calibration": "Calibration",
-      "service": "In-service period",
-      "parts": "Parts"
-    },
     "meta": {
       "sensor_type": "Sensor type",
       "manufacturer": "Manufacturer",
@@ -1545,9 +1543,19 @@
       "validated_on_required": "Give the date the certificate was validated for fit or not fit.",
       "result_required": "Choose fit or not fit, or clear the validation date.",
       "already_recorded": "One of the components already has a calibration on that date. Nothing was saved.",
-      "already_validated": "The result of one of the certificates was already entered. Reload this page; nothing was saved."
+      "already_validated": "The result of one of the certificates was already entered. Reload this page; nothing was saved.",
+      "code_required": "Give the code.",
+      "invalid_code": "A code has only capitals, digits and hyphens between them, 20 at most.",
+      "code_is_a_sensor": "This code is already used for a type of sensor.",
+      "code_taken": "This system already has equipment with that code.",
+      "name_required": "Give the name.",
+      "place_required": "Choose the place.",
+      "invalid_period": "'From' must be before 'until'.",
+      "equipment_is_read": "SIMOLA reads its data from this computer, so it cannot be ended.",
+      "equipment_not_found": "This equipment does not exist."
     },
-    "pn": "P/N {pn}"
+    "pn": "P/N {pn}",
+    "openPage": "Open this sensor's page"
   },
   "trace": {
     "title": "Changes to these figures",
@@ -1977,7 +1985,6 @@
     }
   },
   "parts": {
-    "intro": "The physical units of this sensor, each with its own part and serial number. Replacing one keeps the old one in the history. Parts never change the sensor's figures.",
     "installed": "Installed now · {n} part | Installed now · {n} parts",
     "add": "Add part",
     "addOne": "Add",
@@ -2000,19 +2007,19 @@
     "save": "Save part",
     "saveReplace": "Replace part",
     "saveRemove": "Remove part",
-    "showRemoved": "Show removed parts ({n})",
-    "hideRemoved": "Hide removed parts",
-    "span": "{from} – {to}",
-    "replacedBy": "replaced by S/N {sn}",
     "replaces": "replaced S/N {sn}",
     "none": "No parts recorded yet.",
     "more": "+{n} more part | +{n} more parts",
-    "detailsHint": "This sensor has {n} part on record, each with its own model and numbers. | This sensor has {n} parts on record, each with its own model and numbers.",
-    "open": "Open parts",
     "calPart": "Part calibrated",
     "calWhole": "The sensor as a whole",
     "calPartHint": "The unit the certificate names, if it names one.",
-    "siteTitle": "Parts"
+    "siteTitle": "Parts",
+    "history": {
+      "title": "Replacements",
+      "none": "No replacements recorded yet.",
+      "replaced": "{role} replaced",
+      "removed": "{role} removed"
+    }
   },
   "daily": {
     "title": "Daily values",
@@ -2276,5 +2283,28 @@
     "dayNone": "{day}: no picture",
     "alt": "Web page of {system}, {time}",
     "failed": "The picture couldn't be opened."
+  },
+  "equipment": {
+    "title": "Supporting equipment",
+    "sensors": "Sensors",
+    "lists": "List shown",
+    "intro": "Servers, computers, networks and power. Never counted in the SLA, the OLA or fitness for operation. For signed-in users only.",
+    "add": "Add equipment",
+    "edit": "Edit {name}",
+    "none": "No supporting equipment recorded yet.",
+    "server": "Server & Client",
+    "details": "Details",
+    "name": "Name",
+    "nameHint": "The name used at the station, the same in both languages.",
+    "place": "Place",
+    "code": "Code",
+    "codeHint": "Capitals, digits and hyphens, 20 at most.",
+    "codeOnce": "The code cannot be changed once it is saved. The history in LOGTEK depends on it.",
+    "codeNote": "Used by LOGTEK and by the address of this page. It stays, also after a new name.",
+    "afterSave": "Parts, models and serial numbers come after saving. Equipment cannot be deleted, only ended.",
+    "isRead": "SIMOLA reads its data from this computer, so it cannot be ended here.",
+    "notInService": "Not in service",
+    "notCounted": "Not counted in the SLA, the OLA or fitness for operation.",
+    "fromHint": "Leave empty when not known."
   }
 }

@@ -120,6 +120,29 @@ def _find(system: System, site: str, type_: str) -> Component | None:
     return next((c for c in s.components if c.type_code == type_), None) if s else None
 
 
+def part_fields(pe: PartEntry) -> dict[str, Any]:
+    """The fields a part entry names, with its name's spaces tidied."""
+    given = {k: getattr(pe, k) for k in pe.model_fields_set if k != "role"}
+    return {"role": " ".join(pe.role.split()), **given}
+
+
+async def write_part(
+    conn: AsyncConnection, owner: records.PartOwner, pe: dict[str, Any], *, actor: str
+) -> Literal["parts_added", "parts_changed", "parts_unchanged"]:
+    """Updates the installed part of that name (the fields the entry names), or adds it."""
+    installed = (await records.parts_of(conn, [owner.id], owner=owner.kind))[owner.id]
+    same = next((p for p in installed if records.same_part_name(p["role"], pe["role"])), None)
+    if same is None:
+        await records.add_part(conn, owner, {k: pe.get(k) for k in records.PART_FIELDS}, actor=actor)
+        return "parts_added"
+    old = {k: same[k] for k in records.PART_FIELDS}
+    new = {**old, **pe, "role": same["role"]}
+    if new == old:
+        return "parts_unchanged"
+    await records.update_part(conn, owner, same, new, actor=actor)
+    return "parts_changed"
+
+
 async def run_import(
     conn: AsyncConnection, system: System, doc: ImportDoc, *, actor: str, today: dt.date
 ) -> dict[str, int]:
@@ -133,13 +156,7 @@ async def run_import(
             problems.append(f"components {e.site}:{e.type}: unknown component")
             continue
         given = {k: getattr(e, k) for k in e.model_fields_set if k in records.COMPONENT_FIELDS}
-        entries = [
-            {
-                "role": " ".join(pe.role.split()),
-                **{k: getattr(pe, k) for k in pe.model_fields_set if k != "role"},
-            }
-            for pe in e.parts
-        ]
+        entries = [part_fields(pe) for pe in e.parts]
         legacy = {k: getattr(e, k) for k in e.model_fields_set if k in LEGACY_PART_FIELDS}
         if legacy:
             entries.insert(0, {"role": records.MAIN_PART.get(comp.type_code, comp.type_code), **legacy})
@@ -192,20 +209,7 @@ async def run_import(
         out["components_changed"] += 1
     for comp, pe in part_entries:
         await conn.execute(text("SELECT id FROM component WHERE id = :id FOR UPDATE"), {"id": comp.id})
-        installed = (await records.parts_of(conn, [comp.id]))[comp.id]
-        same = next((p for p in installed if records.same_part_name(p["role"], pe["role"])), None)
-        if same is None:
-            await records.add_part(
-                conn, system, comp, {k: pe.get(k) for k in records.PART_FIELDS}, actor=actor
-            )
-            out["parts_added"] += 1
-            continue
-        new = {**{k: same[k] for k in records.PART_FIELDS}, **pe, "role": same["role"]}
-        if new == {k: same[k] for k in records.PART_FIELDS}:
-            out["parts_unchanged"] += 1
-            continue
-        await records.update_part(conn, system, comp, same, new, actor=actor)
-        out["parts_changed"] += 1
+        out[await write_part(conn, records.sensor(system, comp), pe, actor=actor)] += 1
     for comp, d in cals:
         role = d.pop("part_role")
         d["part_id"] = None

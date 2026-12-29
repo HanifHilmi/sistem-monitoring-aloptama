@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
 import type {
   Assets,
@@ -18,6 +19,7 @@ import { useDisplayStore } from '@/stores/display'
 import { formatDuration, formatRange, formatSince } from '@/utils/flags'
 import { figureLevel, int, LEVEL_TEXT, num, pct } from '@/utils/format'
 import { partModel, sortParts, usualParts } from '@/utils/parts'
+import { componentPath } from '@/utils/paths'
 import type { ChartWindow } from '@/utils/time'
 import { compassPoint } from '@/utils/weather'
 import DetectionList from './detections/DetectionList.vue'
@@ -276,6 +278,14 @@ function stateShares(f: SeriesField) {
         <dd class="num min-w-0 truncate">{{ row.value }}</dd>
       </template>
     </dl>
+    <p v-if="details && record && auth.canView" class="border-b border-line bg-sunken/50 px-3 pb-2 text-xs">
+      <RouterLink
+        :to="componentPath(systemCode, siteSlug, component.type)"
+        class="tap text-accent hover:underline"
+        data-testid="sensor-page"
+        >{{ t('records.openPage') }}</RouterLink
+      >
+    </p>
     <div
       v-if="details && record && parts.length"
       class="border-b border-line bg-sunken/50 px-3 pb-2 text-xs"

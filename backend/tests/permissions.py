@@ -121,6 +121,14 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("PATCH", "/api/v1/admin/parts/{part_id}"): "admin",
     ("POST", "/api/v1/admin/parts/{part_id}/remove"): "admin",
     ("POST", "/api/v1/admin/parts/{part_id}/replace"): "admin",
+    # The station's supporting equipment (FR-REG-008); its parts go through the routes above
+    ("GET", "/api/v1/systems/{code}/equipment"): "viewer",
+    ("GET", "/api/v1/systems/{code}/equipment/{item}"): "viewer",
+    ("POST", "/api/v1/admin/equipment"): "admin",
+    ("PUT", "/api/v1/admin/equipment/{item}"): "admin",
+    ("POST", "/api/v1/admin/equipment/{item}/parts"): "admin",
+    # One sensor's own page: its parts and calibrations with their history
+    ("GET", "/api/v1/systems/{code}/sites/{slug}/components/{component_type}"): "viewer",
     ("GET", "/api/v1/admin/alarm-names"): "admin",
     ("PUT", "/api/v1/admin/alarm-names/{name}"): "admin",
 }
@@ -141,5 +149,6 @@ PATH_VALUES = {
     "cal_id": "999999",  # no such calibration: nothing is removed
     "key_id": "999999",  # no such key: nothing is turned off
     "part_id": "999999",  # no such part: nothing is changed (POST to a component's parts without a name is refused)
+    "item": "NO-SUCH-THING",  # no such equipment: nothing is changed
     "name": "NoSuchAlarm",  # no such alarm name: nothing is re-mapped
 }

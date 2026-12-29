@@ -20,14 +20,21 @@ import { addMonths } from '@/utils/time'
 import { usualParts } from '@/utils/parts'
 
 type StoredCalibration = Omit<Calibration, 'part'> & { site: string; type: string; part_id: number | null }
-type StoredPart = Required<Omit<Part, 'part_number' | 'serial_number' | 'notes' | 'removed_reason'>> & {
+type StoredPart = Required<
+  Omit<Part, 'part_number' | 'serial_number' | 'notes' | 'removed_reason' | 'component_id' | 'equipment_id'>
+> & {
+  component_id?: number
+  equipment_id?: number
   part_number: string | null
   serial_number: string | null
   notes: string | null
   removed_reason: string | null
+  /** of a sensor: where it is */
   site: string
   type: string
 }
+/** whose part it is: a sensor's, or a piece of supporting equipment's (mocks/equipment.ts) */
+type Owner = { component_id: number; site: string; type: string } | { equipment_id: number }
 interface State {
   station: Omit<StationMeta, 'name' | 'icao'>
   sites: Record<string, SiteMeta>
@@ -36,7 +43,7 @@ interface State {
   calibrations: StoredCalibration[]
 }
 
-const KEY = 'simola.mock.records.v2'
+const KEY = 'simola.mock.records.v3'
 const DAY = 86_400_000
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10)
 
@@ -164,6 +171,52 @@ function seed(now: number): State {
         } else parts.push(part(installed, null, null))
       }
     }
+  // supporting equipment (mocks/equipment.ts): a UPS whose battery was replaced twice, and a computer
+  const unit = (
+    equipment: number,
+    role: string,
+    model: string,
+    serial: string,
+    from: string,
+  ): StoredPart => ({
+    id: parts.length + 1,
+    equipment_id: equipment,
+    site: '',
+    type: '',
+    role,
+    manufacturer: 'Example',
+    model,
+    part_number: null,
+    serial_number: serial,
+    firmware: null,
+    installed_on: from,
+    removed_on: null,
+    removed_reason: null,
+    replaces: null,
+    replaced_by: null,
+    notes: null,
+    created_by: 'equipment-import',
+    created_at: at,
+    updated_by: null,
+    updated_at: null,
+  })
+  const swap = (old: StoredPart, serial: string, on: string, why: string): StoredPart => {
+    const next = { ...unit(old.equipment_id!, old.role, old.model!, serial, on), replaces: old.id }
+    Object.assign(old, { removed_on: on, removed_reason: why, replaced_by: next.id })
+    parts.push(next)
+    return next
+  }
+  parts.push(unit(1, 'Main unit', 'Rack 1U', 'C-10231', '2019-08-14'))
+  parts.push(unit(2, 'Main unit', 'Power 3000', 'U-51007', '2019-08-14'))
+  swap(parts[parts.length - 1]!, 'U-88120', '2024-03-12', 'Failed when it switched to the battery.')
+  parts.push(unit(2, 'Battery', 'Pack 72V', 'B-07722', '2019-08-14'))
+  swap(
+    swap(parts[parts.length - 1]!, 'B-11850', '2022-08-19', 'Planned.'),
+    'B-20418',
+    '2026-02-03',
+    'Low capacity.',
+  )
+  parts.push(unit(3, 'Main unit', 'Desktop', 'P-40071', '2023-05-02'))
   const calibrations: State['calibrations'] = []
   let id = 0
   for (const [key, list] of Object.entries(CAL)) {
@@ -312,6 +365,11 @@ export function parts(site: string, type: string, full: boolean, removed = false
     .parts.filter((p) => p.site === site && p.type === type && (removed || p.removed_on === null))
     .map((p) => publicPart(p, full))
 }
+/** A piece of supporting equipment's parts, installed ones or every one ever recorded. */
+export const equipmentPartsOf = (equipmentId: number, removed: boolean): Part[] =>
+  current()
+    .parts.filter((p) => p.equipment_id === equipmentId && (removed || p.removed_on === null))
+    .map((p) => publicPart(p, true))
 export const partById = (id: number) => current().parts.find((p) => p.id === id) ?? null
 
 const clean = (s: string | null | undefined) => s?.trim() || null
@@ -330,20 +388,13 @@ export function checkRemoval(p: StoredPart, removedOn: string, now: number): str
   if (p.installed_on && removedOn < p.installed_on) return 'removed_before_installed'
   return null
 }
-export function addPart(
-  componentId: number,
-  site: string,
-  type: string,
-  d: PartDraft,
-  by: string,
-  now: number,
-) {
+export function addPart(owner: Owner, d: PartDraft, by: string, now: number) {
   const s = current()
   const part: StoredPart = {
     id: Math.max(0, ...s.parts.map((x) => x.id)) + 1,
-    component_id: componentId,
-    site,
-    type,
+    site: '',
+    type: '',
+    ...owner,
     role: d.role.trim().replace(/\s+/g, ' '),
     manufacturer: clean(d.manufacturer),
     model: clean(d.model),
@@ -403,7 +454,11 @@ export function replacePart(
   now: number,
 ) {
   const old = removePart(id, removedOn, notes, by, now)
-  const added = addPart(old.component_id, old.site, old.type, d, by, now)
+  const owner: Owner =
+    old.equipment_id !== undefined
+      ? { equipment_id: old.equipment_id }
+      : { component_id: old.component_id!, site: old.site, type: old.type }
+  const added = addPart(owner, d, by, now)
   added.replaces = old.id
   old.replaced_by = added.id
   save()

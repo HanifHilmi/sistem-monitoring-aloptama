@@ -34,6 +34,64 @@ export function usualParts(type: string, fields: readonly string[] = []): string
   return list
 }
 
+/** Part names offered for supporting equipment (FR-REG-008), by what its code says it is. Any other can be typed. */
+export function equipmentParts(code: string): string[] {
+  if (/SOLAR/.test(code)) return ['Solar panel', 'Battery', 'Charge controller']
+  if (/^PC\b/.test(code)) return ['Main unit', 'Monitor']
+  if (/UPS/.test(code)) return ['Main unit', 'Battery']
+  if (/RADIO|LINK|WAVE/.test(code)) return ['Main unit', 'Radio', 'Antenna']
+  return ['Main unit']
+}
+
+/** A code for new equipment from its name: "PC Client 2" → "PC-CLIENT-2", whole words up to 20 characters. */
+export function suggestCode(name: string): string {
+  const words = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter(Boolean)
+  let code = ''
+  for (const w of words) {
+    const next = code ? `${code}-${w}` : w.slice(0, 20)
+    if (next.length > 20) break
+    code = next
+  }
+  return code
+}
+
+/** One line of the replacement timeline: the parts that were in the same place one after another. */
+export interface PartLane {
+  role: string
+  bars: { part: Part; from: string | null; to: string | null }[]
+}
+
+/** The timeline of a sensor's or a piece of equipment's parts, in the usual order. A replacement without an installation
+ * date counts from the day the part before it came out, as on the server (records.parts_on). */
+export function partLanes(parts: readonly Part[], expected: readonly string[]): PartLane[] {
+  const byId = new Map(parts.map((p) => [p.id, p]))
+  const bars = parts
+    .map((part) => ({
+      part,
+      from: part.installed_on ?? byId.get(part.replaces ?? -1)?.removed_on ?? null,
+      to: part.removed_on,
+    }))
+    .sort((a, b) => (a.from ?? '').localeCompare(b.from ?? '') || a.part.id - b.part.id)
+  const lanes: PartLane[] = []
+  for (const bar of bars) {
+    const last = (l: PartLane) => l.bars[l.bars.length - 1]!
+    const free = (l: PartLane) => last(l).to !== null && (bar.from ?? '') >= last(l).to!
+    const lane =
+      lanes.find((l) => last(l).part.id === bar.part.replaces) ??
+      lanes.find((l) => samePart(l.role, bar.part.role) && free(l))
+    if (lane) {
+      lane.bars.push(bar)
+      lane.role = bar.part.role // the name the part has now
+    } else lanes.push({ role: bar.part.role, bars: [bar] })
+  }
+  return sortParts(lanes, expected)
+}
+
 /** Usual parts with no installed part of that name yet (names compared without case or extra spaces). */
 export function missingParts(
   expected: readonly string[],

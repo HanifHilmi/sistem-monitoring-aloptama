@@ -1,53 +1,49 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { api, ApiProblem } from '@/api/client'
-import type { ComponentRow, Part, PartDraft } from '@/api/types'
-import { useLoader } from '@/composables/useLoader'
-import { useDisplayStore } from '@/stores/display'
-import { useAdminSystem } from '@/stores/admin'
-import { mainPart, missingParts, partModel, samePart, sortParts, usualParts } from '@/utils/parts'
+import type { Part, PartDraft } from '@/api/types'
+import { useReveal } from '@/composables/useReveal'
+import { missingParts, partModel, samePart, sortParts } from '@/utils/parts'
 
-// A sensor's physical parts (R3.7): each with its own numbers. Replacing a part closes the old one and adds the new
-// one, so the history of what was installed when stays. Parts never change the sensor's figures; a calibration counts
-// only while the sensor it was done on is installed (D:SWAP).
-const props = defineProps<{ component: ComponentRow }>()
+// The physical parts of a sensor (R3.7) or of supporting equipment (FR-REG-008), each with its own numbers. Replacing a
+// part closes the old one and adds the new one, so the history of what was installed when stays. Parts never change a
+// figure; a calibration counts only while the sensor it was done on is installed (D:SWAP).
+const props = defineProps<{
+  /** every part ever recorded */
+  parts: Part[]
+  /** the names this item usually has, in order */
+  usual: string[]
+  /** offer the usual parts that have no record yet */
+  complete?: boolean
+  /** the name of the part that is the sensor itself */
+  sensor?: string
+  /** an Admin: the buttons and the form */
+  editable: boolean
+  add: (draft: PartDraft) => Promise<unknown>
+}>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
-const systemCode = useAdminSystem()
-const display = useDisplayStore()
 const today = new Date().toISOString().slice(0, 10)
 const errorText = (code: string) =>
   t(`records.error.${code}`) === `records.error.${code}` ? t('common.error') : t(`records.error.${code}`)
 
-// Every part ever recorded; the installed ones are those not removed.
-const all = useLoader<Part[]>(() => api.parts(props.component.id, true))
-void all.load()
-const fields = ref<string[]>([])
-void display.system(systemCode).then((info) => {
-  const site = info.sites.find((s) => s.slug === props.component.site)
-  fields.value = site?.components.find((c) => c.type === props.component.type)?.fields ?? []
-})
-const usual = computed(() => usualParts(props.component.type, fields.value))
 const installed = computed(() =>
   sortParts(
-    (all.data.value ?? []).filter((p) => p.removed_on === null),
-    usual.value,
+    props.parts.filter((p) => p.removed_on === null),
+    props.usual,
   ),
 )
-const removed = computed(() =>
-  (all.data.value ?? [])
-    .filter((p) => p.removed_on !== null)
-    .sort((a, b) => (b.removed_on ?? '').localeCompare(a.removed_on ?? '')),
+const missing = computed(() =>
+  props.editable && props.complete ? missingParts(props.usual, installed.value) : [],
 )
-const missing = computed(() => (all.data.value ? missingParts(usual.value, installed.value) : []))
-const showRemoved = ref(false)
-const isSensor = (p: Part) => samePart(p.role, mainPart(props.component.type) ?? '')
-const byId = (id: number | null) => (id === null ? null : (all.data.value ?? []).find((p) => p.id === id))
+const isSensor = (p: Part) => props.sensor !== undefined && samePart(p.role, props.sensor)
+const byId = (id: number | null) => (id === null ? null : props.parts.find((p) => p.id === id))
 
 // ---- one form at a time: add, edit, replace or remove ----------------------------------------------------
 type Mode = { kind: 'add' } | { kind: 'edit' | 'replace' | 'remove'; part: Part }
 const mode = ref<Mode | null>(null)
+useReveal(useTemplateRef<HTMLElement>('form'), () => mode.value)
 const KEYS = [
   'role',
   'manufacturer',
@@ -122,7 +118,7 @@ async function submit() {
   busy.value = true
   error.value = null
   try {
-    if (m.kind === 'add') await api.addPart(props.component.id, body())
+    if (m.kind === 'add') await props.add(body())
     else if (m.kind === 'edit') await api.updatePart(m.part.id, body())
     else if (m.kind === 'replace')
       await api.replacePart(m.part.id, {
@@ -132,7 +128,6 @@ async function submit() {
       })
     else await api.removePart(m.part.id, removal.on, removal.notes.trim() || null)
     mode.value = null
-    await all.load({ silent: true })
     emit('changed')
   } catch (e) {
     error.value = e instanceof ApiProblem ? e.code : 'network_error'
@@ -155,12 +150,15 @@ const saveLabel = computed(() =>
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" :aria-label="t('records.tab.parts')">
-    <p class="text-sm text-ink-2">{{ t('parts.intro') }}</p>
-
+  <section class="flex flex-col gap-3" :aria-label="t('parts.siteTitle')">
     <div class="flex flex-wrap items-center gap-2">
-      <h3 class="eyebrow">{{ t('parts.installed', { n: installed.length }, installed.length) }}</h3>
-      <button v-if="mode === null" type="button" class="btn-primary ml-auto py-1 text-xs" @click="startAdd()">
+      <h2 class="eyebrow">{{ t('parts.installed', { n: installed.length }, installed.length) }}</h2>
+      <button
+        v-if="editable && mode === null"
+        type="button"
+        class="btn-primary ml-auto py-1 text-xs"
+        @click="startAdd()"
+      >
         {{ t('parts.add') }}
       </button>
     </div>
@@ -168,7 +166,9 @@ const saveLabel = computed(() =>
     <!-- add / edit / replace / remove -->
     <form
       v-if="mode !== null"
-      class="flex flex-col gap-3 rounded-md border border-line bg-sunken/60 p-3"
+      ref="form"
+      tabindex="-1"
+      class="flex scroll-mt-20 flex-col gap-3 rounded-lg border border-line bg-surface p-3.5 outline-none"
       novalidate
       data-testid="part-form"
       @submit.prevent="submit"
@@ -232,7 +232,7 @@ const saveLabel = computed(() =>
               aria-describedby="part-role-hint"
             />
             <datalist id="part-roles">
-              <option v-for="r in usual" :key="r" :value="r" />
+              <option v-for="u in usual" :key="u" :value="u" />
             </datalist>
             <span id="part-role-hint" class="text-[0.6875rem] text-ink-3">{{ t('parts.roleHint') }}</span>
           </div>
@@ -280,89 +280,72 @@ const saveLabel = computed(() =>
     </form>
 
     <!-- installed now -->
-    <div v-if="!all.data.value" class="h-24 animate-pulse rounded bg-sunken" aria-busy="true" />
-    <template v-else>
-      <p v-if="!installed.length && !missing.length" class="text-sm text-ink-3">{{ t('parts.none') }}</p>
-      <ul class="flex flex-col" data-testid="parts-installed">
-        <li
-          v-for="p in installed"
-          :key="p.id"
-          class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 border-t border-line py-2 text-sm"
-          data-testid="part-row"
-        >
-          <span class="min-w-0">
-            <span class="font-medium">{{ p.role }}</span>
-            <span class="text-ink-2"> · {{ partModel(p) || '—' }}</span>
-            <span class="num block text-xs text-ink-2">
-              {{ t('records.meta.part_number') }} {{ p.part_number ?? '—' }} ·
-              {{ t('records.meta.serial_number') }} {{ p.serial_number ?? '—' }}
-              <template v-if="p.firmware"> · {{ t('records.meta.firmware') }} {{ p.firmware }}</template>
-            </span>
-            <span class="num block text-xs text-ink-3">
-              {{
-                p.installed_on
-                  ? t('parts.installedOn', { date: p.installed_on })
-                  : t('parts.installedUnknown')
-              }}
-              <template v-if="byId(p.replaces)?.serial_number">
-                · {{ t('parts.replaces', { sn: byId(p.replaces)!.serial_number }) }}</template
-              >
-            </span>
-            <span v-if="p.notes" class="block text-xs text-ink-2">{{ p.notes }}</span>
-          </span>
-          <span v-if="mode === null" class="flex shrink-0 items-start gap-3 text-xs">
-            <button type="button" class="text-accent hover:underline" @click="startEdit(p)">
+    <p
+      v-if="!installed.length && !missing.length"
+      class="rounded-lg border border-dashed border-line px-4 py-6 text-center text-sm text-ink-3"
+    >
+      {{ t('parts.none') }}
+    </p>
+    <ul
+      v-else
+      class="grid grid-cols-[repeat(auto-fit,minmax(min(16rem,100%),1fr))] gap-3"
+      data-testid="parts-installed"
+    >
+      <li
+        v-for="p in installed"
+        :key="p.id"
+        class="flex flex-col gap-2 rounded-lg border border-line bg-surface px-3.5 py-3"
+        data-testid="part-row"
+      >
+        <div class="flex items-start gap-3">
+          <div class="min-w-0 flex-1">
+            <p class="text-xs text-ink-3">{{ p.role }}</p>
+            <p class="text-sm font-semibold break-words">{{ partModel(p) || '—' }}</p>
+          </div>
+          <span v-if="editable && mode === null" class="flex shrink-0 gap-3 text-xs">
+            <button type="button" class="tap text-accent hover:underline" @click="startEdit(p)">
               {{ t('flags.edit') }}
             </button>
-            <button type="button" class="text-accent hover:underline" @click="startReplace(p)">
+            <button type="button" class="tap text-accent hover:underline" @click="startReplace(p)">
               {{ t('parts.replace') }}
             </button>
-            <button type="button" class="text-bad hover:underline" @click="startRemove(p)">
+            <button type="button" class="tap text-bad hover:underline" @click="startRemove(p)">
               {{ t('parts.remove') }}
             </button>
           </span>
-        </li>
-        <!-- usual parts with no record yet -->
-        <li
-          v-for="r in missing"
-          :key="`missing-${r}`"
-          class="flex items-center gap-3 border-t border-dashed border-line py-2 text-sm"
-          data-testid="part-missing"
-        >
-          <span class="min-w-0 flex-1 text-ink-3">
-            {{ r }} <span class="text-xs">· {{ t('parts.notRecorded') }}</span>
-          </span>
-          <button v-if="mode === null" type="button" class="btn py-0.5 text-xs" @click="startAdd(r)">
-            {{ t('parts.addOne') }}
-          </button>
-        </li>
-      </ul>
-
-      <!-- history -->
-      <template v-if="removed.length">
-        <button
-          type="button"
-          class="self-start text-xs text-accent hover:underline"
-          :aria-expanded="showRemoved"
-          @click="showRemoved = !showRemoved"
-        >
-          {{ showRemoved ? t('parts.hideRemoved') : t('parts.showRemoved', { n: removed.length }) }}
+        </div>
+        <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3.5 gap-y-0.5 text-xs">
+          <template v-for="k in ['part_number', 'serial_number', 'firmware'] as const" :key="k">
+            <template v-if="k !== 'firmware' || p.firmware">
+              <dt class="text-ink-3">{{ t(`records.meta.${k}`) }}</dt>
+              <dd class="num break-words">{{ p[k] || '—' }}</dd>
+            </template>
+          </template>
+        </dl>
+        <p v-if="p.notes" class="text-xs text-ink-2">{{ p.notes }}</p>
+        <p class="num mt-auto border-t border-line pt-2 text-xs text-ink-3">
+          {{
+            p.installed_on ? t('parts.installedOn', { date: p.installed_on }) : t('parts.installedUnknown')
+          }}
+          <template v-if="byId(p.replaces)?.serial_number">
+            · {{ t('parts.replaces', { sn: byId(p.replaces)!.serial_number }) }}</template
+          >
+        </p>
+      </li>
+      <!-- usual parts with no record yet -->
+      <li
+        v-for="m in missing"
+        :key="`missing-${m}`"
+        class="flex items-center gap-3 rounded-lg border border-dashed border-line px-3.5 py-3 text-sm"
+        data-testid="part-missing"
+      >
+        <span class="min-w-0 flex-1 text-ink-3">
+          {{ m }} <span class="text-xs">· {{ t('parts.notRecorded') }}</span>
+        </span>
+        <button v-if="mode === null" type="button" class="btn py-0.5 text-xs" @click="startAdd(m)">
+          {{ t('parts.addOne') }}
         </button>
-        <ol v-if="showRemoved" class="flex flex-col" data-testid="parts-removed">
-          <li v-for="p in removed" :key="p.id" class="border-t border-line py-2 text-xs text-ink-2">
-            <span class="font-medium text-ink">{{ p.role }}</span> · {{ partModel(p) || '—' }}
-            <template v-if="p.serial_number"> · {{ t('records.sn', { sn: p.serial_number }) }}</template>
-            <span class="num block">
-              {{ t('parts.span', { from: p.installed_on ?? '?', to: p.removed_on }) }}
-              <template v-if="byId(p.replaced_by)?.serial_number">
-                · {{ t('parts.replacedBy', { sn: byId(p.replaced_by)!.serial_number }) }}</template
-              >
-            </span>
-            <span v-if="p.removed_reason" class="block">{{ p.removed_reason }}</span>
-            <span v-if="p.notes" class="block text-ink-3">{{ p.notes }}</span>
-          </li>
-        </ol>
-      </template>
-    </template>
+      </li>
+    </ul>
   </section>
 </template>

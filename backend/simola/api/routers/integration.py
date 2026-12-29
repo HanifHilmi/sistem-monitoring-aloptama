@@ -12,7 +12,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import events, netfigures, records, shift
+from simola import equipment, events, netfigures, records, shift
 from simola.api.deps import ApiError, parse_period, systems
 from simola.api.security import require_key
 from simola.core.db import connection
@@ -31,10 +31,17 @@ def _today() -> dt.date:
 @router.get("/laik", dependencies=[Depends(require_key("components"))])
 async def laik(on: dt.date, conn: AsyncConnection = Depends(connection)) -> dict[str, Any]:
     """Every component of every system as it stood on a day (UTC) up to today, from SIMOLA's records as they are
-    now: its calibration, whether it counts as laik operasi, and its records. Each system has its own count."""
+    now: its calibration, whether it counts as laik operasi, and its records. Each system has its own count. Its
+    supporting equipment (FR-REG-008) is a list of its own and in no count."""
     if on > _today():
         raise ApiError(422, "future_day", "that day has not come yet")
-    return {"on": on, "systems": [await records.laik_on(conn, s, on) for s in await systems(conn)]}
+    return {
+        "on": on,
+        "systems": [
+            await records.laik_on(conn, s, on) | {"equipment": await equipment.on_day(conn, s, on)}
+            for s in await systems(conn)
+        ],
+    }
 
 
 @router.get("/events", dependencies=[Depends(require_key("components"))])

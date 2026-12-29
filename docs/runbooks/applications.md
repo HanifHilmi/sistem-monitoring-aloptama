@@ -1,16 +1,22 @@
-# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, v2.24, v2.28, FR-INT)
+# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, v2.24, v2.28, v2.31, FR-INT)
 
 An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). A key reads one thing:
 
 | A key for | Reads | Way in |
 |---|---|---|
-| Component data: calibrations and metadata | `GET /api/integration/v1/laik?on=<UTC day>` | only inside the server, through Coolify's proxy |
+| Component data: calibrations and metadata, and each system's supporting equipment (v2.31) | `GET /api/integration/v1/laik?on=<UTC day>` | only inside the server, through Coolify's proxy |
 | (the same key) lost minutes and AWOS alarms | `GET /api/integration/v1/events?from=<UTC day>&to=<UTC day>`, at most 31 days | the same |
 | (the same key) the figures of a shift | `GET /api/integration/v1/figures?from=<UTC time>&to=<UTC time>`, at most 48 hours | the same |
 | (the same key) the station's networks | `GET /api/integration/v1/network?from=<UTC time>&to=<UTC time>`, at most 48 hours | the same |
 | The latest reports | `GET /api/v1/systems/<system>/reports/latest` | SIMOLA's public address |
 
 Both send the key as `Authorization: Bearer <key>`.
+
+An application may link to the page of one sensor or one piece of equipment (FR-REG-009); whoever opens it signs in to
+SIMOLA with their own account:
+
+- `/systems/<system>/sites/<site>/components/<type>`, for example `/systems/WIDN-CAT3/sites/04/components/ATRH`
+- `/systems/<system>/equipment/<code>`, with the code from the list `equipment` in the answer
 
 ## Make a key and hand it over
 

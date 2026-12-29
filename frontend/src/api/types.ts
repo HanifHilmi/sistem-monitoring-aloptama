@@ -708,7 +708,9 @@ export interface ComponentMeta {
  */
 export interface Part {
   id: number
-  component_id: number
+  /** the sensor, or the piece of supporting equipment, it belongs to */
+  component_id?: number
+  equipment_id?: number
   /** what the part is, e.g. "Thermohygrometer", "Receiver 2" (an English name in both languages) */
   role: string
   manufacturer: string | null
@@ -743,6 +745,36 @@ export interface PartDraft {
   installed_on: string | null
   notes: string | null
 }
+
+/** One sensor's own page (signed-in users, FR-REG-008): every part it ever had and its calibrations. */
+export interface ComponentRecord {
+  component: ComponentRow
+  parts: Part[]
+  calibrations: Calibration[]
+}
+
+/** The place of supporting equipment that stands at no site. */
+export const SERVER_PLACE = 'server'
+
+/** Supporting equipment (FR-REG-008): servers, computers, links and power. In no count; signed-in users only. */
+export interface Equipment {
+  /** chosen once: other applications keep their history under it */
+  code: string
+  name: string
+  /** a site's slug, or SERVER_PLACE */
+  place: string
+  place_name: string
+  /** the CDP, when SIMOLA reads its data from this computer: it can't be ended */
+  cdp: string | null
+  in_service: boolean
+  in_service_from: string | null
+  in_service_to: string | null
+  notes: string | null
+  /** in the list the parts installed now; on its own page every part it ever had */
+  parts: Part[]
+}
+
+export type EquipmentDraft = Pick<Equipment, 'name' | 'place' | 'in_service_from' | 'in_service_to' | 'notes'>
 
 /** Replace a part: the old one is removed on ``removed_on`` and ``part`` is installed in its place. */
 export interface PartReplacement {

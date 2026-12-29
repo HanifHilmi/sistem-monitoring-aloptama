@@ -27,6 +27,21 @@ export const router = createRouter({
       component: () => import('@/views/SiteView.vue'),
       props: true,
     },
+    // One sensor, and one piece of supporting equipment (FR-REG-008). Other applications link to these two addresses.
+    {
+      path: '/systems/:code/sites/:slug/components/:type',
+      name: 'component',
+      component: () => import('@/views/ComponentView.vue'),
+      props: true,
+      meta: { role: 'viewer' },
+    },
+    {
+      path: '/systems/:code/equipment/:item',
+      name: 'equipment',
+      component: () => import('@/views/EquipmentView.vue'),
+      props: true,
+      meta: { role: 'viewer' },
+    },
     // Wall screen / TV: current month, no controls, larger type, refreshes itself.
     {
       path: '/systems/:code/data-quality',

@@ -17,12 +17,16 @@ const SIGNED_IN = [
   `${BOARD}/alarms`,
   `${BOARD}/alarms?tab=history`,
   `${BOARD}/exports`,
+  // one sensor, and one piece of supporting equipment (FR-REG-009)
+  `${site('04')}/components/ATRH`,
+  `${BOARD}/equipment/UPS`,
 ]
 const ADMIN = [
   '/',
   ...['users', 'keys', 'audit', 'flags', 'review', 'rules', 'calibration', 'components'].map(
     (p) => `/admin/${p}`,
   ),
+  '/admin/components?list=equipment',
 ]
 
 /** Texts on screen that are smaller than 11 px, or too faint for what they are written on. */
@@ -79,6 +83,7 @@ const unreadable = (page: Page) =>
   })
 
 async function check(page: Page, paths: string[]): Promise<void> {
+  test.setTimeout(90_000) // up to a dozen pages in one test
   for (const path of paths) {
     await page.goto(path)
     await expect(
@@ -86,7 +91,7 @@ async function check(page: Page, paths: string[]): Promise<void> {
         .getByRole('heading', { level: 1 })
         .or(page.getByRole('heading', { level: 2 }))
         .first(),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 30_000 }) // the sample data's own work can hold a page up on a busy machine
     await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0)
     expect.soft(await unreadable(page), path).toEqual([])
     await expectNoPageScroll(page)

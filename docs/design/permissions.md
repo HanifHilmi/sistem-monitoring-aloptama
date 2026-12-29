@@ -72,6 +72,9 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/pictures/latest.jpg` | Viewer |
 |  | `GET /api/v1/systems/{code}/pictures/days/{day}.jpg` | Viewer |
 | View asset metadata (serial and part numbers, and calibrations beyond calibrated or not, only signed in) | `GET /api/v1/systems/{code}/assets` | Public |
+| View one sensor's own page: every part it had and its calibrations | `GET /api/v1/systems/{code}/sites/{slug}/components/{component_type}` | Viewer |
+| View the station's supporting equipment and its parts | `GET /api/v1/systems/{code}/equipment` | Viewer |
+|  | `GET /api/v1/systems/{code}/equipment/{item}` | Viewer |
 | View AWOS alarm list, history and message text | `GET /api/v1/systems/{code}/alarms/active` | Viewer |
 |  | `GET /api/v1/systems/{code}/alarms` | Viewer |
 | View infrastructure details (health internals, ingestion diagnostics) | `GET /api/v1/internal/health` | Viewer |
@@ -121,6 +124,9 @@ audit log itself stays Admin-only.
 |  | `PATCH /api/v1/admin/parts/{part_id}` | Admin |
 |  | `POST /api/v1/admin/parts/{part_id}/remove` | Admin |
 |  | `POST /api/v1/admin/parts/{part_id}/replace` | Admin |
+|  | `POST /api/v1/admin/equipment` | Admin |
+|  | `PUT /api/v1/admin/equipment/{item}` | Admin |
+|  | `POST /api/v1/admin/equipment/{item}/parts` | Admin |
 |  | `GET /api/v1/admin/alarm-names` | Admin |
 |  | `PUT /api/v1/admin/alarm-names/{name}` | Admin |
 | Start reprocess / recompute jobs | `GET /api/v1/admin/jobs` | Admin |

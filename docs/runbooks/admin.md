@@ -77,14 +77,43 @@ The registry page also holds the records (FR-REG-004):
 - **Station:** WMO number (5 digits), airport name, coordinates, elevation, procurement year (1950 to this year),
   notes. Name and ICAO code stay as the registry has them.
 - **Each site:** coordinates, elevation, threshold elevation, description.
-- **Each sensor** (*Open* → Details): sensor type, installed on (not in the future), notes: the sensor as a whole.
-- **Each sensor's parts** (*Open* → Parts, R3.7): see below.
+- **Each sensor:** *Open* leads to the sensor's own page (PRD v2.31): its parts and their history, its calibrations and
+  its record. *Edit* beside the details changes the sensor type, installed on (not in the future) and notes, the sensor
+  as a whole, and its in-service period.
+- **Supporting equipment** (the second list, beside *Sensors*): see below.
+
+Viewers can read a sensor's page too, without the buttons: *Open this sensor's page* under its details on the site page.
 
 Everyone sees these on the site pages, **except part and serial numbers, part notes and who changed them, which
 only signed-in users see**. A save replaces the whole record; every change is audited with before and after.
 Records never change a figure.
 
-## Sensor parts (Admin → Registry → a sensor → Parts)
+## Supporting equipment (Admin → Registry → Supporting equipment)
+
+Servers, client PCs, radio links and power, per system (PRD v2.31, FR-REG-008). **It is in no count**: adding, ending or
+replacing equipment changes no figure, no laik operasi and no problem, and starts no job. Signed-in users only.
+
+- **Add equipment:** name, place (a site, or *Server & Client*), code, since when, notes. The code is proposed from the
+  name and **can't be changed once saved**, because LOGTEK keeps its history under it. After saving, its page opens for
+  the parts.
+- **A new unit is a new part**, not new equipment: open the equipment and *Replace* the part. The old unit stays in the
+  history.
+- **Edit** (beside the details) renames, moves or ends it. It can't be deleted. A computer SIMOLA reads its data from
+  can't be ended here.
+- Every change is in the audit log, under *equipment*; parts are under *part* as before.
+
+**Loading a list at once:** `simola import-equipment <file.json> --actor <name> [--dry-run]` in the worker container:
+
+```json
+{"equipment": [{"system": "WIDN-CAT3", "code": "UPS", "name": "UPS", "place": "server", "notes": "…",
+                "parts": [{"role": "Main unit", "manufacturer": "…", "model": "…", "serial_number": "…"}]}]}
+```
+
+`place` is a site's code in its page address, or `server`; `cdp` names the CDP when SIMOLA reads from that computer. A code that is already there
+stays as it is and only its parts are written. One refusal stops the import and nothing is written; run it with
+`--dry-run` first. Keep the file private: the repository is public and the station's list is not.
+
+## Sensor parts (a sensor's page, or an equipment's)
 
 A sensor is made of physical parts, each with its own numbers: the thermohygrometer and its MARS, the barometer and
 its quadplate, the ceilometer and its blower, the RVR's transmitters, receivers, logger and (Runway 04) ALS. Each
@@ -110,12 +139,13 @@ stay in English in both languages.
 - **Replace** (a physical swap, e.g. the Runway 04 thermohygrometer on 14 October): give the date the old part came
   out and why, then the new part (same name, maker, model and part number filled in; type its serial number). The
   old part keeps its record with the removal date and reason, the new one is linked to it ("replaced S/N …"), and
-  one audit entry, *Replaced sensor part*, holds both. It can be entered after the fact: the part history shows the
+  one audit entry, *Replaced a part*, holds both. It can be entered after the fact: the part history shows the
   swap date, the audit log when it was entered.
 - **Edit** corrects a mistake (a mistyped serial number); it is not a replacement. The audit log keeps before and
   after.
 - **Remove** takes a part out without a replacement (e.g. sent for repair). It stays in the history.
-- *Show removed parts* lists every part that came out, with its dates and reason.
+- *Replacements* shows the units that followed each other on a time line, and below it every part that came out, with
+  its date and reason.
 - Parts are never deleted and never change a figure. A part comes out once, on or after its installation date, and
   a replacement goes in on or after that day.
 
@@ -124,7 +154,7 @@ On 2026-11-20 (migration 0012) each sensor's existing details became its first p
 Lightning detector). An RVR's record described the whole visibility sensor, so it became "Visibility sensor":
 rename it (*Edit*) to the unit that carries that serial number, and add the others.
 
-## Calibration and laik operasi (Admin → Calibration, or a component's Calibration tab)
+## Calibration and laik operasi (Admin → Calibration, or a component's page)
 
 Everything on this page is for signed-in users. The public only sees, on the site pages, whether each component is
 calibrated: *calibrated* when it counts as laik operasi (below), *not calibrated* when it does not, or that there is

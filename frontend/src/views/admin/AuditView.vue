@@ -47,6 +47,7 @@ const ENTITIES = [
   'job',
   'mandatory',
   'component',
+  'equipment',
   'flag',
   'rule',
   'detection',

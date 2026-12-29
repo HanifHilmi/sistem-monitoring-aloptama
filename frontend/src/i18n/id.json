@@ -760,10 +760,12 @@
       "calibration_removed": "Menghapus kalibrasi",
       "alarm_mapping_changed": "Mengubah pemetaan alarm",
       "export": "Mengunduh ekspor",
-      "part_added": "Menambah part sensor",
-      "part_changed": "Mengubah part sensor",
-      "part_replaced": "Mengganti part sensor",
-      "part_removed": "Melepas part sensor"
+      "part_added": "Menambah part",
+      "part_changed": "Mengubah part",
+      "part_replaced": "Mengganti part",
+      "part_removed": "Melepas part",
+      "equipment_added": "Menambah peralatan",
+      "equipment_changed": "Mengubah peralatan"
     },
     "entity": {
       "user": "pengguna",
@@ -781,7 +783,8 @@
       "site": "lokasi",
       "calibration": "kalibrasi",
       "alarm": "alarm",
-      "export": "ekspor"
+      "export": "ekspor",
+      "equipment": "peralatan"
     },
     "yes": "ya",
     "no": "tidak",
@@ -842,7 +845,8 @@
       "sensor_type": "Jenis sensor",
       "name": "Nama",
       "scope": "Boleh membaca",
-      "last_used_at": "Terakhir dipakai"
+      "last_used_at": "Terakhir dipakai",
+      "place": "Lokasi"
     },
     "reason": {
       "password": "kata sandi salah",
@@ -995,7 +999,8 @@
     "toHint": "Kosong: masih beroperasi.",
     "order": "'Mulai' harus sebelum 'sampai'.",
     "effect": "Menyimpan akan menghitung ulang angka untuk semua hari dan dicatat di log audit. Menit di luar periode tidak lagi diharapkan, sehingga angka komponen ini, situsnya, dan OLA berubah untuk hari-hari tersebut.",
-    "save": "Simpan periode"
+    "save": "Simpan periode",
+    "period": "Periode operasi"
   },
   "flags": {
     "title": "Penandaan data",
@@ -1403,7 +1408,6 @@
     "onDate": "Pada",
     "preview": "Jatuh tempo berikutnya {date}, hari ini | Jatuh tempo berikutnya {date}, {n} hari lagi | Jatuh tempo berikutnya {date}, {n} hari lagi",
     "save": "Simpan kalibrasi",
-    "history": "Riwayat",
     "none": "Belum ada kalibrasi yang dicatat.",
     "interval": "setiap {n} bulan",
     "removeConfirm": "Hapus catatan ini? Penghapusan tetap tercatat di log audit.",
@@ -1474,18 +1478,12 @@
       "all": "Pilih semua {n}",
       "clear": "Batalkan pilihan",
       "save": "Simpan kalibrasi | Simpan {n} kalibrasi | Simpan {n} kalibrasi"
-    }
+    },
+    "latest": "Kalibrasi terakhir"
   },
   "records": {
     "title": "Registri dan metadata",
     "subtitle": "Stasiun, lokasinya, dan setiap sensor: apa yang terpasang, kalibrasinya, dan periode operasinya. Kalibrasi, nomor seri, dan nomor part hanya untuk pengguna yang masuk.",
-    "tabs": "Bagian sensor",
-    "tab": {
-      "details": "Rincian",
-      "calibration": "Kalibrasi",
-      "service": "Periode operasi",
-      "parts": "Part"
-    },
     "meta": {
       "sensor_type": "Jenis sensor",
       "manufacturer": "Pabrikan",
@@ -1545,9 +1543,19 @@
       "validated_on_required": "Isi tanggal validasi sertifikat untuk laik atau tidak laik.",
       "result_required": "Pilih laik atau tidak laik, atau kosongkan tanggal validasinya.",
       "already_recorded": "Salah satu komponen sudah punya kalibrasi pada tanggal itu. Tidak ada yang disimpan.",
-      "already_validated": "Hasil salah satu sertifikat sudah diisi. Muat ulang halaman ini; tidak ada yang disimpan."
+      "already_validated": "Hasil salah satu sertifikat sudah diisi. Muat ulang halaman ini; tidak ada yang disimpan.",
+      "code_required": "Isi kodenya.",
+      "invalid_code": "Kode hanya berisi huruf besar, angka, dan tanda hubung di antaranya, paling banyak 20.",
+      "code_is_a_sensor": "Kode ini sudah dipakai untuk jenis sensor.",
+      "code_taken": "Sistem ini sudah punya peralatan dengan kode itu.",
+      "name_required": "Isi namanya.",
+      "place_required": "Pilih lokasinya.",
+      "invalid_period": "'Mulai' harus sebelum 'sampai'.",
+      "equipment_is_read": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri.",
+      "equipment_not_found": "Peralatan ini tidak ada."
     },
-    "pn": "P/N {pn}"
+    "pn": "P/N {pn}",
+    "openPage": "Buka halaman sensor ini"
   },
   "trace": {
     "title": "Perubahan pada angka ini",
@@ -1977,7 +1985,6 @@
     }
   },
   "parts": {
-    "intro": "Unit fisik sensor ini, masing-masing dengan nomor part dan nomor seri sendiri. Penggantian menyimpan part lama di riwayat. Part tidak pernah mengubah angka sensor.",
     "installed": "Terpasang saat ini · {n} part",
     "add": "Tambah part",
     "addOne": "Tambah",
@@ -2000,19 +2007,19 @@
     "save": "Simpan part",
     "saveReplace": "Ganti part",
     "saveRemove": "Lepas part",
-    "showRemoved": "Tampilkan part yang sudah dilepas ({n})",
-    "hideRemoved": "Sembunyikan part yang sudah dilepas",
-    "span": "{from} – {to}",
-    "replacedBy": "diganti S/N {sn}",
     "replaces": "menggantikan S/N {sn}",
     "none": "Belum ada part yang dicatat.",
     "more": "+{n} part lain",
-    "detailsHint": "Sensor ini punya {n} part tercatat, masing-masing dengan model dan nomornya sendiri.",
-    "open": "Buka part",
     "calPart": "Part yang dikalibrasi",
     "calWhole": "Sensor secara keseluruhan",
     "calPartHint": "Unit yang disebut di sertifikat, bila ada.",
-    "siteTitle": "Part"
+    "siteTitle": "Part",
+    "history": {
+      "title": "Riwayat penggantian",
+      "none": "Belum ada penggantian yang dicatat.",
+      "replaced": "{role} diganti",
+      "removed": "{role} dilepas"
+    }
   },
   "daily": {
     "title": "Nilai harian",
@@ -2276,5 +2283,28 @@
     "dayNone": "{day}: tidak ada gambar",
     "alt": "Halaman web {system}, {time}",
     "failed": "Gambar tidak dapat dibuka."
+  },
+  "equipment": {
+    "title": "Peralatan pendukung",
+    "sensors": "Sensor",
+    "lists": "Daftar yang ditampilkan",
+    "intro": "Server, PC, jaringan, dan catu daya. Tidak pernah dihitung dalam SLA, OLA, maupun laik operasi. Hanya untuk pengguna yang masuk.",
+    "add": "Tambah peralatan",
+    "edit": "Ubah {name}",
+    "none": "Belum ada peralatan pendukung yang dicatat.",
+    "server": "Server & Client",
+    "details": "Rincian",
+    "name": "Nama",
+    "nameHint": "Nama yang dipakai di stasiun, sama dalam kedua bahasa.",
+    "place": "Lokasi",
+    "code": "Kode",
+    "codeHint": "Huruf besar, angka, dan tanda hubung, paling banyak 20.",
+    "codeOnce": "Kode tidak bisa diubah setelah disimpan. Riwayat di LOGTEK bergantung pada kode ini.",
+    "codeNote": "Dipakai LOGTEK dan alamat halaman ini. Tidak berubah, juga bila nama diganti.",
+    "afterSave": "Part, model, dan nomor seri diisi sesudah disimpan. Peralatan tidak bisa dihapus, hanya diakhiri.",
+    "isRead": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri di sini.",
+    "notInService": "Tidak beroperasi",
+    "notCounted": "Tidak dihitung dalam SLA, OLA, maupun laik operasi.",
+    "fromHint": "Boleh kosong bila tidak diketahui."
   }
 }

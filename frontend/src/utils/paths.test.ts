@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/api/client'
-import { adminPath } from './paths'
+import { adminPath, componentPath, equipmentPath } from './paths'
 
 describe('links into the Admin area', () => {
   it('name their system', () => {
@@ -8,6 +8,13 @@ describe('links into the Admin area', () => {
     expect(adminPath('WIDB-CAT1', 'review', { status: 'suspect', id: 7 })).toBe(
       '/admin/review?system=WIDB-CAT1&status=suspect&id=7',
     )
+  })
+})
+
+describe('the pages other applications link to (FR-REG-008)', () => {
+  it('never change their form', () => {
+    expect(componentPath('WIDN-CAT3', '04', 'ATRH')).toBe('/systems/WIDN-CAT3/sites/04/components/ATRH')
+    expect(equipmentPath('WIDN-CAT3', 'UPS')).toBe('/systems/WIDN-CAT3/equipment/UPS')
   })
 })
 

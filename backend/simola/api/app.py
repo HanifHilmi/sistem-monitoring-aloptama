@@ -19,6 +19,7 @@ from simola.api.routers import (
     alarms,
     auth,
     dq,
+    equipment,
     exports,
     flags,
     integration,
@@ -119,6 +120,8 @@ def create_app() -> FastAPI:
     app.include_router(dq.admin_router)
     app.include_router(records.router)
     app.include_router(records.admin_router)
+    app.include_router(equipment.router)
+    app.include_router(equipment.admin_router)
     app.include_router(alarms.router)
     app.include_router(alarms.admin_router)
     app.include_router(reports.router)

@@ -42,6 +42,8 @@ const VIEWER = [
   `${BOARD}/exports`,
   '/internal/health',
   '/account/password',
+  `${site('04')}/components/ATRH`,
+  `${BOARD}/equipment/UPS`,
 ]
 const ADMIN = [
   '/admin/users',
@@ -55,6 +57,7 @@ const ADMIN = [
   '/admin/settings',
   '/admin/mandatory',
   '/admin/components',
+  '/admin/components?list=equipment',
 ]
 
 test.describe('U9 language', () => {

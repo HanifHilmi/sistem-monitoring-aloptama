@@ -10,10 +10,9 @@ async function openParts(page: Page, t: (key: string) => string, sensor: string,
   await signIn(page, t)
   const rows = page.getByTestId('component-row').filter({ hasText: sensor })
   await rows[which]()
-    .getByRole('button', { name: t('records.open') })
+    .getByRole('link', { name: t('records.open') })
     .click()
-  const d = page.getByRole('dialog')
-  await d.getByRole('button', { name: t('records.tab.parts'), exact: true }).click()
+  const d = page.getByRole('main') // the sensor's own page
   await expect(d.getByTestId('parts-installed')).toBeVisible()
   return d
 }
@@ -32,7 +31,6 @@ test.describe('Sensor parts', () => {
 
     await expect(receiver).toContainText('K9900001')
     await expect(receiver).toContainText(oldSerial)
-    await d.getByRole('button', { name: new RegExp(t('parts.showRemoved').split('(')[0]!.trim()) }).click()
     await expect(d.getByTestId('parts-removed')).toContainText(oldSerial)
     await expect(d.getByTestId('parts-removed')).toContainText('Lens heater fault')
     await expectNoPageScroll(page)
@@ -65,7 +63,6 @@ test.describe('Sensor parts', () => {
 
   test('a calibration names the part it covered', async ({ page, t }) => {
     const d = await openParts(page, t, 'Air Temperature', 'first') // Runway 04
-    await d.getByRole('button', { name: t('records.tab.calibration'), exact: true }).click()
     await expect(d.getByTestId('calibration-history')).toContainText('Thermohygrometer')
     await d.getByRole('button', { name: t('calibration.record') }).click()
     const part = d.getByLabel(t('parts.calPart'))

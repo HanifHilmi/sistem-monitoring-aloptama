@@ -85,6 +85,10 @@ INTERNAL_ROUTES = (
     # The station's network lines (FR-NET-004)
     "/api/v1/network",
     "/api/v1/network/problems",
+    # The station's supporting equipment, and one sensor's own page with its numbers and calibrations (FR-REG-008)
+    "/api/v1/systems/{code}/equipment",
+    "/api/v1/systems/{code}/equipment/{item}",
+    "/api/v1/systems/{code}/sites/{slug}/components/{component_type}",
     # Pictures of the systems' own web pages, which show the METAR (FR-PIC-003)
     "/api/v1/systems/{code}/pictures",
     "/api/v1/systems/{code}/pictures/latest.jpg",
@@ -137,6 +141,9 @@ ADMIN_ROUTES = (
     "/api/v1/admin/parts/{part_id}",
     "/api/v1/admin/parts/{part_id}/remove",
     "/api/v1/admin/parts/{part_id}/replace",
+    "/api/v1/admin/equipment",
+    "/api/v1/admin/equipment/{item}",
+    "/api/v1/admin/equipment/{item}/parts",
     "/api/v1/admin/alarm-names",
     "/api/v1/admin/alarm-names/{name}",
 )
@@ -186,8 +193,29 @@ KNOWN_WRITES = {
     "PATCH /api/v1/admin/parts/{part_id}",
     "POST /api/v1/admin/parts/{part_id}/remove",
     "POST /api/v1/admin/parts/{part_id}/replace",
+    "POST /api/v1/admin/equipment",
+    "PUT /api/v1/admin/equipment/{item}",
+    "POST /api/v1/admin/equipment/{item}/parts",
     "PUT /api/v1/admin/alarm-names/{name}",
     "POST /api/v1/systems/{code}/exports/monthly-report",  # draws a PDF and audits it; changes no data
+}
+# Fills in the placeholders of an address that is only asked without a session.
+SAMPLE_IDS = {
+    "{user_id}": "1",
+    "{job_id}": "1",
+    "{key}": "grace_minutes",
+    "{component_type}": "ATRH",
+    "{component_id}": "2",
+    "{flag_id}": "1",
+    "{rule_id}": "1",
+    "{cal_id}": "1",
+    "{part_id}": "1",
+    "{key_id}": "1",
+    "{name}": "NoSuchAlarm",
+    "{item}": "NO-SUCH-THING",
+    "{slug}": "04",
+    "{code}": "WIDN-CAT3",
+    "{day}": A_DAY,
 }
 # Routes that exist inside the containers but are not public API routes.
 NON_PUBLIC = {"/health", "/ready"}
@@ -234,6 +262,12 @@ def get_json(base: str, path: str, params: dict[str, Any] | None = None) -> Any:
     if status != 200:
         raise SystemExit(f"GET {path} answered {status}")
     return json.loads(body)
+
+
+def filled(path: str) -> str:
+    for k, v in SAMPLE_IDS.items():
+        path = path.replace(k, v)
+    return path
 
 
 def iso(d: datetime) -> str:
@@ -394,27 +428,9 @@ def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any
             f"note  routes    OpenAPI document not served ({status}; normal in production): route list not compared"
         )
 
-    ids = {
-        "{user_id}": "1",
-        "{job_id}": "1",
-        "{key}": "grace_minutes",
-        "{component_type}": "ATRH",
-        "{component_id}": "2",
-        "{flag_id}": "1",
-        "{rule_id}": "1",
-        "{cal_id}": "1",
-        "{part_id}": "1",
-        "{key_id}": "1",
-        "{name}": "NoSuchAlarm",
-        "{slug}": "04",
-        "{code}": "WIDN-CAT3",
-        "{day}": A_DAY,
-    }
     extra = []
     for p in (*INTERNAL_ROUTES, *ADMIN_ROUTES, *AUTH_ROUTES, *VIEWER_POSTS, *KEY_ROUTES):
-        for k, v in ids.items():
-            p = p.replace(k, v)
-        extra.append(p)
+        extra.append(filled(p))
     paths = sorted({p for _, p, _ in routes} | set(extra))
     bad = []
     for path in paths:
@@ -440,12 +456,12 @@ def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any
 def check_accounts(web: str) -> None:
     """Without a session nothing above public is served; the CSRF cookie cannot travel in clear or cross-site."""
     for path in (*INTERNAL_ROUTES, "/api/v1/admin/users", "/api/v1/admin/audit"):
-        path = path.replace("{code}", "WIDN-CAT3").replace("{day}", A_DAY)
+        path = filled(path)
         status, _, body = http("GET", web + path)
         code = json.loads(body).get("code") if body.startswith(b"{") else None
         report(status == 401, "accounts", f"GET {path} without a session -> {status} {code or ''}".rstrip())
     for path in VIEWER_POSTS:
-        path = path.replace("{code}", "WIDN-CAT3")
+        path = filled(path)
         status, _, body = http("POST", web + path)
         code = json.loads(body).get("code") if body.startswith(b"{") else None
         report(

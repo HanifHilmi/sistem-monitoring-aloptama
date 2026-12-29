@@ -11,6 +11,7 @@ simola create-admin --username <name> [--display-name "<Full name>"]   # first A
 simola create-admin --username <name> --reset          # new password for an Admin who is locked out
 simola propose-rules [--refresh]                       # proposed validity rules from the history, all off
 simola import-records <file.json|-> --actor <name> [--dry-run]   # sensor records and calibrations, audited
+simola import-equipment <file.json|-> --actor <name> [--dry-run] # supporting equipment, audited
 simola import-rules <file.json|-> --actor <name> [--dry-run]     # agreed validity rules, all off, audited
 simola dev-reset                                       # development only
 """
@@ -413,6 +414,38 @@ async def _cmd_import_records(a: argparse.Namespace) -> int:
         await engine.dispose()
 
 
+async def _cmd_import_equipment(a: argparse.Namespace) -> int:
+    """Supporting equipment from a private JSON file (see simola/equipment_import.py), audited under --actor. With
+    --dry-run everything is checked and counted, then rolled back."""
+    from simola.equipment_import import EquipmentDoc, run_import
+    from simola.records_import import ImportRefused
+    from simola.registry import load_systems
+
+    doc = await _import_doc(a, EquipmentDoc)
+    if doc is None:
+        return 2
+    actor = a.actor.strip()
+    engine = make_engine(get_settings().database_url, pool_size=1, application_name="simola-cli")
+    try:
+        async with engine.connect() as conn:
+            trans = await conn.begin()
+            try:
+                result = await run_import(
+                    conn, await load_systems(conn), doc, actor=actor, today=datetime.now(UTC).date()
+                )
+            except ImportRefused as exc:
+                await trans.rollback()
+                return _refused(exc.problems)
+            if a.dry_run:
+                await trans.rollback()
+            else:
+                await trans.commit()
+        print(json.dumps({**result, "dry_run": a.dry_run, "actor": actor}))
+        return 0
+    finally:
+        await engine.dispose()
+
+
 async def _cmd_dev_reset(_a: argparse.Namespace) -> int:
     settings = get_settings()
     if settings.environment != "development":
@@ -475,6 +508,10 @@ def build_parser() -> argparse.ArgumentParser:
     ir.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
     ir.add_argument("--system", default=DEFAULT_SYSTEM)
     ir.add_argument("--dry-run", action="store_true", help="check and count, then roll back")
+    ie = sub.add_parser("import-equipment", help="supporting equipment from a private JSON file, audited")
+    ie.add_argument("file", help="the JSON file, or - for standard input; each entry names its system")
+    ie.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
+    ie.add_argument("--dry-run", action="store_true", help="check and count, then roll back")
     iu = sub.add_parser("import-rules", help="agreed validity rules from a JSON file, all off, audited")
     iu.add_argument("file", help="the JSON file, or - for standard input; it names its own system")
     iu.add_argument("--actor", required=True, help="the name the audit log shows for these changes")
@@ -494,6 +531,7 @@ COMMANDS = {
     "create-admin": _cmd_create_admin,
     "propose-rules": _cmd_propose_rules,
     "import-records": _cmd_import_records,
+    "import-equipment": _cmd_import_equipment,
     "import-rules": _cmd_import_rules,
     "dev-reset": _cmd_dev_reset,
 }

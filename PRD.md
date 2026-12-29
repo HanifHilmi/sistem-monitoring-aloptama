@@ -6,8 +6,8 @@
 |---|---|
 | **Document title** | Product Requirements Document — Sistem Monitoring ALOPTAMA (SIMOLA) |
 | **Product name** | SIMOLA (Sistem Monitoring ALOPTAMA) |
-| **Version** | 2.30 |
-| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23); v2.16 lets the public see whether each component is calibrated, without dates (FR-REG-005, 2026-12-23); v2.17 keeps METAR, MET REPORT and TAF behind sign-in (FR-RPT, 2026-12-23); v2.18 gives other applications a key of their own and leaves components out of service out of the laik operasi count (FR-INT, FR-REG-005, 2026-12-23); v2.19 lets an Admin check and turn on all of a station's agreed validity rules together (FR-DQ-010, 2026-12-24); v2.20 has the Admin area remember the chosen system, and links into it open their own system (FR-ADM-001, 2026-12-24); v2.21 gives LOGTEK each component's lost minutes and alarms (FR-INT-003, 2026-12-24); v2.22 lets a link open the alarm history on its own days (FR-ALM-002, 2026-12-25); v2.23 lets a flag run without an end while a sensor stays broken (FR-DQ-006, FR-DSH-004, 2026-12-27); v2.24 gives LOGTEK the figures of a shift (FR-INT-004, 2026-12-27); v2.25 makes every screen readable on phones, in the light theme and at a larger text size (NFR-ACC-001, UX-006, 2026-12-27); v2.26 counts a calibration only while the sensor it was done on is installed (FR-REG-005, 2026-12-28); v2.27 adds the page of the station's networks (FR-NET, 2026-12-28); v2.28 gives LOGTEK the station's networks (FR-INT-005, 2026-12-29) |
+| **Version** | 2.31 |
+| **Status** | **Approved** by the Product Owner on 2026-11-04 (v1.0). R1 implementation authorized 2026-11-04. v1.1 is a wording-only redaction for the public repository; v1.2 records the dashboard approved on 2026-11-09 (FR-DSH-001); v1.3 records the go decision for the cutover (2026-11-11); v1.4 hides the alarm count from the public and keeps names in English in both languages (2026-11-13); v1.5 adds sensor parts (FR-REG-004, 2026-11-20); v1.6 has the Admin area name the system it changes (FR-ADM-001, 2026-11-20); v1.7 moves the hostnames to `stamet-rhf.com` (2026-11-21); v1.8 writes the on-request backups accepted in v1.3 into the requirements (2026-11-22); v1.9 adds the AFTN check (FR-ING-015, FR-RPT-005, FR-RPT-006, 2026-11-29); v2.0 adds AWOS CAT.I Tambelan, WIDB, with its files fetched over Tailscale (FR-ING-016, FR-ING-017, 2026-12-10); v2.1 rewords WIDB's two gap causes (FR-ING-017, 2026-12-10); v2.2 marks AFTN messages sent under the wrong heading and closes OPEN-16 (FR-RPT-005, FR-RPT-006, 2026-12-11); v2.3 adds AWS Digi, the first part of Post-MVP B (FR-ING-018, FR-DSH-014, 2026-12-11); v2.4 records the approval of three of its details (2026-12-11); v2.5 records AWS Digi's screens, approved from screenshots, with one anemometer and the AWOS's component codes (2026-12-11); v2.6 leaves minutes confirmed as bad out of AWS Digi's daily values (FR-DSH-014, 2026-12-11); v2.7 corrects how AWS Digi's daily totals are worked out and starts its figures on 8 August 2024 (FR-DSH-014, 2026-12-14); v2.8 shows AWS Digi's daily values as strips under the availability grid and keeps plain tables for exports (FR-DSH-014, UX-013, 2026-12-15); v2.9 records the table-free designs of the eleven screens built before UX-013, approved from before/after screenshots (UX-013, 2026-12-15); v2.10 gives a wind direction its own figures, a vector mean and the most frequent sector, in place of an average of degrees (FR-DSH-008, 2026-12-15); v2.11 makes the data-quality checks the usual set for automatic weather stations and adds the drift warning, with screens approved from mockups (FR-DQ-001 to FR-DQ-009, 2026-12-21); v2.12 leaves out the lines an AWOS wrote while its clock was wrong (FR-ING-002, E25, 2026-12-22); v2.13 reads the AWOS rain value in tenths of a millimetre and names it for what it is, the total since the full hour (FR-ING-002, FR-DSH-008, 2026-12-22); v2.14 corrects v2.12's rule, which also left out good lines when a clock was wrong just before it was set right (FR-ING-002, E25, 2026-12-22); v2.15 adds whether each component counts as *laik operasi* (fit for operation), lets DCPs and loggers hold calibrations, and keeps all calibration information behind sign-in, with screens approved from mockups (FR-REG-005, 2026-12-23); v2.16 lets the public see whether each component is calibrated, without dates (FR-REG-005, 2026-12-23); v2.17 keeps METAR, MET REPORT and TAF behind sign-in (FR-RPT, 2026-12-23); v2.18 gives other applications a key of their own and leaves components out of service out of the laik operasi count (FR-INT, FR-REG-005, 2026-12-23); v2.19 lets an Admin check and turn on all of a station's agreed validity rules together (FR-DQ-010, 2026-12-24); v2.20 has the Admin area remember the chosen system, and links into it open their own system (FR-ADM-001, 2026-12-24); v2.21 gives LOGTEK each component's lost minutes and alarms (FR-INT-003, 2026-12-24); v2.22 lets a link open the alarm history on its own days (FR-ALM-002, 2026-12-25); v2.23 lets a flag run without an end while a sensor stays broken (FR-DQ-006, FR-DSH-004, 2026-12-27); v2.24 gives LOGTEK the figures of a shift (FR-INT-004, 2026-12-27); v2.25 makes every screen readable on phones, in the light theme and at a larger text size (NFR-ACC-001, UX-006, 2026-12-27); v2.26 counts a calibration only while the sensor it was done on is installed (FR-REG-005, 2026-12-28); v2.27 adds the page of the station's networks (FR-NET, 2026-12-28); v2.28 gives LOGTEK the station's networks (FR-INT-005, 2026-12-29); v2.29 and v2.30 show pictures of the systems' own web pages (FR-PIC, 2026-12-29); v2.31 adds the supporting equipment and a page for each sensor and each piece of equipment (FR-REG-008, FR-REG-009, 2026-12-29) |
 | **Date** | 2026-12-29 |
 | **Product Owner** | Station technician who owns and operates the platform (sole operator) |
 | **Supersedes** | `monitoring-aloptama-v2/PRD.md` v2.1 (legacy; kept unchanged for reference) |
@@ -60,6 +60,7 @@
 | 2.28 | 2026-12-29 | Product Owner (recorded by Claude) | **LOGTEK also reads the station's networks** [D:NETAPP], so a technician fills in its daily network form only when something is wrong (new FR-INT-005). For any period of at most 48 hours: how long the internet over the LAN and over the WLAN was checked and up, each interruption with its cause and whether SIMOLA calls it a problem, the speed tests' middle values, the minutes a line left over another line than usual, and the AFTN counts with every stop of two reports in a row or more. Minutes that weren't checked are told apart from minutes without a problem. **LOGTEK may print the internet speeds**; the rest stays on its screens, behind its login. LOGTEK's present key reads it. Changed: FR-INT-001, §11.7 |
 | 2.29 | 2026-12-29 | Product Owner (recorded by Claude) | **Pictures of the systems' own web pages on the System page** [D:PIC] (drawings approved on 2026-12-29, design in `docs/design/screen-pictures.md`). SIMOLA takes a real picture of the AWOS's web page at WIDN and at Tambelan and of AWS Digi's TV display: a new one every 5 minutes, of which only the newest is kept, and **one a day at 00:00 UTC that stays**. Nothing is installed on the AWOS or on a client PC, and SIMOLA signs in nowhere for them. Viewers and Admins only, because the pages show the METAR [D:RPT]. No daily PDF. New: §7.16 (FR-PIC-001 to 003), the service `pictures`, two tables, RK-17, RK-18. Changed: §5.4, §10, NFR-SEC-001, §11, §12, §13 |
 | 2.30 | 2026-12-29 | Product Owner (recorded by Claude) | **The large view of a picture shows the picture alone** (FR-PIC-003): the line that names a broken sensor stands on the card only, no longer under the large picture. |
+| 2.31 | 2026-12-29 | Product Owner (recorded by Claude) | **Supporting equipment, and a page of its own for every sensor and every piece of equipment** [D:EQUIP] (drawings approved on 2026-12-29, design in `docs/design/equipment.md`). LOGTEK asked for it: SIMOLA is the only place where parts are edited, and LOGTEK shows them read only and links to SIMOLA. The servers, client PCs, links and power of a system get the same part records as a sensor, with the history of replacements, and are **never counted** in any figure. Admins edit; all technicians sign in as Admin, so there is no third role. Viewers read; the public sees nothing of it. The page takes the place of the side panel on the registry and calibration pages. The list itself is not in the public repository. New: FR-REG-008, FR-REG-009, the table `equipment`. Changed: FR-REG-004, FR-INT-002, §5.4, §9 |
 
 ### 1.2 How to read this document
 
@@ -304,6 +305,7 @@ Decided roles: **Viewer** and **Admin** **[D:C3]**, plus the anonymous public **
 | View asset metadata: names, types, parts [P] | ✓ | ✓ | ✓ |
 | View the station's networks: internet, intranet and AFTN (v2.27) [D:NET] | – | ✓ | ✓ |
 | View pictures of the systems' own web pages, and download them (v2.29) [D:PIC] | – | ✓ | ✓ |
+| View the station's supporting equipment and its parts, and one sensor's own page (v2.31) [D:EQUIP] | – | ✓ | ✓ |
 | See whether each component is calibrated, without dates or the reason (v2.16) [D:LAIK] | ✓ | ✓ | ✓ |
 | View calibration information: dates, due dates, certificates, laik operasi and its count [D:LAIK] | – | ✓ | ✓ |
 | View serial and part numbers [D:OPEN-13] | – | ✓ | ✓ |
@@ -311,7 +313,7 @@ Decided roles: **Viewer** and **Admin** **[D:C3]**, plus the anonymous public **
 | Export monthly PDF and CSV | – | ✓ | ✓ |
 | Confirm/reject detections; create/remove manual flags | – | – | ✓ |
 | Edit validity rules, mandatory fields, thresholds, settings | – | – | ✓ |
-| Edit registry, metadata, calibration records | – | – | ✓ |
+| Edit registry, metadata, supporting equipment, parts, calibration records | – | – | ✓ |
 | Start reprocess / recompute jobs | – | – | ✓ |
 | Make and turn off keys of other applications (v2.18) [D:KEY] | – | – | ✓ |
 | Manage user accounts | – | – | ✓ |
@@ -376,7 +378,7 @@ Notification channels with escalation; maintenance-window exclusions; SYNOP/ATIS
 
 | Module | Prefix | Purpose | MVP release [P] |
 |---|---|---|---|
-| Registry and assets | FR-REG | Systems, sites, CDPs, components, fields, metadata, calibration | R1 / R2 |
+| Registry and assets | FR-REG | Systems, sites, CDPs, components, fields, metadata, calibration, supporting equipment (v2.31) | R1 / R2 |
 | Availability engine | FR-KPI | Formal KPI definitions and their computation | R1 / R2 |
 | Ingestion | FR-ING | Reading, parsing, merging and health of all data sources | R1 / R3 |
 | Data quality | FR-DQ | Validity rules, suspect review, drift warnings, manual flags | R2; the checks of v2.11 after Post-MVP B's first part |
@@ -487,6 +489,21 @@ An Admin may set an in-service start and end for a component, for example when a
 **FR-REG-007 · Data coverage start** — `Must · R1 · BO-1 · [P]`
 Each system shall have a data coverage start. Minutes before it are excluded from expected minutes, and the UI shows "no data coverage" instead of a percentage. For CAT.III WIDN it is the first record in the earliest available CDP file (2025-12-24) [V].
 1. A period entirely before coverage start shows "—" with a "no coverage" note, never 0 % or 100 %.
+
+**FR-REG-008 · Supporting equipment** — `Must · v2.31 · BO-2 · [D:EQUIP]`
+Each system has a list of the equipment that supports it: servers, client PCs, radio links, power. It is kept apart from the components.
+1. **It is never counted**: not in SLA, OLA, uptime, availability, validity, laik operasi, reports or the Problems panel. Adding, ending or replacing equipment changes no figure and starts no recompute.
+2. A piece of equipment has a code, a name, a place (one of the system's sites, or *Server & Client*), an in-service period and notes. Its parts are kept like a sensor's (FR-REG-004): what is installed, what it replaced, when and why. A new unit is a new part of the same equipment.
+3. The code is unique within the system, has capitals, digits and hyphens, at most 20 characters, is never the code of a sensor type, and **never changes**: other applications keep their history under it.
+4. Admins add equipment, change its name, place, period and notes, and record its parts. It is never deleted: equipment no longer used gets an end. The computers SIMOLA reads its data from can't be ended here. Every change is audited.
+5. Signed-in users only. The public sees nothing of it, on no page and in no answer.
+6. An equipment's name is the station's own, the same in both languages.
+
+**FR-REG-009 · A page for each sensor and each piece of equipment** — `Must · v2.31 · BO-2 · [D:EQUIP]`
+1. Its address is `/systems/<system>/sites/<site>/components/<type>` for a sensor and `/systems/<system>/equipment/<code>` for equipment. Other applications link to these, so they never change; the equipment's place is not in its address.
+2. It shows the parts installed now, a timeline of the units that followed each other with their serial numbers, and each replacement with its date and reason. For a sensor also its calibrations (FR-REG-005), and for both the record itself.
+3. An Admin changes everything there. A Viewer sees the same page without buttons. Someone who isn't signed in signs in first and then comes to the item.
+4. The registry and the calibration page open it, and for signed-in users the sensor's details on its site page. An unknown address says so and leads back to the system.
 
 ---
 
@@ -1193,6 +1210,7 @@ Another application reads SIMOLA with a key of its own, never with a person's ac
 `GET /api/integration/v1/laik?on=<UTC day>` answers for one day up to today, for every system SIMOLA monitors, from its records as they are now.
 1. Per system: its code, name, how many components count as laik operasi and of how many (FR-REG-005). Systems are never added together.
 2. Per component: site, type, name, whether it was in service that day and its in-service period, the latest calibration's date and due date (of the sensor installed that day, so nothing after a replacement until the new one's is entered, v2.26), what the certificate says (laik, tidak laik, in process, or nothing), whether it counts as laik operasi, sensor type, installation date, and the parts installed at the end of that day with maker, model, part number, serial number, firmware and installation date.
+   Per system also its supporting equipment (v2.31) [D:EQUIP]: code, name, place, the CDP when SIMOLA reads from it, whether it was in service that day and its period, and its parts in the same way. It is in no count. An application may link to an item's page (FR-REG-009).
 3. Left out: notes, certificate numbers, removal reasons, who performed a calibration, and who entered anything.
 4. A day after today is refused.
 
@@ -1296,7 +1314,7 @@ For Viewers and Admins only; not on the wall display.
 | **J2** | Investigate a fault | Technician (Admin) | Problems item "RWY 22 ATRH mandatory field missing" → site page → ATRH chart → minute drill-down → related active alarms → (if data is wrong) create a flag, from the chart or from the alarm | FR-DSH-009/010, FR-ALM, FR-DQ-006 |
 | **J3** | Review suspect detections | Admin | Admin → Data quality → review queue → open chart context, with the other sites and the sensor's alarms → confirm or reject (single or bulk) → figures update | FR-DQ-003/004, FR-KPI-008 |
 | **J4** | Produce the monthly report | Viewer, Admin | Dashboard → Export → choose system, month, language → download PDF (and CSV if needed) | FR-EXP-001/002 |
-| **J5** | Record a calibration | Admin | Registry → component → add calibration record → status becomes OK; due date set | FR-REG-005 |
+| **J5** | Record a calibration | Admin | Registry → component's page → add calibration record → status becomes OK; due date set | FR-REG-005 |
 | **J6** | Recover after an ingestion outage | Admin | Health page shows a gap → Jobs → reprocess the date range → monitor progress → reconciliation shows complete | FR-ING-010, FR-ADM-002 |
 | **J7** | Onboard a colleague | Admin | Users → create account (Viewer/Admin) → share temporary password → colleague sets their own password at first login | FR-AUTH-001/003/007 |
 
@@ -1425,7 +1443,8 @@ sequenceDiagram
 | Component | Monitored unit at a site (DCP, ATRH…) | code, type, site, in-service period, metadata | Confirmed [V]; in-service period proposed |
 | Metric field | A measured value of a component | code, unit, type, scale, source slice per site | Confirmed [V] |
 | Mandatory-field rule | Which fields decide component validity | component type, field set, changed_by/at | Confirmed [D:B4a] |
-| Component part | A physical unit of a component (probe, transmitter, blower …), v1.5 | component, name, manufacturer, model, part number, serial number, firmware, installed on, removed on and reason, replaces | Confirmed (Product Owner, 2026-11-20) |
+| Supporting equipment | A server, PC, link or power supply that supports a system (v2.31) | system, code, name, place, CDP it is, in-service period, notes | Confirmed [D:EQUIP] |
+| Component part | A physical unit of a component or of supporting equipment (probe, transmitter, blower …), v1.5 | component or equipment, name, manufacturer, model, part number, serial number, firmware, installed on, removed on and reason, replaces | Confirmed (Product Owner, 2026-11-20) |
 | Calibration record | Calibration history | component, date, performer, reference, next due, validated on, result (laik / tidak laik), part (optional; it decides which sensor the calibration belongs to [D:SWAP]) | Confirmed [D:A3] [D:LAIK]; fields proposed |
 | Application key | Another application's way in (v2.18) | name, what it reads, fingerprint, made by/at, last used, turned off by/at | Confirmed [D:KEY] |
 | CDP source record | One parsed minute from one CDP's file, per site | time, cdp, site, field values | Proposed (needed for [D:B5]) |
@@ -1491,7 +1510,9 @@ erDiagram
   COMPONENT_TYPE ||--o{ METRIC_FIELD : defines
   COMPONENT_TYPE ||--|| MANDATORY_RULE : "validity rule"
   COMPONENT ||--o{ CALIBRATION_RECORD : has
-  COMPONENT ||--o{ COMPONENT_PART : "made of"
+  COMPONENT |o--o{ COMPONENT_PART : "made of"
+  SYSTEM ||--o{ EQUIPMENT : "supported by"
+  EQUIPMENT |o--o{ COMPONENT_PART : "made of"
   COMPONENT_PART |o--o{ CALIBRATION_RECORD : "named on certificate"
   COMPONENT_PART |o--o| COMPONENT_PART : replaces
   CDP_NODE ||--o{ CDP_SOURCE_RECORD : produced
@@ -1527,6 +1548,7 @@ erDiagram
 | `network_speed` (v2.27) | Regular table keyed by `(line, time)`: megabits per second down and up, or why it failed (FR-NET-002) | About 35,000 rows a year |
 | `picture_latest` (v2.29) | One row per system: when a picture was last tried and with what result, and the newest picture with its time, the page's time and the CDP (FR-PIC-002) | Never more than one picture per system |
 | `picture_daily` (v2.29) | Regular table keyed by `(system_id, day)`: the saved picture of a UTC day, with the same facts (FR-PIC-002) | JPEG, about 110 MB a year for the three systems |
+| `equipment` (v2.31) | Regular table keyed by its id, unique by `(system_id, code)`. A row of `component_part` belongs to one component or to one piece of equipment, never to both (`CHECK`) | One history of parts, with the same rules and screens for both |
 | Future system types | One wide table per type (e.g. `arg_minute`) registered through the registry [D:G4] | Typed and fast. The engine is driven by registry metadata |
 
 ### 9.5 Data validation requirements
@@ -2298,6 +2320,7 @@ Full detail in [`QUESTIONS.md`](QUESTIONS.md).
 | OPEN-07 | CDP1 preferred when both CDPs have a minute |
 | DQ | The data-quality checks: seven, of which five are rules; drift is a warning; alarms are evidence (decided 2026-12-21, D1–D8 in `docs/design/dq-checks.md`); the agreed rules of a station are counted and turned on together (decided 2026-12-24, D9 there) |
 | NET | A page for the station's networks: internet over the WLAN and the LAN checked every minute with a speed test every 30 minutes, the BMKG intranet, and AFTN through the AWOS's files (decided 2026-12-28, N1–N11 in `docs/design/network.md`) |
+| EQUIP | Supporting equipment in a list of its own, never counted, with a page for each item; Admins edit, signed-in users read, LOGTEK reads it with its key and links to it (decided 2026-12-29, E1–E10 in `docs/design/equipment.md`) |
 | CLK | Lines written while the AWOS clock was wrong are left out and the first readings stay; SIMOLA doesn't move them to the minutes they belong to (decided 2026-12-22, v2.12) |
 | RA | The AWOS rain value is tenths of a millimetre and a total since the full hour. The history is corrected by reading the files again, not by dividing what is stored (decided 2026-12-22, v2.13) |
 | OPEN-08 | Validity rule starting values proposed from historical data; Product Owner reviews before enabling |

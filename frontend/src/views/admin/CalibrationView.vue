@@ -1,21 +1,22 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { api } from '@/api/client'
 import { LAIK_STATES, type ComponentRow } from '@/api/types'
 import CalibrationBatch from '@/components/records/CalibrationBatch.vue'
 import CalibrationTile from '@/components/records/CalibrationTile.vue'
 import CertificateResults from '@/components/records/CertificateResults.vue'
-import ComponentPanel from '@/components/records/ComponentPanel.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
 import type { Locale } from '@/i18n'
 import { useAdminSystem } from '@/stores/admin'
 import { laikCounts } from '@/utils/calibration'
 import { int } from '@/utils/format'
+import { componentPath } from '@/utils/paths'
 
 // Calibration (FR-REG-005, J5, D:LAIK; approved from mockups on 2026-12-23): how many components are laik operasi
-// today, and every component of each site with its latest calibration. A component opens its history; one calibration
+// today, and every component of each site with its latest calibration. A component opens its own page; one calibration
 // of several components and the results of many certificates are entered at once.
 const { t, locale } = useI18n()
 const systemCode = useAdminSystem()
@@ -47,21 +48,10 @@ const BAR = {
 }
 const bar = computed(() => LAIK_STATES.flatMap((s) => Array.from({ length: count.value.by[s] }, () => s)))
 
-type Panel = { kind: 'component'; id: number } | { kind: 'results' } | { kind: 'record' }
+type Panel = { kind: 'results' } | { kind: 'record' }
 const panel = ref<Panel | null>(null)
-const openRow = computed(() => {
-  const p = panel.value
-  return p?.kind === 'component' ? (rows.value.find((c) => c.id === p.id) ?? null) : null
-})
-const title = computed(() => {
-  if (panel.value?.kind === 'results') return t('calibration.results.title')
-  if (panel.value?.kind === 'record') return t('calibration.record')
-  return openRow.value?.name[lc.value] ?? ''
-})
-const subtitle = computed(() => {
-  if (panel.value?.kind === 'record') return t('calibration.batch.subtitle')
-  return openRow.value ? `${openRow.value.site_name[lc.value]} · ${openRow.value.type}` : undefined
-})
+const router = useRouter()
+const open = (c: ComponentRow) => router.push(`${componentPath(systemCode, c.site, c.type)}#calibration`)
 async function saved() {
   panel.value = null
   await loader.load({ silent: true })
@@ -136,13 +126,7 @@ async function saved() {
             class="grid gap-1.5"
             :class="sites.length > 1 ? 'md:max-xl:grid-cols-2' : 'md:grid-cols-2 xl:grid-cols-3'"
           >
-            <CalibrationTile
-              v-for="c in s.list"
-              :key="c.id"
-              :component="c"
-              :today="today"
-              @click="panel = { kind: 'component', id: c.id }"
-            />
+            <CalibrationTile v-for="c in s.list" :key="c.id" :component="c" :today="today" @click="open(c)" />
           </div>
         </section>
       </div>
@@ -152,20 +136,13 @@ async function saved() {
     </template>
 
     <SidePanel
-      :open="panel !== null && (panel.kind !== 'component' || openRow !== null)"
-      :title="title"
-      :subtitle="subtitle"
+      :open="panel !== null"
+      :title="panel?.kind === 'results' ? t('calibration.results.title') : t('calibration.record')"
+      :subtitle="panel?.kind === 'record' ? t('calibration.batch.subtitle') : undefined"
       @close="panel = null"
     >
-      <ComponentPanel
-        v-if="openRow"
-        :key="openRow.id"
-        :component="openRow"
-        tab="calibration"
-        @changed="loader.load({ silent: true })"
-      />
       <CertificateResults
-        v-else-if="panel?.kind === 'results'"
+        v-if="panel?.kind === 'results'"
         :rows="rows"
         :today="today"
         @saved="saved"

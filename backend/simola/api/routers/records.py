@@ -4,6 +4,8 @@
   them, and calibrations (D:LAIK), are for signed-in users: the public sees only calibrated or not.
 - Admins add, correct, replace and remove parts. A replacement closes the old part and adds the new one, so the
   history of what was installed when is kept.
+- Supporting equipment (FR-REG-008) has parts of the same kind: the routes under ``/parts`` serve both.
+- One sensor's own page (its parts and calibrations with their history) is for signed-in users.
 - The figure change trace (which changes moved a component's figures in a period) is for signed-in users.
 - Admins edit the records and record, correct or remove calibrations, for one component or several at once, and
   enter the certificates' results (laik or tidak laik). Every change is audited in its transaction.
@@ -22,9 +24,9 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import records
+from simola import equipment, records
 from simola.api.deps import ApiError, parse_period, system_or_404
-from simola.api.routers.admin_ops import DEFAULT_SYSTEM, _system, _today
+from simola.api.routers.admin_ops import DEFAULT_SYSTEM, _system, _today, component_rows
 from simola.api.security import client_ip, csrf, principal, require_admin, require_viewer
 from simola.auth import audit
 from simola.auth.sessions import Principal
@@ -166,6 +168,27 @@ async def get_assets(
     user = await principal(request)
     full = user is not None and not user.must_change_password
     return await records.assets(conn, system, full=full, today=_today())
+
+
+@router.get("/systems/{code}/sites/{slug}/components/{component_type}")
+async def get_component_record(
+    code: str,
+    slug: str,
+    component_type: str,
+    _viewer: Principal = Depends(require_viewer),
+    conn: AsyncConnection = Depends(connection),
+) -> dict[str, Any]:
+    """One sensor's own page: its record, every part it ever had and its calibrations (FR-REG-008)."""
+    system = await system_or_404(conn, code)
+    site = system.site_by_slug(slug)
+    comp = next((c for c in site.components if c.type_code == component_type), None) if site else None
+    if comp is None:
+        raise ApiError(404, "component_not_found", "no such component")
+    return {
+        "component": (await component_rows(conn, system, [comp]))[0],
+        "parts": (await records.parts_of(conn, [comp.id], removed=True))[comp.id],
+        "calibrations": await records.calibration_history(conn, comp.id),
+    }
 
 
 @router.get("/systems/{code}/trace")
@@ -464,6 +487,13 @@ async def _part(conn: AsyncConnection, part_id: int, *, lock: bool = False) -> d
     return row
 
 
+async def _owner(conn: AsyncConnection, part: dict[str, Any]) -> records.PartOwner:
+    """The sensor or the piece of equipment a part belongs to."""
+    if "component_id" in part:
+        return records.sensor(*await _component(conn, part["component_id"]))
+    return await equipment.owner_of(conn, part["equipment_id"])
+
+
 @admin_router.get("/components/{component_id}/parts")
 async def list_parts(component_id: int, removed: bool = False) -> list[dict[str, Any]]:
     """A sensor's installed parts; with ``removed=1`` every part ever recorded, removed ones included."""
@@ -478,8 +508,8 @@ async def add_part(
 ) -> dict[str, Any]:
     d = _part_fields(body)
     async with get_engine().begin() as conn:
-        sy, comp = await _component(conn, component_id, lock=True)
-        return await records.add_part(conn, sy, comp, d, actor=admin.username, source_ip=client_ip(request))
+        owner = records.sensor(*await _component(conn, component_id, lock=True))
+        return await records.add_part(conn, owner, d, actor=admin.username, source_ip=client_ip(request))
 
 
 @admin_router.patch("/parts/{part_id}")
@@ -490,9 +520,9 @@ async def update_part(
     d = _part_fields(body)
     async with get_engine().begin() as conn:
         old = await _part(conn, part_id, lock=True)
-        sy, comp = await _component(conn, old["component_id"])
+        owner = await _owner(conn, old)
         return await _acheck(
-            records.update_part(conn, sy, comp, old, d, actor=admin.username, source_ip=client_ip(request))
+            records.update_part(conn, owner, old, d, actor=admin.username, source_ip=client_ip(request))
         )
 
 
@@ -504,11 +534,9 @@ async def remove_part(
     async with get_engine().begin() as conn:
         old = await _part(conn, part_id, lock=True)
         _check(records.check_removal, old, body.removed_on, _today())
-        sy, comp = await _component(conn, old["component_id"])
         return await records.remove_part(
             conn,
-            sy,
-            comp,
+            await _owner(conn, old),
             old,
             body.removed_on,
             body.notes,
@@ -527,11 +555,9 @@ async def replace_part(
         old = await _part(conn, part_id, lock=True)
         _check(records.check_removal, old, body.removed_on, _today())
         _check(records.check_replacement, body.removed_on, d["installed_on"])
-        sy, comp = await _component(conn, old["component_id"])
         removed, added = await records.replace_part(
             conn,
-            sy,
-            comp,
+            await _owner(conn, old),
             old,
             body.removed_on,
             body.notes,

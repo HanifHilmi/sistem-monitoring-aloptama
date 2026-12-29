@@ -11,6 +11,8 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const tiles = (page: Page, state?: string) =>
   page.locator(`[data-testid="calibration-tile"]${state ? `[data-state="${state}"]` : ''}`)
 const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)
+/** From a sensor's own page back to the calibration board */
+const toBoard = (page: Page) => page.getByTestId('record-back').click()
 /** How many count as laik operasi: "13/21" → 13 */
 const laik = async (page: Page) => Number((await page.getByTestId('laik-count').innerText()).split('/')[0])
 
@@ -34,7 +36,7 @@ test.describe('Records and calibration', () => {
     const overdue = await tiles(page, 'overdue').count()
     const before = await laik(page)
     await tiles(page, 'overdue').first().click()
-    const d = page.getByRole('dialog')
+    const d = page.getByRole('main') // the sensor's own page
     await expect(d.getByTestId('calibration-history')).toBeVisible()
     await d.getByRole('button', { name: t('calibration.record') }).click()
     await d.getByLabel(t('calibration.performedBy')).fill('Calibration lab')
@@ -42,7 +44,7 @@ test.describe('Records and calibration', () => {
     await expect(d.getByTestId('next-due-preview')).toBeVisible()
     await d.getByRole('button', { name: t('calibration.save') }).click()
     await expect(d.getByTestId('calibration-history')).toContainText('CAL/2026/0412')
-    await page.keyboard.press('Escape')
+    await toBoard(page)
     await expect(tiles(page, 'overdue')).toHaveCount(overdue - 1)
     expect(await laik(page)).toBe(before + 1)
   })
@@ -105,7 +107,7 @@ test.describe('Records and calibration', () => {
     await page.goto('/login?next=/admin/calibration')
     await signIn(page, t)
     await tiles(page, 'process').first().click()
-    const d = page.getByRole('dialog')
+    const d = page.getByRole('main')
     const history = d.getByTestId('calibration-history')
     await expect(history).toContainText(t('calibration.pending'))
     await history
@@ -138,8 +140,7 @@ test.describe('Records and calibration', () => {
     await expect(baro).toHaveAttribute('data-state', 'laik')
     const before = await laik(page)
     await baro.click()
-    const d = page.getByRole('dialog')
-    await d.getByRole('button', { name: t('records.tab.parts'), exact: true }).click()
+    const d = page.getByRole('main')
     const row = d.getByTestId('part-row').filter({ hasText: 'Barometer' })
     await row.getByRole('button', { name: t('parts.replace') }).click()
     await expect(d.getByTestId('swap-note')).toBeVisible()
@@ -148,7 +149,7 @@ test.describe('Records and calibration', () => {
     await d.getByLabel(t('records.meta.installed_on')).fill(day(-3))
     await d.getByRole('button', { name: t('parts.saveReplace') }).click()
     await expect(row).toContainText('NEW-1')
-    await page.keyboard.press('Escape')
+    await toBoard(page)
     await expect(baro).toHaveAttribute('data-state', 'replaced')
     await expect(baro).toContainText(t('calibration.laik.tile.replaced'))
     expect(await laik(page)).toBe(before - 1)
@@ -165,7 +166,7 @@ test.describe('Records and calibration', () => {
     await expect(d.getByTestId('calibration-before')).toHaveCount(0)
     await d.getByRole('button', { name: t('calibration.save') }).click()
     await expect(d.getByTestId('calibration-history')).toContainText(day(-40)) // saved
-    await page.keyboard.press('Escape')
+    await toBoard(page)
     await expect(baro).toHaveAttribute('data-state', 'process')
     expect(await laik(page)).toBe(before)
   })
@@ -174,7 +175,7 @@ test.describe('Records and calibration', () => {
     await page.goto('/login?next=/admin/calibration')
     await signIn(page, t)
     await tiles(page).first().click()
-    const d = page.getByRole('dialog')
+    const d = page.getByRole('main')
     await d.getByRole('button', { name: t('calibration.record') }).click()
     await d.getByLabel(t('calibration.date')).fill(day(1))
     await d.getByLabel(t('calibration.performedBy')).fill('Calibration lab')

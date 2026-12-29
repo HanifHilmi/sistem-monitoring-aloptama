@@ -94,7 +94,8 @@ const SAME_IN_BOTH = new Set([
   // R3.7 sensor parts: "Part" is the technicians' word in both languages
   'records.pn',
   'parts.role',
-  'parts.span',
+  // supporting equipment (FR-REG-008): the place that is no site
+  'equipment.server',
   'audit.fieldName.part',
   'audit.fieldName.firmware',
   // R3.12 AFTN check: AFTN and "Channel ID" are the AWOS's own terms
