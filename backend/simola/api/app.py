@@ -25,6 +25,7 @@ from simola.api.routers import (
     internal,
     keys,
     network,
+    pictures,
     public,
     records,
     reports,
@@ -122,6 +123,7 @@ def create_app() -> FastAPI:
     app.include_router(alarms.admin_router)
     app.include_router(reports.router)
     app.include_router(network.router)
+    app.include_router(pictures.router)
     app.include_router(exports.router)
     app.include_router(integration.router)
     return app

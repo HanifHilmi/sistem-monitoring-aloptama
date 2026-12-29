@@ -31,6 +31,7 @@ from simola.ingestion.digi import DigiIngestor
 from simola.ingestion.net_files import NetReader
 from simola.ingestion.probe import Prober
 from simola.kpi.engine import recompute_days
+from simola.pictures.taker import PictureTaker
 from simola.registry import System, get_setting, load_systems
 from simola.worker import jobs
 
@@ -93,6 +94,7 @@ class Worker:
         # AWS Digi (FR-ING-018): its server's history files, fetched every minute; the server is not probed (P6).
         self.digi: dict[str, DigiIngestor] = {}
         self.probers: dict[str, Prober] = {}
+        self.pictures = PictureTaker(engine, settings, lambda: self.systems)
         self.leader = False
         self._finalised: set[tuple[int, date, int]] = set()  # (system, day, hour) marked
         self._registry_version: object = None
@@ -293,6 +295,10 @@ class Worker:
         if self.network is not None:
             await self.network.cycle(datetime.now(UTC))
 
+    async def take_pictures(self) -> None:
+        """The systems' own web pages, as they look now (FR-PIC-001). Its own task: a page may take its time."""
+        await self.pictures.cycle()
+
     # -------------------------------------------------------------- leadership
     async def run(self) -> None:
         await self.load()
@@ -330,6 +336,7 @@ class Worker:
                         ),
                         asyncio.create_task(_each_minute(10, self.fetch_digi, "fetch-digi")),
                         asyncio.create_task(_every(15, self.read_network, "network")),
+                        asyncio.create_task(_every(5, self.take_pictures, "pictures")),
                         asyncio.create_task(_every(30, self.rollups, "rollups")),
                         asyncio.create_task(_every(5, self.run_jobs, "jobs")),
                         asyncio.create_task(_every(60, self.detect_recent, "detect")),

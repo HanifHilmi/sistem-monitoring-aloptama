@@ -11,6 +11,7 @@ import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections 
 import { driftProblems, siteDrift } from './drift'
 import { flagsRoute, publicFlags } from './flags'
 import { network, networkProblems } from './network'
+import { picture, pictures } from './pictures'
 import * as widb from './widb'
 import * as digi from './digi'
 
@@ -107,6 +108,16 @@ function route(url: URL, method: string, body: unknown): Response {
     if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
     if (p === '/network') return json(network((url.searchParams.get('period') ?? '24h') as never, now))
     return json({ generated_at: new Date(now).toISOString(), problems: networkProblems(now) })
+  }
+  const pic = p.match(/^\/systems\/([^/]+)\/pictures(?:\/(?:days\/)?([^/]+)\.jpg)?$/)
+  if (pic) {
+    if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
+    const code = decodeURIComponent(pic[1]!)
+    const [first, last] = [url.searchParams.get('from') ?? '', url.searchParams.get('to') ?? '']
+    if (!pic[2]) return json(pictures(code, first, last, now))
+    const drawn = picture(code, pic[2], now)
+    if (!drawn) return json({ code: 'picture_not_found', title: 'no such picture', status: 404 }, 404)
+    return new Response(drawn, { headers: { 'content-type': 'image/svg+xml' } })
   }
   if (p.startsWith('/admin/')) {
     const me = currentUser()

@@ -132,6 +132,8 @@ services:
       SIMOLA_DIGI_PASSWORD: ${SIMOLA_DIGI_PASSWORD:-}
       # What netcheck wrote about the station's network lines (FR-NET-001).
       SIMOLA_NET_DIR: /data/net
+      # Where the drawing service listens (FR-PIC-001). The worker reads the systems' pages for it.
+      SIMOLA_PICTURES_SOCKET: /data/pictures/draw.sock
     volumes:
       # The host folder that holds the two CDP share mounts (SIMOLA_CDP1_DIR, SIMOLA_CDP2_DIR). The shares
       # must be read-only on the host (SIMOLA never writes to AWOS shares, NFR-SEC-006/009). Binding the folder
@@ -150,6 +152,7 @@ services:
       # be root's, and the worker can't write there).
       - fetch-copies:/data/fetch
       - net-checks:/data/net:ro
+      - pictures-socket:/data/pictures:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -196,6 +199,34 @@ services:
       retries: 3
       start_period: 120s
     mem_limit: 96m
+
+  pictures:
+    <<: *hardened
+    # Draws the systems' own web pages for the System page (FR-PIC, docs/design/screen-pictures.md): a browser without
+    # any network. It gets a page's files from the worker over a socket file in a shared folder and gives the picture
+    # back the same way; the worker's filter decides what may be read. The browser only runs while a picture is drawn.
+    # It starts itself again without this application's variables before it opens a page.
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    build:
+      context: ./backend
+      target: pictures
+    restart: unless-stopped
+    environment:
+      SIMOLA_LOG_LEVEL: ${SIMOLA_LOG_LEVEL:-INFO}
+      SIMOLA_PICTURES_SOCKET: /data/pictures/draw.sock
+      HOME: /tmp
+    volumes:
+      - pictures-socket:/data/pictures
+    healthcheck:
+      test: ["CMD", "python", "-c", "import os, sys, time; sys.exit(0 if time.time() - os.path.getmtime('/tmp/simola-pictures.alive') < 90 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    mem_limit: 768m
 
   tailscale:
     logging: *logging
@@ -267,3 +298,5 @@ volumes:
   fetch-copies:
   # The network checks of the last 30 days, until the worker has stored them, and the secret of their fingerprints.
   net-checks:
+  # Only the socket file between the worker and the drawing service.
+  pictures-socket:

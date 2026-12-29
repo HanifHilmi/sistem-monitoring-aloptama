@@ -2247,5 +2247,34 @@
       "warn": "95–99%",
       "bad": "di bawah 95%"
     }
+  },
+  "pictures": {
+    "title": "Tampilan sistem",
+    "open": "Perbesar gambar tampilan sistem",
+    "latest": "Terbaru",
+    "taken": "Diambil {time}",
+    "notYet": "Belum ada gambar.",
+    "source": "Halaman web AWOS · {cdp}",
+    "sourceAws": "Halaman web AWS Digi",
+    "every": "diperbarui tiap {n} menit",
+    "everyHours": "diperbarui tiap jam",
+    "state": {
+      "late": "Gambar belum diperbarui",
+      "old": "Waktu di halaman tidak sesuai waktu sekarang",
+      "no_answer": "Tidak ada jawaban, gambar terakhir",
+      "none": "Tidak ada jawaban"
+    },
+    "broken": "{sensor} rusak sejak {time}: nilainya di gambar tidak dapat dipakai.",
+    "brokenAs": {
+      "EVLEVEL": "Total Evaporation tidak dapat dipakai: sensor level air rusak sejak {time}."
+    },
+    "enlarge": "Perbesar",
+    "saved": "Gambar tersimpan",
+    "savedNote": "Satu gambar per hari, pukul 00:00 UTC. Kotak putus-putus: tidak ada gambar.",
+    "download": "Unduh",
+    "day": "Gambar {day}",
+    "dayNone": "{day}: tidak ada gambar",
+    "alt": "Halaman web {system}, {time}",
+    "failed": "Gambar tidak dapat dibuka."
   }
 }

@@ -60,6 +60,12 @@ class Settings(BaseSettings):
     # The folder where ``netcheck`` leaves what it found about the station's network lines (FR-NET-001). None: not read.
     net_dir: Path | None = None
 
+    # Pictures of the systems' own web pages (FR-PIC): the socket file of the drawing service. None: none are taken.
+    pictures_socket: Path | None = None
+    # How often the newest picture is renewed. None: every 5 minutes, but once an hour on staging, so the systems'
+    # pages aren't asked twice as often (D:PIC-S2).
+    pictures_interval_s: int | None = Field(default=None, ge=60)
+
     # The latest AWOS reports without a sign-in (D:RPT, PRD §11.7): the internet addresses, separated by commas, of
     # the applications that read them until they have a key of their own. Deployment configuration only. Empty: none.
     reports_open_to: str = ""
@@ -82,6 +88,10 @@ class Settings(BaseSettings):
     @classmethod
     def _addresses(cls, v: str) -> str:
         return ",".join(str(ipaddress.ip_address(a.strip())) for a in v.split(",") if a.strip())
+
+    @property
+    def pictures_every_s(self) -> int:
+        return self.pictures_interval_s or (3600 if self.environment == "staging" else 300)
 
     @property
     def digi_configured(self) -> bool:

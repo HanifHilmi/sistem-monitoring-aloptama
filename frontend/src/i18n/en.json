@@ -2247,5 +2247,34 @@
       "warn": "95–99%",
       "bad": "below 95%"
     }
+  },
+  "pictures": {
+    "title": "System display",
+    "open": "Enlarge the picture of the system's display",
+    "latest": "Latest",
+    "taken": "Taken {time}",
+    "notYet": "No picture yet.",
+    "source": "AWOS web page · {cdp}",
+    "sourceAws": "AWS Digi web page",
+    "every": "renewed every {n} minutes",
+    "everyHours": "renewed every hour",
+    "state": {
+      "late": "The picture hasn't been renewed",
+      "old": "The page's time isn't the current time",
+      "no_answer": "No answer, last picture",
+      "none": "No answer"
+    },
+    "broken": "{sensor} broken since {time}: its value in the picture can't be used.",
+    "brokenAs": {
+      "EVLEVEL": "Total Evaporation can't be used: water level sensor broken since {time}."
+    },
+    "enlarge": "Enlarge",
+    "saved": "Saved pictures",
+    "savedNote": "One picture a day, at 00:00 UTC. Dashed box: no picture.",
+    "download": "Download",
+    "day": "Picture of {day}",
+    "dayNone": "{day}: no picture",
+    "alt": "Web page of {system}, {time}",
+    "failed": "The picture couldn't be opened."
   }
 }

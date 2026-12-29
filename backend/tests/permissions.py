@@ -44,6 +44,10 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/api/v1/systems/{code}/aftn"): "viewer",  # a day's AFTN messages (FR-RPT-006)
     ("GET", "/api/v1/network"): "viewer",  # the station's network lines and AFTN (FR-NET-004)
     ("GET", "/api/v1/network/problems"): "viewer",
+    # Pictures of the systems' own web pages: an AWOS's shows the METAR (FR-PIC-003, D:RPT)
+    ("GET", "/api/v1/systems/{code}/pictures"): "viewer",
+    ("GET", "/api/v1/systems/{code}/pictures/latest.jpg"): "viewer",
+    ("GET", "/api/v1/systems/{code}/pictures/days/{day}.jpg"): "viewer",
     # AWOS alarms are for signed-in users only; the public does not even see the count (OPEN-13).
     ("GET", "/api/v1/systems/{code}/alarms/active"): "viewer",
     ("GET", "/api/v1/systems/{code}/alarms"): "viewer",
@@ -125,6 +129,7 @@ MATRIX: dict[tuple[str, str], Need] = {
 # changes nothing, so no Admin call in it alters data.
 PATH_VALUES = {
     "code": "WIDN-CAT3",
+    "day": "2026-10-04",
     "slug": "04",
     "component": "ATRH",
     "job_id": "1",

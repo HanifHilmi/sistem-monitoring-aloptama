@@ -157,7 +157,7 @@ class FakeServer:
 
     def client(self, password: str = PASSWORD) -> DigiClient:
         return DigiClient(
-            "http://192.0.2.10:3127",
+            "http://192.0.2.10:8000",
             USER,
             SecretStr(password),
             30.0,
@@ -238,7 +238,7 @@ def test_an_unreachable_server_says_server_not_its_address() -> None:
         def open(self, req: urllib.request.Request, timeout: float = 0) -> None:
             raise urllib.error.URLError(f"cannot reach {req.host}")
 
-    client = DigiClient("http://192.0.2.10:3127", USER, SecretStr(PASSWORD), 30, opener=Down())  # type: ignore[arg-type]
+    client = DigiClient("http://192.0.2.10:8000", USER, SecretStr(PASSWORD), 30, opener=Down())  # type: ignore[arg-type]
     with pytest.raises(DigiError) as err:
         client.history(date(2026, 12, 10))
     assert "192.0.2.10" not in str(err.value) and "<server>" in str(err.value)

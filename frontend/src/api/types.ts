@@ -1539,3 +1539,28 @@ export interface NetworkResponse {
   events: NetEvent[]
   events_total: number
 }
+
+/** Pictures of a system's own web page (FR-PIC), for signed-in users. */
+export type PictureState = 'ok' | 'late' | 'old' | 'no_answer'
+export interface PictureLatest {
+  state: PictureState
+  tried_at: string
+  /** null: there has never been a picture */
+  taken_at: string | null
+  /** the time the page itself showed */
+  shown_at: string | null
+  cdp: string | null
+}
+export interface PictureDay {
+  day: string
+  taken_at: string
+  cdp: string | null
+}
+export interface Pictures {
+  generated_at: string
+  every_min: number
+  latest: PictureLatest | null
+  days: PictureDay[]
+  /** sensors marked as broken with no end in sight: what the page shows of them can't be used */
+  broken: { component: string; site: string; since: string }[]
+}

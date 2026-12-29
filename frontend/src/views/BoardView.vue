@@ -13,6 +13,7 @@ import RowCalendar from '@/components/RowCalendar.vue'
 import LossesList from '@/components/LossesList.vue'
 import OutageList from '@/components/OutageList.vue'
 import PeriodBar from '@/components/PeriodBar.vue'
+import PictureCard from '@/components/pictures/PictureCard.vue'
 import RowBreakdown from '@/components/RowBreakdown.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import { useLoader } from '@/composables/useLoader'
@@ -21,6 +22,7 @@ import { usePolling } from '@/composables/usePolling'
 import { useTerms } from '@/composables/useTerms'
 import { usePeriodQuery } from '@/composables/useUrlState'
 import type { Locale } from '@/i18n'
+import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM, useLiveStore } from '@/stores/live'
 import { formatDays } from '@/utils/flags'
@@ -39,6 +41,7 @@ const props = withDefaults(defineProps<{ code?: string; wall?: boolean }>(), { c
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
+const auth = useAuthStore()
 const live = useLiveStore()
 // A fetched CDP without connection (WIDB, FR-ING-017, E18): say so, with the likely causes. The minutes since are
 // waiting for data, counted once the files arrive (FR-KPI-003).
@@ -447,6 +450,14 @@ const levelsLegend = computed(() => {
       </div>
 
       <aside class="flex flex-col gap-4">
+        <!-- the system's own web page, for signed-in users: an AWOS's shows the METAR (FR-PIC-003, D:RPT) -->
+        <PictureCard
+          v-if="auth.canView && info && !wall"
+          :key="code"
+          :code="code"
+          :info="info"
+          :period="period"
+        />
         <div class="rounded-lg border border-line bg-surface p-3">
           <LossesList
             v-if="matrix.data.value && info"

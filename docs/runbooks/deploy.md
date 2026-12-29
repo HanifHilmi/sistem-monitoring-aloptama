@@ -88,15 +88,22 @@ docker ps -a --format '{{.Names}} {{.Status}}' | grep <app-uuid>  # all healthy,
 ss -ltn | grep 5432                                                # SIMOLA's db must NOT appear
 docker exec <worker-container> ls /mnt/cdp/<cdp1-share-folder>/oneminute | tail -1  # today's file; same for CDP2
 docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Config}} {{.HostConfig.CapDrop}} {{.HostConfig.ReadonlyRootfs}}' \
-  $(docker ps -q --filter name=<app-uuid>)                         # every container: max-size 10m; api, worker, web, backup, netcheck: [ALL]; api, web, netcheck: true
+  $(docker ps -q --filter name=<app-uuid>)                         # every container: max-size 10m; api, worker, web, backup, netcheck, pictures: [ALL]; api, web, netcheck, pictures: true
 docker inspect -f '{{.HostConfig.NetworkMode}} {{len .NetworkSettings.Networks}} {{.HostConfig.PortBindings}}' \
   $(docker ps -q --filter name=netcheck-<app-uuid>)                # host 1 map[]: the server's own network, no port
 docker exec <netcheck-container> sh -c 'tail -n 3 /data/net/net-$(date -u +%F).jsonl'  # the last minute's checks
+docker inspect -f '{{.HostConfig.NetworkMode}} {{.HostConfig.PortBindings}}' $(docker ps -q --filter name=pictures-<app-uuid>)  # none map[]
 ```
 
 `netcheck` is the only container on the server's own network. It must create no Docker network and no route, and its
 process must hold no password: `docker exec <netcheck-container> sh -c 'tr "\0" "\n" < /proc/1/environ | cut -d= -f1'`
 lists only a few `SIMOLA_NET_*` names and the usual ones (names only, so nothing secret reaches the screen).
+
+`pictures` draws the systems' web pages (FR-PIC, [design](../design/screen-pictures.md)) and has no network at all. The
+same command on its container must list only `SIMOLA_LOG_LEVEL`, two `SIMOLA_PICTURES_*` names, `PLAYWRIGHT_BROWSERS_PATH` and the
+usual ones. It needs no setting in Coolify: a picture every 5 minutes on production and every hour on staging. To change
+that, set `SIMOLA_PICTURES_INTERVAL_S` in Coolify (seconds, at least 60) and redeploy. Its image holds a browser, so the first
+build takes some minutes longer; later ones reuse it.
 
 A CDP that is off the network does not stop a deploy: the worker starts, marks that CDP unavailable and reads its
 missed minutes from the files once the share answers again.

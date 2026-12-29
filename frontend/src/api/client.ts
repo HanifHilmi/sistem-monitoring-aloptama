@@ -63,6 +63,7 @@ import type {
   KpiResponse,
   Me,
   NewUser,
+  Pictures,
   ProblemsResponse,
   SeriesResponse,
   SiteDrift,
@@ -163,6 +164,16 @@ export const api = {
   /** The station's networks (FR-NET), for signed-in users. */
   network: (period: NetPeriod) => get<NetworkResponse>('/network', { period }),
   networkProblems: () => get<ProblemsResponse>('/network/problems'),
+  /** Pictures of the system's own web page (FR-PIC), for signed-in users: the newest, and the days that have one. */
+  pictures: (code: string, from: string, to: string) =>
+    get<Pictures>(`/systems/${encodeURIComponent(code)}/pictures`, { from, to }),
+  /** One picture itself: the newest, or a UTC day's. */
+  picture: async (code: string, which: 'latest' | string): Promise<Blob> => {
+    const name = which === 'latest' ? 'latest' : `days/${encodeURIComponent(which)}`
+    const res = await fetch(`${BASE}/systems/${encodeURIComponent(code)}/pictures/${name}.jpg`)
+    if (!res.ok) throw await problem(res)
+    return res.blob()
+  },
   history: (code: string, from: Date, to: Date, bucket: string) =>
     get<HistoryResponse>(`/systems/${encodeURIComponent(code)}/history`, { ...period(from, to), bucket }),
   calendar: (code: string, year: number, metric: string) =>

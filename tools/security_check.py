@@ -83,6 +83,10 @@ INTERNAL_ROUTES = (
     # The station's network lines (FR-NET-004)
     "/api/v1/network",
     "/api/v1/network/problems",
+    # Pictures of the systems' own web pages, which show the METAR (FR-PIC-003)
+    "/api/v1/systems/{code}/pictures",
+    "/api/v1/systems/{code}/pictures/latest.jpg",
+    "/api/v1/systems/{code}/pictures/days/2026-12-30.jpg",
     # CSV exports (FR-EXP-003)
     "/api/v1/systems/{code}/exports/daily.csv",
     "/api/v1/systems/{code}/exports/minutes.csv",

@@ -14,6 +14,7 @@ dependencies = [
     "argon2-cffi>=23.1",
     "weasyprint>=66",
     "jinja2>=3.1",
+    "websockets>=14",
 ]
 
 [dependency-groups]
@@ -25,6 +26,10 @@ dev = [
     "ruff>=0.7",
     "mypy>=1.13",
     "pytest-github-actions-annotate-failures>=0.3",
+]
+# Only in the image of the drawing service (Dockerfile, target pictures)
+pictures = [
+    "playwright>=1.55",
 ]
 
 [project.scripts]
@@ -72,5 +77,5 @@ plugins = ["pydantic.mypy"]
 packages = ["simola"]
 
 [[tool.mypy.overrides]]
-module = ["asyncpg.*", "weasyprint.*"]
+module = ["asyncpg.*", "playwright.*", "weasyprint.*"]
 ignore_missing_imports = true
