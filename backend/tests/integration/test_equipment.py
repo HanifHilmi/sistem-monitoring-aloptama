@@ -50,11 +50,20 @@ async def _user(engine: AsyncEngine, name: str, role: str) -> None:
         await _add_user(engine, name, role)
 
 
+class Admin(Browser):
+    """An Admin who knows where the audit log ended when the test began: it keeps what earlier tests did."""
+
+    audited = 0
+
+
 @pytest_asyncio.fixture
-async def admin(engine: AsyncEngine) -> AsyncIterator[Browser]:
+async def admin(engine: AsyncEngine) -> AsyncIterator[Admin]:
     await _user(engine, "eq-admin", "admin")
-    async with Browser() as b:
+    b = Admin()
+    async with b:
         assert (await b.login("eq-admin")).status_code == 200
+        async with engine.connect() as conn:
+            b.audited = int(await conn.scalar(text("SELECT coalesce(max(id), 0) FROM audit_event")) or 0)
         yield b
     async with engine.begin() as conn:  # also the computers, which the API doesn't delete
         await conn.execute(text("DELETE FROM component_part WHERE equipment_id IS NOT NULL"))
@@ -69,12 +78,13 @@ async def viewer(engine: AsyncEngine) -> AsyncIterator[Browser]:
         yield b
 
 
-async def _audit(admin: Browser, action: str, entity: str) -> list[dict[str, Any]]:
+async def _audit(admin: Admin, action: str, entity: str) -> list[dict[str, Any]]:
+    """What this test wrote to the audit log, the newest first."""
     events = (await admin.get(f"/api/v1/admin/audit?action={action}")).json()["events"]
-    return [e for e in events if e["entity_id"] == entity]
+    return [e for e in events if e["entity_id"] == entity and e["id"] > admin.audited]
 
 
-async def test_equipment_is_added_renamed_moved_and_ended(admin: Browser, viewer: Browser) -> None:
+async def test_equipment_is_added_renamed_moved_and_ended(admin: Admin, viewer: Browser) -> None:
     added = await admin.send("POST", ADMIN, NEW)
     assert added.status_code == 201, added.text
     assert added.json() == FIELDS | {
@@ -131,7 +141,7 @@ async def _id(engine: AsyncEngine, code: str) -> int:
 
 
 async def test_a_code_can_change_and_the_old_link_still_works(
-    engine: AsyncEngine, admin: Browser, viewer: Browser
+    engine: AsyncEngine, admin: Admin, viewer: Browser
 ) -> None:
     await admin.send("POST", ADMIN, NEW)
     await admin.send("POST", f"{ADMIN}/TEST-UPS/parts", {"role": "Battery", "serial_number": "B-1"})
@@ -170,7 +180,7 @@ async def test_a_code_can_change_and_the_old_link_still_works(
 
 
 async def test_equipment_is_deleted_with_its_parts_and_the_audit_log_keeps_them(
-    engine: AsyncEngine, admin: Browser, viewer: Browser
+    engine: AsyncEngine, admin: Admin, viewer: Browser
 ) -> None:
     battery = {"role": "Battery", "serial_number": "B-1"}
     await admin.send("POST", ADMIN, NEW)
@@ -197,7 +207,7 @@ async def test_equipment_is_deleted_with_its_parts_and_the_audit_log_keeps_them(
     assert (await viewer.get(f"{LIST}/TEST-UPS")).json()["parts"] == []
 
 
-async def test_a_part_entered_by_mistake_is_deleted(admin: Browser, viewer: Browser) -> None:
+async def test_a_part_entered_by_mistake_is_deleted(admin: Admin, viewer: Browser) -> None:
     async def swap(part_id: int, day: str, serial: str) -> int:
         body = {"removed_on": day, "notes": "x", "part": {"role": "Battery", "serial_number": serial}}
         r = await admin.send("POST", f"/api/v1/admin/parts/{part_id}/replace", body)
@@ -234,7 +244,7 @@ async def test_a_part_entered_by_mistake_is_deleted(admin: Browser, viewer: Brow
     assert (await admin.send("DELETE", f"/api/v1/admin/parts/{a}")).status_code == 404
 
 
-async def test_a_sensors_part_is_not_deleted(engine: AsyncEngine, admin: Browser) -> None:
+async def test_a_sensors_part_is_not_deleted(engine: AsyncEngine, admin: Admin) -> None:
     """Its calibrations count by the parts it had (D:SWAP)."""
     async with engine.connect() as conn:
         sensor = await conn.scalar(text("SELECT min(id) FROM component"))
@@ -249,7 +259,7 @@ async def test_a_sensors_part_is_not_deleted(engine: AsyncEngine, admin: Browser
             await conn.execute(text("DELETE FROM component_part WHERE id = :id"), {"id": part["id"]})
 
 
-async def test_its_parts_keep_their_history(admin: Browser, viewer: Browser) -> None:
+async def test_its_parts_keep_their_history(admin: Admin, viewer: Browser) -> None:
     await admin.send("POST", ADMIN, NEW)
     battery = {"role": "Battery", "model": "X-1", "serial_number": "SN-OLD", "installed_on": "2024-02-01"}
     r = await admin.send("POST", f"{ADMIN}/TEST-UPS/parts", battery)
@@ -286,9 +296,7 @@ async def test_its_parts_keep_their_history(admin: Browser, viewer: Browser) -> 
     assert (await viewer.get(LIST)).json()[0]["parts"] == []
 
 
-async def test_the_public_sees_none_of_it_and_a_viewer_changes_nothing(
-    admin: Browser, viewer: Browser
-) -> None:
+async def test_the_public_sees_none_of_it_and_a_viewer_changes_nothing(admin: Admin, viewer: Browser) -> None:
     await admin.send("POST", ADMIN, NEW)
     part = (await admin.send("POST", f"{ADMIN}/TEST-UPS/parts", {"role": "Main unit"})).json()
     sensor = f"{SYS}/sites/04/components/ATRH"
@@ -317,7 +325,7 @@ async def test_the_public_sees_none_of_it_and_a_viewer_changes_nothing(
 
 
 async def test_no_count_moves_and_other_applications_get_a_list_of_its_own(
-    engine: AsyncEngine, admin: Browser
+    engine: AsyncEngine, admin: Admin
 ) -> None:
     made = await admin.send("POST", "/api/v1/admin/keys", {"name": "Equipment test", "scope": "components"})
     key = {"headers": {"authorization": f"Bearer {made.json()['secret']}"}}
@@ -396,7 +404,7 @@ async def test_no_count_moves_and_other_applications_get_a_list_of_its_own(
 
 
 async def test_the_import_adds_what_is_missing_and_undoes_nothing(
-    admin: Browser, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    admin: Admin, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     path = tmp_path / "equipment.json"
 
