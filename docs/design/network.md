@@ -103,9 +103,10 @@ the day's minutes per line; the delay; and the speed tests of the period as a ch
   checks go on, and the page shows the interruption afterwards.
 - A speed test fills the line for up to 20 seconds. It starts only after that minute's check has finished, so no check
   is measured during one.
-- **The WLAN is slow to open a connection** (measured while building, 2026-12-28): a ping (7–24 ms) and a name lookup
-  (5 ms) are quick and nothing is lost, but opening a new connection to the internet takes 0.6 to 2 seconds, against
-  4–5 ms over the LAN. Something in or behind the WLAN's router holds new connections up. The page's response time is
+- **The WLAN is slow to open a connection at busy hours** (measured while building, 2026-12-28; corrected 2026-12-29):
+  a ping (7–24 ms) and a name lookup (5 ms) are quick and nothing is lost, but in the evening and in the morning
+  opening a new connection to the internet took 0.6 to 2 seconds, against 4–5 ms over the LAN. In the night between it
+  took 11–16 ms, so it is no fixed property of the line; the cause isn't known. The page's response time is
   exactly this figure, because it is what people notice when a page opens. The check waits 5 seconds for an answer, so
   this slowness never counts as an interruption.
 - One server sees the lines from one place. If its cable or its Wi-Fi card fails, the line looks down although others

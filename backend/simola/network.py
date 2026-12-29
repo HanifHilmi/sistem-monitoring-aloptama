@@ -172,7 +172,7 @@ def _ms(value: float | None) -> float | None:
     return None if value is None else round(value, 1)
 
 
-def _mbps(value: float | None) -> float | None:
+def mbps(value: float | None) -> float | None:
     return None if value is None else round(value, 2)
 
 
@@ -352,18 +352,16 @@ async def view(
         for i in range(-(-(end - start) // shape.speed)):
             r = speeds.get((line, i))
             bars.append(
-                {"down": _mbps(r.down), "up": _mbps(r.up), "tests": r.tests, "failed": r.failed}
-                if r
-                else None
+                {"down": mbps(r.down), "up": mbps(r.up), "tests": r.tests, "failed": r.failed} if r else None
             )
         return {
             "slot_minutes": int(shape.speed / MINUTE),
             "slots": bars,
-            "median": {"down": _mbps(whole.down), "up": _mbps(whole.up)} if whole else None,
+            "median": {"down": mbps(whole.down), "up": mbps(whole.up)} if whole else None,
             "last": {
                 "time": last.time,
-                "down": _mbps(last.down_mbps),
-                "up": _mbps(last.up_mbps),
+                "down": mbps(last.down_mbps),
+                "up": mbps(last.up_mbps),
                 "failed": last.failed,
             }
             if last

@@ -1,5 +1,5 @@
 """The station's network lines against a real database (PRD v2.27, FR-NET): reading the checker's files, the page's
-figures and the Problems items. Its AFTN part is tested with the AFTN logs, in test_reports_aftn.py."""
+figures, the Problems items and what LOGTEK reads (FR-INT-005). Its AFTN part is tested with the AFTN logs, in test_reports_aftn.py."""
 
 from __future__ import annotations
 
@@ -12,10 +12,11 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from simola import network
+from simola import netfigures, network
 from simola.ingestion.net_files import NetReader
 from simola.registry import load_systems
 from tests.integration.browser import Browser, _add_user
+from tests.integration.test_keys import KEYS, _auth, _make
 
 pytestmark = pytest.mark.integration
 
@@ -180,6 +181,128 @@ async def test_without_messages_the_state_of_aftn_is_not_known(engine: AsyncEngi
     a = (await _view(engine, "24h"))["aftn"]  # no AFTN log has been read yet: test_reports_aftn.py does that
     assert (a["system"], a["sender"], a["state"]) == ("WIDN-CAT3", "CDP1", "unknown")
     assert (a["since"], a["next"], a["runs"]) == (None, None, [])
+
+
+FIGURES = "/api/integration/v1/network"
+
+
+async def _figures(
+    engine: AsyncEngine, start: datetime, end: datetime, down: dict[str, list[datetime]] | None = None
+) -> dict[str, Any]:
+    """The figures for another application; ``down``: minutes that are down for this one answer only."""
+    async with engine.connect() as conn:
+        trans = await conn.begin()
+        for line, minutes in (down or {}).items():
+            await conn.execute(
+                text("""UPDATE network_minute SET up = false, cause = 'provider', delay_ms = NULL
+                        WHERE line = :l AND time = ANY(:t)"""),
+                {"l": line, "t": minutes},
+            )
+        out = await netfigures.figures_between(conn, await load_systems(conn), start, end, NOW)
+        await trans.rollback()
+    return out
+
+
+def _outages(line: dict[str, Any]) -> list[tuple[Any, ...]]:
+    return [(o["from"], o["to"], o["minutes"], o["cause"], o["problem"]) for o in line["outages"]]
+
+
+async def test_the_figures_for_another_application_are_the_pages(engine: AsyncEngine) -> None:
+    page = await _view(engine, "24h")
+    f = await _figures(engine, page["from"], page["to"])
+    assert (f["from"], f["to"], f["counted_to"]) == (page["from"], page["to"], page["to"])
+    assert [x["line"] for x in f["lines"]] == ["lan", "wlan", "intranet"]
+    for mine, its in zip(f["lines"], page["lines"], strict=True):
+        assert (mine["measured"], mine["up"]) == (its["measured"], its["up"])
+        assert sorted((o["from"], o["to"], o["cause"]) for o in mine["outages"]) == [
+            (r["from"], r["to"], r["cause"]) for r in its["runs"] if r["kind"] == "down"
+        ]
+        if its["speed"] is None:
+            assert mine["speed"] is None and mine["detour_minutes"] is None
+            continue
+        assert {"down": mine["speed"]["down_mbps"], "up": mine["speed"]["up_mbps"]} == its["speed"]["median"]
+        slots = [s for s in its["speed"]["slots"] if s]
+        assert mine["speed"]["tests"] == sum(s["tests"] for s in slots)
+        assert mine["speed"]["failed"] == sum(s["failed"] for s in slots)
+    lan, wlan, intranet = f["lines"]
+    assert (lan["detour_minutes"], wlan["detour_minutes"]) == (30, 0)
+    assert _outages(wlan) == [
+        (at(1, 12, 0), at(1, 12, 10), 10, "provider", True),
+        (at(2, 2, 53), at(2, 3, 0), 7, "provider", True),
+    ]
+    assert _outages(intranet) == [(at(2, 0, 30), at(2, 0, 32), 2, "server", False)]
+
+
+async def test_an_interruption_is_judged_whole_at_the_edge_of_a_shift(engine: AsyncEngine) -> None:
+    until = await _figures(engine, at(1, 0, 0), at(1, 12, 2))  # the WLAN goes down two minutes before its end
+    assert _outages(until["lines"][1]) == [(at(1, 12, 0), at(1, 12, 2), 2, "provider", True)]
+    since = await _figures(engine, at(1, 12, 9), at(1, 20, 0))
+    assert _outages(since["lines"][1]) == [(at(1, 12, 9), at(1, 12, 10), 1, "router", True)]
+    # SIMOLA was off from 01:00 to 01:03: that cuts an interruption in two entries, and doesn't end it
+    cut = await _figures(engine, at(2, 0, 0), at(2, 2, 0), {"lan": [at(2, 0, 59), at(2, 1, 3), at(2, 1, 4)]})
+    assert _outages(cut["lines"][0]) == [
+        (at(2, 1, 3), at(2, 1, 5), 2, "provider", True),
+        (at(2, 0, 59), at(2, 1, 0), 1, "provider", True),
+    ]
+    # up for one minute in between: two short ones, neither a problem
+    twice = await _figures(engine, at(2, 0, 0), at(2, 2, 0), {"lan": [at(2, 1, m) for m in (10, 11, 13, 14)]})
+    assert [o["problem"] for o in twice["lines"][0]["outages"]] == [False, False]
+
+
+async def test_how_far_the_figures_are_counted(engine: AsyncEngine) -> None:
+    running = await _figures(engine, at(2, 2, 0), at(2, 14, 0))
+    assert (running["to"], running["counted_to"]) == (at(2, 14, 0), at(2, 3, 0))
+    assert running["lines"][0]["measured"] == 60
+    ahead = await _figures(engine, at(2, 3, 0), at(2, 14, 0))  # no minute of it has been checked yet
+    assert ahead["counted_to"] is None
+    assert [(x["measured"], x["up"], x["outages"]) for x in ahead["lines"]] == [(0, 0, [])] * 3
+    assert ahead["lines"][0]["speed"] == {"tests": 0, "failed": 0, "down_mbps": None, "up_mbps": None}
+    # before the first check ever: counted, and nothing was measured
+    old = await _figures(engine, START - timedelta(hours=8), START)
+    assert (old["counted_to"], old["lines"][0]["measured"], old["lines"][0]["detour_minutes"]) == (
+        START,
+        0,
+        None,
+    )
+
+
+async def test_the_address_of_the_figures(engine: AsyncEngine) -> None:
+    await _add_user(engine, "net-admin", "admin")
+    good = {"from": "2026-11-01T03:00:00Z", "to": "2026-11-02T03:00:00Z"}
+    ahead = [(datetime.now(UTC) + timedelta(minutes=m)).strftime("%Y-%m-%dT%H:%M:00Z") for m in (10, 60)]
+    async with Browser() as admin, Browser() as app:
+        assert (await admin.login("net-admin")).status_code == 200
+        key, secret = await _make(admin, "Network app", "components")
+        reports, other = await _make(admin, "Network reports app", "reports")
+        try:
+            r = await app.get(FIGURES, params=good, **_auth(secret))
+            assert r.status_code == 200, r.text
+            assert OURS not in r.text and THEIRS not in r.text  # not even a fingerprint
+            body = r.json()
+            assert (body["from"], body["to"], body["counted_to"]) == (good["from"], good["to"], good["to"])
+            assert set(body["lines"][0]) == {
+                "line",
+                "measured",
+                "up",
+                "outages",
+                "detour_minutes",
+                "speed",
+            }
+            assert (body["aftn"]["system"], body["aftn"]["stops"]) == ("WIDN-CAT3", [])
+            assert (await app.get(FIGURES, params=good)).json()["code"] == "invalid_key"
+            assert (await app.get(FIGURES, params=good, **_auth(other))).status_code == 403
+            assert (await admin.get(FIGURES, params=good)).status_code == 401  # a sign-in opens nothing here
+            for a, b, code in (
+                ("2026-11-01T03:00:00", good["to"], "invalid_time"),
+                (good["to"], good["from"], "invalid_period"),
+                (good["from"], "2026-11-03T03:01:00Z", "period_too_long"),
+                (ahead[0], ahead[1], "future_period"),
+            ):
+                r = await app.get(FIGURES, params={"from": a, "to": b}, **_auth(secret))
+                assert (r.status_code, r.json()["code"]) == (422, code), (a, b)
+        finally:
+            for k in (key, reports):
+                await admin.send("POST", f"{KEYS}/{k['id']}/revoke")
 
 
 async def test_what_is_a_problem(engine: AsyncEngine) -> None:

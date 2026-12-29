@@ -597,15 +597,26 @@ async def month_summary(
     }
 
 
+async def states_between(
+    conn: AsyncConnection, system: System, start: datetime, end: datetime, now: datetime
+) -> list[tuple[datetime, State]]:
+    """When each report was issued in [start, end), and what became of it."""
+    rows = await _issued(conn, system, start, end)
+    w = await window(conn, system, start, end, now)
+    return [(r.logged_at, w.status(r.logged_at, r.text, r.cdp_ids).state) for r in rows]
+
+
+def issued_counts(states: Iterable[State]) -> dict[str, int]:
+    c = counts(states)
+    return {"issued": sum(c[s] for s in CHECKED), **c}
+
+
 async def period_counts(
     conn: AsyncConnection, system: System, start: datetime, end: datetime, now: datetime
 ) -> dict[str, int]:
     """FR-INT-004: how many reports were issued in [start, end), and what became of them. As in ``month_summary``, a
     report only another CDP logged isn't checked, so ``issued`` leaves it out and ``not_checked`` counts it."""
-    rows = await _issued(conn, system, start, end)
-    w = await window(conn, system, start, end, now)
-    c = counts(w.status(r.logged_at, r.text, r.cdp_ids).state for r in rows)
-    return {"issued": sum(c[s] for s in CHECKED), **c}
+    return issued_counts(state for _, state in await states_between(conn, system, start, end, now))
 
 
 # ------------------------------------------------------------------------------------------ a day's messages

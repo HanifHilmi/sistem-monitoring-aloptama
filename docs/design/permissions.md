@@ -134,4 +134,5 @@ audit log itself stays Admin-only.
 | Components on a day, for another application (inside the server only) | `GET /api/integration/v1/laik` | Key |
 | Components' lost minutes and alarms, for another application (inside the server only) | `GET /api/integration/v1/events` | Key |
 | The figures of a shift, for another application (inside the server only) | `GET /api/integration/v1/figures` | Key |
+| The station's networks over a period, for another application (inside the server only) | `GET /api/integration/v1/network` | Key |
 | View audit log | `GET /api/v1/admin/audit` | Admin |

@@ -1,4 +1,4 @@
-# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, v2.24, FR-INT)
+# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, v2.24, v2.28, FR-INT)
 
 An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). A key reads one thing:
 
@@ -7,6 +7,7 @@ An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). 
 | Component data: calibrations and metadata | `GET /api/integration/v1/laik?on=<UTC day>` | only inside the server, through Coolify's proxy |
 | (the same key) lost minutes and AWOS alarms | `GET /api/integration/v1/events?from=<UTC day>&to=<UTC day>`, at most 31 days | the same |
 | (the same key) the figures of a shift | `GET /api/integration/v1/figures?from=<UTC time>&to=<UTC time>`, at most 48 hours | the same |
+| (the same key) the station's networks | `GET /api/integration/v1/network?from=<UTC time>&to=<UTC time>`, at most 48 hours | the same |
 | The latest reports | `GET /api/v1/systems/<system>/reports/latest` | SIMOLA's public address |
 
 Both send the key as `Authorization: Bearer <key>`.
@@ -48,8 +49,8 @@ The application's address for SIMOLA is `http://<SIMOLA_APPS_HOST>`. It must rea
 | 401 `invalid_key` | no key, a wrong one, or one that was turned off |
 | 403 `key_not_allowed` | the key is for the other thing |
 | 422 `future_day` | a day after today (UTC) was asked for |
-| 422 `invalid_period`, `period_too_long` | `from` is after `to` (shift figures: or in the same minute), or more than 31 days (shift figures: 48 hours) |
-| 422 `invalid_time`, `future_period` | shift figures: a time without its UTC offset, or `from` still lies ahead |
+| 422 `invalid_period`, `period_too_long` | `from` is after `to` (shift figures and networks: or in the same minute), or more than 31 days (shift figures and networks: 48 hours) |
+| 422 `invalid_time`, `future_period` | shift figures and networks: a time without its UTC offset, or `from` still lies ahead |
 | 403 from the proxy, without a code | called from outside Docker's range, such as the station LAN |
 | 404 from the proxy | wrong name, or the labels don't match (above) |
 | 404 from the web server | `/api/integration/` was asked for at the public address |

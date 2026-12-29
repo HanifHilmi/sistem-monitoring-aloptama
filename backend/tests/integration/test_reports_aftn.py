@@ -14,7 +14,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from simola import aftn, network, reports
+from simola import aftn, netfigures, network, reports
 from simola.core.config import get_settings
 from simola.ingestion.cat3 import Cat3Ingestor
 from simola.registry import System, load_system, load_systems
@@ -230,6 +230,18 @@ async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
     assert [(e["from"], e["to"], e["reports"]) for e in page["events"] if e["kind"] == "aftn"] == [
         (made_up[0].logged_at, None, 2)
     ]
+    async with engine.connect() as conn:  # and so does what LOGTEK reads (FR-INT-005)
+        systems = await load_systems(conn)
+        days = await netfigures.figures_between(
+            conn, systems, now - timedelta(days=1), now + timedelta(hours=1), now
+        )
+        second = await netfigures.figures_between(  # only the second of the two reports is in it
+            conn, systems, made_up[1].logged_at - timedelta(minutes=5), now, now
+        )
+    stop = {"from": made_up[0].logged_at, "to": None, "reports": 2}
+    assert days["aftn"]["stops"] == [stop] and days["aftn"]["not_sent"] == 2
+    assert second["aftn"]["stops"] == [stop]
+    assert (second["aftn"]["issued"], second["aftn"]["not_sent"]) == (1, 1)
     assert month["total"] == 117 and month["sent"] == 115 and month["not_sent"] == 2
     assert issued == {  # FR-INT-004: the same counts for a shift
         "issued": 117,

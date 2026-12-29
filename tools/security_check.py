@@ -141,6 +141,7 @@ KEY_ROUTES = (
     "/api/integration/v1/laik",
     "/api/integration/v1/events",
     "/api/integration/v1/figures",
+    "/api/integration/v1/network",
 )
 AUTH_ROUTES = ("/api/v1/auth/me", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/password")
 # Every state-changing route the API may publish; a new one fails the check until it is reviewed here.
