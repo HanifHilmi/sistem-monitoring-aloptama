@@ -2,7 +2,7 @@
 
 **Status:** approved by the Product Owner on 2026-12-28, as drawn and with N1–N11, and built the same day (PRD v2.27,
 FR-NET-001 to 004, D:NET). On staging and production since 2026-12-28. The intranet server was named on 2026-12-30
-(N12, PRD v2.33), which is not deployed yet; Q2 and Q3 in §6 are still open.
+(N12, PRD v2.33) and is checked on production since then; Q2 and Q3 in §6 are still open.
 **Source:** the Product Owner's request of 2026-12-28, quoted in §1. Facts in §2 come from read-only checks and one
 small speed measurement per line on the same day. Internal addresses are left out: this repository is public.
 

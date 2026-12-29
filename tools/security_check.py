@@ -144,6 +144,7 @@ ADMIN_ROUTES = (
     "/api/v1/admin/equipment",
     "/api/v1/admin/equipment/{item}",
     "/api/v1/admin/equipment/{item}/parts",
+    "/api/v1/admin/topology",  # saves a system's drawing (FR-REG-010)
     "/api/v1/admin/alarm-names",
     "/api/v1/admin/alarm-names/{name}",
 )
@@ -197,6 +198,7 @@ KNOWN_WRITES = {
     "PUT /api/v1/admin/equipment/{item}",
     "DELETE /api/v1/admin/equipment/{item}",
     "POST /api/v1/admin/equipment/{item}/parts",
+    "PUT /api/v1/admin/topology",
     "DELETE /api/v1/admin/parts/{part_id}",
     "PUT /api/v1/admin/alarm-names/{name}",
     "POST /api/v1/systems/{code}/exports/monthly-report",  # draws a PDF and audits it; changes no data
@@ -327,6 +329,7 @@ def public_routes(web: str) -> list[tuple[str, str, dict[str, Any]]]:
         ("/api/v1/systems/{code}/detections", month_q),
         ("/api/v1/systems/{code}/detections", {**month_q, "scope": f"component:{site['slug']}:{component}"}),
         ("/api/v1/systems/{code}/assets", {}),  # serial and part numbers must not reach the public
+        ("/api/v1/systems/{code}/topology", {}),  # names, areas and lines only; never an address (FR-REG-010)
         ("/api/v1/systems/{code}/data-quality", month_q),  # the suspect count must not reach the public
         ("/api/v1/definitions", {}),
     ]
