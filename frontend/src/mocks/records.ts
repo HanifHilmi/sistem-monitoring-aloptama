@@ -465,6 +465,30 @@ export function replacePart(
   return { removed: old, added }
 }
 export const publicPartOf = publicPart
+/** Deletes a record (simola.records.delete_part): the part it replaced is installed again, or was replaced by the next. */
+export function deletePart(p: StoredPart, by: string, now: number) {
+  const s = current()
+  const before = p.replaces === null ? null : partById(p.replaces)
+  const next = p.replaced_by === null ? null : partById(p.replaced_by)
+  s.parts = s.parts.filter((x) => x.id !== p.id)
+  if (next) next.replaces = before?.id ?? null
+  if (before) {
+    before.replaced_by = next?.id ?? null
+    if (!next && !p.removed_on)
+      Object.assign(before, {
+        removed_on: null,
+        removed_reason: null,
+        updated_by: by,
+        updated_at: new Date(now).toISOString(),
+      })
+  }
+  save()
+}
+export function dropPartsOf(equipmentId: number) {
+  const s = current()
+  s.parts = s.parts.filter((x) => x.equipment_id !== equipmentId)
+  save()
+}
 
 export function calibrations(site: string, type: string): Calibration[] {
   const all = current().parts

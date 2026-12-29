@@ -758,13 +758,13 @@ export const SERVER_PLACE = 'server'
 
 /** Supporting equipment (FR-REG-008): servers, computers, links and power. In no count; signed-in users only. */
 export interface Equipment {
-  /** chosen once: other applications keep their history under it */
+  /** short, for its address; an earlier code still opens it */
   code: string
   name: string
   /** a site's slug, or SERVER_PLACE */
   place: string
   place_name: string
-  /** the CDP, when SIMOLA reads its data from this computer: it can't be ended */
+  /** the CDP, when SIMOLA reads its data from this computer: it can't be ended or deleted */
   cdp: string | null
   in_service: boolean
   in_service_from: string | null
@@ -774,7 +774,10 @@ export interface Equipment {
   parts: Part[]
 }
 
-export type EquipmentDraft = Pick<Equipment, 'name' | 'place' | 'in_service_from' | 'in_service_to' | 'notes'>
+export type EquipmentDraft = Pick<
+  Equipment,
+  'code' | 'name' | 'place' | 'in_service_from' | 'in_service_to' | 'notes'
+>
 
 /** Replace a part: the old one is removed on ``removed_on`` and ``part`` is installed in its place. */
 export interface PartReplacement {

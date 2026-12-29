@@ -24,7 +24,7 @@ const groups = computed(() => {
   }
   return [...by.values()]
 })
-const summary = (e: Equipment) => partsSummary(sortParts(e.parts, equipmentParts(e.code)))
+const summary = (e: Equipment) => partsSummary(sortParts(e.parts, equipmentParts(e)))
 const adding = ref(false)
 function added(e: Equipment) {
   adding.value = false

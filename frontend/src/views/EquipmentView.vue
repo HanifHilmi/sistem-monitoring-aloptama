@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import { api } from '@/api/client'
-import { SERVER_PLACE, type Equipment, type PartDraft } from '@/api/types'
+import { SERVER_PLACE, type Equipment, type Part, type PartDraft } from '@/api/types'
 import EquipmentForm from '@/components/records/EquipmentForm.vue'
 import PartHistory from '@/components/records/PartHistory.vue'
 import PartsSection from '@/components/records/PartsSection.vue'
@@ -16,14 +16,16 @@ import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { equipmentParts } from '@/utils/parts'
-import { adminPath, boardPath } from '@/utils/paths'
+import { adminPath, boardPath, equipmentPath } from '@/utils/paths'
 
 // One piece of supporting equipment (FR-REG-008), for signed-in users. It is in no count. An Admin changes it here; a
-// Viewer reads. Other applications link to this address, so it doesn't name the place, which can change.
+// Viewer reads. Other applications link to this address, so it doesn't name the place, which can change; with an earlier
+// code it goes on to the present one.
 const props = defineProps<{ code: string; item: string }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const auth = useAuthStore()
+const router = useRouter()
 const serviceText = useServiceText()
 const loader = useLoader<Equipment>(() => api.equipmentItem(props.code, props.item))
 const e = computed(() => loader.data.value)
@@ -42,13 +44,17 @@ watch(
   },
   { immediate: true },
 )
-const usual = computed(() => equipmentParts(props.item))
+watch(e, (now) => {
+  if (now && now.code !== props.item) void router.replace(equipmentPath(props.code, now.code))
+})
+const usual = computed(() => (e.value ? equipmentParts(e.value) : []))
 const reload = () => loader.load({ silent: true })
 const addPart = (draft: PartDraft) => api.addEquipmentPart(props.code, props.item, draft)
-function saved() {
+function saved(now: Equipment) {
   editing.value = false
-  void reload()
+  loader.data.value = now
 }
+const removePart = (part: Part) => api.deletePart(part.id)
 
 const place = computed(() =>
   e.value ? (e.value.place === SERVER_PLACE ? t('equipment.server') : e.value.place_name) : '',
@@ -91,8 +97,20 @@ const details = computed(() =>
         />{{ e.in_service ? t('components.always') : t('equipment.notInService') }}
       </span>
     </template>
-    <PartsSection :parts="e.parts" :usual="usual" :editable="auth.isAdmin" :add="addPart" @changed="reload" />
-    <PartHistory :parts="e.parts" :usual="usual" />
+    <PartsSection
+      :parts="e.parts"
+      :usual="usual"
+      :editable="auth.isAdmin"
+      :add="addPart"
+      :remove="removePart"
+      @changed="reload"
+    />
+    <PartHistory
+      :parts="e.parts"
+      :usual="usual"
+      :remove="auth.isAdmin ? removePart : undefined"
+      @changed="reload"
+    />
     <template #aside>
       <RecordFacts
         :title="t('equipment.details')"
@@ -113,7 +131,14 @@ const details = computed(() =>
       :subtitle="e.code"
       @close="editing = false"
     >
-      <EquipmentForm :key="e.code" :system="code" :value="e" @done="saved" @cancel="editing = false" />
+      <EquipmentForm
+        :key="e.code"
+        :system="code"
+        :value="e"
+        @done="saved"
+        @deleted="router.replace(back.to)"
+        @cancel="editing = false"
+      />
     </SidePanel>
   </RecordPage>
 </template>

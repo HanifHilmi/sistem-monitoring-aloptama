@@ -1,7 +1,9 @@
 # SIMOLA design: supporting equipment
 
 **Status:** design of 2026-12-29, answered by the Product Owner the same day (§8). Built on 2026-12-29 (PRD v2.31, FR-REG-008 and
-FR-REG-009); not yet on staging or production.
+FR-REG-009); on staging and production since 2026-12-29 (67b94ef). The list
+itself is loaded on staging; production's is still empty. Codes that can change and items that can be deleted (E3, E5):
+built the same day (PRD v2.32), not released yet.
 **Source:** a request from LOGTEK, the station's logbook application, of 2026-12-29. It says the Product Owner decided
 there that SIMOLA becomes the only place where parts are edited for AWOS CAT.III, AWOS CAT.I and AWS Digi, and that
 LOGTEK shows them read only and links to SIMOLA.
@@ -30,9 +32,9 @@ LOGTEK shows them read only and links to SIMOLA.
 |---|---|---|
 | E1 | A list of its own | Supporting equipment is kept apart from the sensors and **never counted**: not in SLA, OLA, uptime, availability, validity, laik operasi or the Problems panel. WIDN stays 21 components, Tambelan 6, AWS Digi 9 |
 | E2 | What each one has | A code, a name, a place (one of the system's sites, or *Server & Client*), an in-service period, notes, and part records like a sensor's |
-| E3 | The code | LOGTEK's history hangs on it, so it is chosen once and **never changes**, also after a new name. The rules in §4 |
+| E3 | The code | **Can be changed** (v2.32; it was permanent in v2.31). A link with an earlier code still opens the item, until another item of the system takes that code. LOGTEK's history hangs on the `id` instead, which never changes. The rules in §4 |
 | E4 | Replacing | A new UPS is a **new part** of the same equipment. The old one stays in its history, and LOGTEK's history goes on |
-| E5 | Admins only | Admins add, rename, move and end equipment. It is never deleted: one that is no longer used gets an end date. The four that SIMOLA reads from can't be ended here, because SIMOLA still reads them. Every change is in the audit log |
+| E5 | Admins only | Admins add, change, move, end and delete equipment (deleting since v2.32). One that is no longer used gets an end date, so its history stays; one recorded by mistake is deleted with its part records. One part record can be deleted too: the part it had replaced is installed again. The four that SIMOLA reads from can't be ended or deleted here, because SIMOLA still reads them. Every change is in the audit log, a deletion with the whole record |
 | E6 | Where | *Registri dan metadata* gets a second tab, *Peralatan pendukung*, beside the sensors. *Buka* opens the item's own page (E8) |
 | E7 | Who sees it | **Signed-in users only**, all of it: a list of the station's servers and links is not for the public. LOGTEK reads it with its key |
 | E8 | One page for one item | Each sensor and each piece of equipment gets a page of its own, which is also the link (§5). An Admin edits there. A Viewer reads the same page: parts and history, for a sensor also its calibrations, without buttons. The page takes the place of today's side panel, with everything it can do, so records are edited in one place |
@@ -56,7 +58,7 @@ for a radio link *Radio* and *Antenna*; for solar power *Solar panel*, *Battery*
 - Equipment: `/systems/WIDN-CAT3/equipment/UPS`
 
 LOGTEK builds both from what it already knows. The place isn't in the equipment's address, so the link still works when
-the equipment moves. Someone who isn't signed in comes to the sign-in page first and then to the item. An unknown code
+the equipment moves, and an earlier code still leads to it. Someone who isn't signed in comes to the sign-in page first and then to the item. An unknown code
 says so and links to the system's page.
 
 ## 6. For LOGTEK
@@ -66,7 +68,7 @@ In `GET /api/integration/v1/laik?on=<day>`, for each system beside `components`:
 ```json
 "equipment": [
   {
-    "code": "UPS", "name": "UPS", "place": "server", "place_name": "Server & Client", "cdp": null,
+    "id": 3, "code": "UPS", "name": "UPS", "place": "server", "place_name": "Server & Client", "cdp": null,
     "in_service": true, "in_service_from": null, "in_service_to": null,
     "parts": [ { "role": "Main unit", "manufacturer": "…", "model": "…", "part_number": null,
                  "serial_number": "…", "firmware": null, "installed_on": "2024-03-12" } ]
@@ -74,6 +76,8 @@ In `GET /api/integration/v1/laik?on=<day>`, for each system beside `components`:
 ]
 ```
 
+- `id` never changes and is never used again (v2.32): the one field to keep a history under. A deleted item is no longer
+  in the list; entered again, it has a new `id`.
 - `place` is a site's slug or `server`. `cdp` is the code of the computer SIMOLA reads from, for the four, otherwise
   nothing.
 - `parts` are the ones installed at the end of the asked day, as for a component.
@@ -95,6 +99,8 @@ LOGTEK asks every 15 minutes, so a change in SIMOLA shows there within a quarter
 1. The drawings, E1 to E10 and the codes stand, with one more entry: a UPS at AWOS CAT.I. That makes 20.
 2. **Who edits:** Admins only. All technicians sign in to SIMOLA as Admin, so there is no third role for records.
 3. An entry that is a service rather than a device stays in the list, with a note and without parts.
+4. After the release, before the list was loaded on production: codes and items must not be permanent, because the list
+   exists to follow changes (v2.32). E3 and E5 say how.
 
 ## 9. What must be tested
 
@@ -102,4 +108,5 @@ LOGTEK asks every 15 minutes, so a change in SIMOLA shows there within a quarter
 - LOGTEK's present answer stays the same apart from the new list, also for a past day.
 - A visitor sees no equipment, on no page and in no answer. A Viewer sees everything and can change nothing.
 - Both links for all three systems: signed in as Admin, as Viewer, and signed out. An unknown code.
-- A renamed or moved piece of equipment keeps its code, its link and its history.
+- A renamed or moved piece of equipment keeps its link and its history, also with another code.
+- A deleted one is gone from every list and answer, the audit log has it with its parts, and no figure moves.

@@ -8,8 +8,9 @@
 - ``place`` is a site's slug, or ``server`` for what stands at no site.
 - ``cdp`` names the computer SIMOLA reads from (``cdp_node.code``), for equipment that is one. Only this import sets
   it, and such equipment can't be ended in the screens.
-- Equipment whose code the system already has stays as it is: a second run of the same file adds nothing and undoes no
-  change made in the screens. Its ``parts`` are written like those of ``import-records``.
+- Equipment whose code the system has, or had before it was changed, stays as it is: a second run of the same file
+  undoes no change made in the screens. Only what was deleted since comes back. Its ``parts`` are written like those of
+  ``import-records``.
 - Everything is checked first, with the same rules as the Admin screens; one refusal stops the whole import and nothing
   is written. Every change is audited under ``actor``.
 """
@@ -104,10 +105,11 @@ async def run_import(
         "parts_unchanged": 0,
     }
     for system, e, d in checked:
-        item = await equipment.add(conn, system, e.code, d, actor=actor, cdp=e.cdp)
-        out["equipment_added" if item else "equipment_unchanged"] += 1
-        if item is None:
-            [item] = await equipment.load(conn, system, code=e.code, lock=True)
+        known = await equipment.load(conn, system, code=e.code, lock=True)
+        item = known[0] if known else await equipment.add(conn, system, e.code, d, actor=actor, cdp=e.cdp)
+        if item is None:  # added in the screens this very moment
+            raise ImportRefused([f"{e.system}:{e.code}: code_taken"])
+        out["equipment_unchanged" if known else "equipment_added"] += 1
         for part in e.parts:
             out[await write_part(conn, equipment.owner(system, item), part_fields(part), actor=actor)] += 1
     return out

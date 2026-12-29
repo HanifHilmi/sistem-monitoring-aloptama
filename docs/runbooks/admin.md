@@ -94,13 +94,18 @@ Servers, client PCs, radio links and power, per system (PRD v2.31, FR-REG-008). 
 replacing equipment changes no figure, no laik operasi and no problem, and starts no job. Signed-in users only.
 
 - **Add equipment:** name, place (a site, or *Server & Client*), code, since when, notes. The code is proposed from the
-  name and **can't be changed once saved**, because LOGTEK keeps its history under it. After saving, its page opens for
-  the parts.
+  name. After saving, its page opens for the parts.
 - **A new unit is a new part**, not new equipment: open the equipment and *Replace* the part. The old unit stays in the
   history.
-- **Edit** (beside the details) renames, moves or ends it. It can't be deleted. A computer SIMOLA reads its data from
-  can't be ended here.
-- Every change is in the audit log, under *equipment*; parts are under *part* as before.
+- **Edit** (beside the details) changes everything about it, its code too (v2.32). Links with an earlier code keep
+  opening it, until other equipment of the system takes that code.
+- **No longer used:** give it an end date, so its history stays. **Recorded by mistake:** *Delete equipment* under *Edit*
+  deletes it with all its part records, after a question. This can't be undone; the audit log keeps every record as it
+  was, to type it in again.
+- **A part recorded by mistake:** *Delete record*, in the part's *Edit* or beside its line in the history. The part it had
+  replaced counts as installed again. A sensor's parts can't be deleted, because its calibrations count by them.
+- A computer SIMOLA reads its data from can't be ended or deleted here.
+- Every change is in the audit log, under *equipment*, its parts too.
 
 **Loading a list at once:** `simola import-equipment <file.json> --actor <name> [--dry-run]` in the worker container:
 
@@ -109,8 +114,9 @@ replacing equipment changes no figure, no laik operasi and no problem, and start
                 "parts": [{"role": "Main unit", "manufacturer": "…", "model": "…", "serial_number": "…"}]}]}
 ```
 
-`place` is a site's code in its page address, or `server`; `cdp` names the CDP when SIMOLA reads from that computer. A code that is already there
-stays as it is and only its parts are written. One refusal stops the import and nothing is written; run it with
+`place` is a site's code in its page address, or `server`; `cdp` names the CDP when SIMOLA reads from that computer. Equipment that is already
+there, under this code or with this code earlier, stays as it is and only its parts are written; what was deleted since
+comes back. One refusal stops the import and nothing is written; run it with
 `--dry-run` first. Keep the file private: the repository is public and the station's list is not.
 
 ## Sensor parts (a sensor's page, or an equipment's)

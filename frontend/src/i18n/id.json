@@ -765,7 +765,9 @@
       "part_replaced": "Mengganti part",
       "part_removed": "Melepas part",
       "equipment_added": "Menambah peralatan",
-      "equipment_changed": "Mengubah peralatan"
+      "equipment_changed": "Mengubah peralatan",
+      "equipment_deleted": "Menghapus peralatan",
+      "part_deleted": "Menghapus catatan part"
     },
     "entity": {
       "user": "pengguna",
@@ -846,7 +848,8 @@
       "name": "Nama",
       "scope": "Boleh membaca",
       "last_used_at": "Terakhir dipakai",
-      "place": "Lokasi"
+      "place": "Lokasi",
+      "code": "Kode"
     },
     "reason": {
       "password": "kata sandi salah",
@@ -1551,11 +1554,13 @@
       "name_required": "Isi namanya.",
       "place_required": "Pilih lokasinya.",
       "invalid_period": "'Mulai' harus sebelum 'sampai'.",
-      "equipment_is_read": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri.",
-      "equipment_not_found": "Peralatan ini tidak ada."
+      "equipment_is_read": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri atau dihapus.",
+      "equipment_not_found": "Peralatan ini tidak ada.",
+      "part_of_a_sensor": "Part sensor tidak bisa dihapus: kalibrasinya dihitung menurut part yang terpasang."
     },
     "pn": "P/N {pn}",
-    "openPage": "Buka halaman sensor ini"
+    "openPage": "Buka halaman sensor ini",
+    "deleteYes": "Ya, hapus"
   },
   "trace": {
     "title": "Perubahan pada angka ini",
@@ -2014,6 +2019,10 @@
     "calWhole": "Sensor secara keseluruhan",
     "calPartHint": "Unit yang disebut di sertifikat, bila ada.",
     "siteTitle": "Part",
+    "delete": "Hapus catatan",
+    "deleteHint": "Hapus hanya bila part ini salah dicatat. Part yang dilepas atau diganti tetap tersimpan di riwayat.",
+    "deleteAsk": "Hapus catatan {part} ini? Ini tidak bisa dibatalkan. Log audit tetap menyimpan catatannya.",
+    "deleteAskBack": "Hapus catatan {part} ini? Part yang digantikannya dihitung terpasang lagi. Log audit tetap menyimpan catatannya.",
     "history": {
       "title": "Riwayat penggantian",
       "none": "Belum ada penggantian yang dicatat.",
@@ -2298,13 +2307,17 @@
     "nameHint": "Nama yang dipakai di stasiun, sama dalam kedua bahasa.",
     "place": "Lokasi",
     "code": "Kode",
-    "codeHint": "Huruf besar, angka, dan tanda hubung, paling banyak 20.",
-    "codeOnce": "Kode tidak bisa diubah setelah disimpan. Riwayat di LOGTEK bergantung pada kode ini.",
-    "codeNote": "Dipakai LOGTEK dan alamat halaman ini. Tidak berubah, juga bila nama diganti.",
-    "afterSave": "Part, model, dan nomor seri diisi sesudah disimpan. Peralatan tidak bisa dihapus, hanya diakhiri.",
-    "isRead": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri di sini.",
+    "codeHint": "Huruf besar, angka, dan tanda hubung, paling banyak 20. Dipakai di alamat halamannya.",
+    "codeNote": "Dipakai di alamat halaman ini. Kode bisa diubah; tautan lama tetap berfungsi.",
+    "afterSave": "Part, model, dan nomor seri diisi sesudah disimpan. Semuanya bisa diubah lagi nanti.",
+    "isRead": "SIMOLA membaca data dari komputer ini, jadi tidak bisa diakhiri atau dihapus di sini.",
     "notInService": "Tidak beroperasi",
     "notCounted": "Tidak dihitung dalam SLA, OLA, maupun laik operasi.",
-    "fromHint": "Boleh kosong bila tidak diketahui."
+    "fromHint": "Boleh kosong bila tidak diketahui.",
+    "codeOld": "Tautan dengan kode lama tetap membuka peralatan ini.",
+    "delete": "Hapus peralatan",
+    "deleteHint": "Hapus hanya bila salah dicatat. Supaya riwayatnya tetap ada: ubah saja data yang keliru, ganti part-nya bila unitnya baru, dan isi tanggal akhir bila tidak dipakai lagi.",
+    "deleteAsk": "Hapus {name}? Ini tidak bisa dibatalkan. Log audit tetap menyimpan catatannya.",
+    "deleteAskParts": "Hapus {name} beserta {n} catatan part? Ini tidak bisa dibatalkan. Log audit tetap menyimpan catatannya."
   }
 }

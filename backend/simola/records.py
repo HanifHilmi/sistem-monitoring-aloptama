@@ -942,6 +942,48 @@ async def remove_part(
     return row
 
 
+async def delete_part(
+    conn: AsyncConnection,
+    owner: PartOwner,
+    old: dict[str, Any],
+    *,
+    actor: str,
+    source_ip: str | None = None,
+) -> None:
+    """Deletes a part's record that should not be there. Only for supporting equipment: a sensor's calibrations count by
+    the parts it had (D:SWAP). The part it had replaced is installed again, or was replaced by the one that came after.
+    Audited as ``part_deleted`` with the whole record."""
+    if owner.kind != "equipment":
+        raise RecordError("part_of_a_sensor")
+    before_it, after_it = old["replaces"], old["replaced_by"]
+    link = text("UPDATE component_part SET replaces = :to WHERE id = :id")
+    if after_it is not None:
+        await conn.execute(link, {"to": None, "id": after_it})
+    await conn.execute(text("DELETE FROM component_part WHERE id = :id"), {"id": old["id"]})
+    again = None
+    if after_it is not None:
+        await conn.execute(link, {"to": before_it, "id": after_it})
+    elif before_it is not None and old["removed_on"] is None:
+        await conn.execute(
+            text("""
+            UPDATE component_part SET removed_on = NULL, removed_reason = NULL, updated_by = :by, updated_at = now()
+            WHERE id = :id
+        """),
+            {"by": actor, "id": before_it},
+        )
+        again = await part_row(conn, before_it)
+    await audit.record(
+        conn,
+        "part_deleted",
+        actor=actor,
+        entity_type=owner.kind,
+        entity_id=owner.name,
+        before=part_audit_view(old),
+        after=part_audit_view(again) if again else None,
+        source_ip=source_ip,
+    )
+
+
 async def replace_part(
     conn: AsyncConnection,
     owner: PartOwner,

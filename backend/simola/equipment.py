@@ -2,6 +2,9 @@
 
 It is a list of its own beside the registry. Nothing here is ever counted: the figures, laik operasi and the Problems
 panel read components only. Each piece has part records like a sensor's (``simola.records``). Signed-in users only.
+
+Everything about it can be corrected, its code too, and it can be deleted. Links with an earlier code keep working; other
+applications go by the id, which never changes.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ SERVER = "server"  # the place of what stands at no site
 SERVER_NAME = "Server & Client"
 CODE = re.compile(r"[A-Z0-9]+(-[A-Z0-9]+)*")
 MAX_CODE = 20
-# What an Admin can change. The code never changes, and which computer SIMOLA reads from comes with the import.
+# What an Admin can change, besides the code. Which computer SIMOLA reads from comes with the import.
 FIELDS = ("name", "place", "in_service_from", "in_service_to", "notes")
 
 
@@ -38,6 +41,7 @@ class Equipment:
     in_service_from: datetime | None
     in_service_to: datetime | None
     notes: str | None
+    former_codes: tuple[str, ...] = ()
 
 
 def where(system: System, item: Equipment) -> str:
@@ -61,7 +65,7 @@ async def owner_of(conn: AsyncConnection, equipment_id: int) -> records.PartOwne
 
 
 def check_code(code: str | None, component_types: set[str]) -> str:
-    """The code of a new piece of equipment, or RecordError with the screens' code."""
+    """The code as it would be saved, or RecordError with the screens' code."""
     if not code:
         raise records.RecordError("code_required")
     if len(code) > MAX_CODE or not CODE.fullmatch(code):
@@ -92,12 +96,14 @@ def _site_id(system: System, place: str) -> int | None:
 async def load(
     conn: AsyncConnection, system: System, *, code: str | None = None, lock: bool = False
 ) -> list[Equipment]:
-    """A system's equipment in the order it was added, or the one with that code."""
+    """A system's equipment in the order it was added, or the one with that code, now or before."""
+    one = "AND (e.code = :code OR :code = ANY(e.former_codes))" if code is not None else ""
     rows = await conn.execute(
         text(f"""
-        SELECT e.id, e.code, e.name, e.site_id, n.code AS cdp, e.in_service_from, e.in_service_to, e.notes
+        SELECT e.id, e.code, e.name, e.site_id, n.code AS cdp, e.in_service_from, e.in_service_to, e.notes,
+               e.former_codes
         FROM equipment e LEFT JOIN cdp_node n ON n.id = e.cdp_id
-        WHERE e.system_id = :s {"AND e.code = :code" if code is not None else ""}
+        WHERE e.system_id = :s {one}
         ORDER BY e.id {"FOR UPDATE OF e" if lock else ""}
     """),
         {"s": system.id} | ({"code": code} if code is not None else {}),
@@ -118,6 +124,7 @@ async def load(
                 in_service_from=r["in_service_from"],
                 in_service_to=r["in_service_to"],
                 notes=r["notes"],
+                former_codes=tuple(r["former_codes"]),
             )
         )
     return out
@@ -148,6 +155,7 @@ async def on_day(conn: AsyncConnection, system: System, day: date) -> list[dict[
     parts = await records.parts_on(conn, [e.id for e in items], day, owner="equipment")
     return [
         {
+            "id": e.id,
             "code": e.code,
             "name": e.name,
             "place": e.place,
@@ -160,6 +168,17 @@ async def on_day(conn: AsyncConnection, system: System, day: date) -> list[dict[
         }
         for e in items
     ]
+
+
+async def _take_code(conn: AsyncConnection, system: System, item_id: int, code: str) -> None:
+    """A code in use no longer leads to the equipment that had it before."""
+    await conn.execute(
+        text("""
+        UPDATE equipment SET former_codes = array_remove(former_codes, :code)
+        WHERE system_id = :s AND id <> :id AND :code = ANY(former_codes)
+    """),
+        {"s": system.id, "id": item_id, "code": code},
+    )
 
 
 async def add(
@@ -191,6 +210,7 @@ async def add(
     )
     if added is None:
         return None
+    await _take_code(conn, system, added, code)
     [item] = await load(conn, system, code=code)
     await audit.record(
         conn,
@@ -198,7 +218,7 @@ async def add(
         actor=actor,
         entity_type="equipment",
         entity_id=where(system, item),
-        after={k: getattr(item, k) for k in FIELDS},
+        after={k: getattr(item, k) for k in ("code", *FIELDS)},
         source_ip=source_ip,
     )
     return item
@@ -208,23 +228,38 @@ async def save(
     conn: AsyncConnection,
     system: System,
     old: Equipment,
+    code: str,
     d: dict[str, Any],
     *,
     actor: str,
     source_ip: str | None = None,
-) -> Equipment:
-    """Replaces a piece's fields, already checked with ``check_fields``; audited when anything changed."""
-    before, after = audit.diff({k: getattr(old, k) for k in FIELDS}, {k: d[k] for k in FIELDS})
+) -> Equipment | None:
+    """Replaces a piece's code and fields, already checked with ``check_code`` and ``check_fields``; audited when
+    anything changed. Its earlier codes still lead to it. None when other equipment has the code."""
+    new = {"code": code} | {k: d[k] for k in FIELDS}
+    before, after = audit.diff({k: getattr(old, k) for k in new}, new)
     if not after:
         return old
+    former = old.former_codes
+    if code != old.code:
+        if await conn.scalar(
+            text("SELECT 1 FROM equipment WHERE system_id = :s AND code = :code"),
+            {"s": system.id, "code": code},
+        ):
+            return None
+        await _take_code(conn, system, old.id, code)
+        former = (*(c for c in former if c != code), old.code)
     await conn.execute(
         text("""
-        UPDATE equipment SET name = :name, site_id = :site, in_service_from = :in_service_from,
-               in_service_to = :in_service_to, notes = :notes, updated_by = :by, updated_at = now()
+        UPDATE equipment SET code = :code, former_codes = :former, name = :name, site_id = :site,
+               in_service_from = :in_service_from, in_service_to = :in_service_to, notes = :notes, updated_by = :by,
+               updated_at = now()
         WHERE id = :id
     """),
         {
             **{k: d[k] for k in FIELDS if k != "place"},
+            "code": code,
+            "former": list(former),
             "site": _site_id(system, d["place"]),
             "by": actor,
             "id": old.id,
@@ -240,5 +275,28 @@ async def save(
         after=after,
         source_ip=source_ip,
     )
-    [item] = await load(conn, system, code=old.code)
+    [item] = await load(conn, system, code=code)
     return item
+
+
+async def delete(
+    conn: AsyncConnection, system: System, old: Equipment, *, actor: str, source_ip: str | None = None
+) -> None:
+    """Deletes a piece with every part it ever had, or RecordError. The audit log keeps them all, one entry each."""
+    if old.cdp is not None:
+        raise records.RecordError("equipment_is_read")
+    parts = await records.parts_of(conn, [old.id], removed=True, owner="equipment")
+    await conn.execute(text("DELETE FROM component_part WHERE equipment_id = :id"), {"id": old.id})
+    await conn.execute(text("DELETE FROM equipment WHERE id = :id"), {"id": old.id})
+    before = [("part_deleted", records.part_audit_view(p)) for p in parts[old.id]]
+    before.append(("equipment_deleted", {k: getattr(old, k) for k in ("code", *FIELDS)}))
+    for action, gone in before:
+        await audit.record(
+            conn,
+            action,
+            actor=actor,
+            entity_type="equipment",
+            entity_id=where(system, old),
+            before=gone,
+            source_ip=source_ip,
+        )

@@ -7,8 +7,13 @@ import * as digi from './digi'
 import * as rec from './records'
 import * as widb from './widb'
 
-type Stored = Omit<Equipment, 'place_name' | 'in_service' | 'parts'> & { id: number; system: string }
-const KEY = 'simola.mock.equipment.v1'
+type Stored = Omit<Equipment, 'place_name' | 'in_service' | 'parts'> & {
+  id: number
+  system: string
+  /** the codes it had before: links with one of them still open it */
+  former: string[]
+}
+const KEY = 'simola.mock.equipment.v2'
 const SYSTEMS = [SYSTEM, widb.SYSTEM, digi.SYSTEM]
 
 const item = (id: number, code: string, name: string, more: Partial<Stored> = {}): Stored => ({
@@ -21,6 +26,7 @@ const item = (id: number, code: string, name: string, more: Partial<Stored> = {}
   in_service_from: null,
   in_service_to: null,
   notes: null,
+  former: [],
   ...more,
 })
 const seed = (): Stored[] => [
@@ -53,7 +59,8 @@ function save() {
 }
 
 function view(e: Stored, removed: boolean, now: number): Equipment {
-  const { id, system, ...rest } = e
+  const { id, system, former, ...rest } = e
+  void former
   const today = Math.floor(now / 86_400_000) * 86_400_000
   const site = SYSTEMS.find((s) => s.code === system)?.sites.find((s) => s.slug === e.place)
   return {
@@ -65,8 +72,25 @@ function view(e: Stored, removed: boolean, now: number): Equipment {
     parts: rec.equipmentPartsOf(id, removed),
   }
 }
-const find = (system: string, code: string) =>
-  current().find((e) => e.system === system && e.code === code) ?? null
+const find = (system: string, code: string) => {
+  const own = current().filter((e) => e.system === system)
+  return own.find((e) => e.code === code) ?? own.find((e) => e.former.includes(code)) ?? null
+}
+/** Refusal code, or null (simola.equipment.check_code). */
+function checkCode(code: string | null): string | null {
+  if (!code) return 'code_required'
+  if (code.length > 20 || !/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(code)) return 'invalid_code'
+  if (SYSTEMS.some((s) => s.sites.some((x) => x.components.some((c) => c.type === code))))
+    return 'code_is_a_sensor'
+  return null
+}
+const taken = (system: string, code: string) => current().some((e) => e.system === system && e.code === code)
+/** A code in use no longer leads to the equipment that had it before. */
+function takeCode(e: Stored, code: string) {
+  for (const x of current()) if (x.system === e.system) x.former = x.former.filter((f) => f !== code)
+  if (e.code !== code) e.former.push(e.code)
+  e.code = code
+}
 
 export const list = (system: string, now: number): Equipment[] =>
   current()
@@ -86,7 +110,7 @@ function check(system: string, d: EquipmentDraft, cdp: string | null): string | 
   if (cdp && d.in_service_to) return 'equipment_is_read'
   return null
 }
-const fields = (d: EquipmentDraft): EquipmentDraft => ({
+const fields = (d: EquipmentDraft): Omit<EquipmentDraft, 'code'> => ({
   name: d.name.trim().replace(/\s+/g, ' '),
   place: d.place,
   in_service_from: d.in_service_from,
@@ -94,28 +118,38 @@ const fields = (d: EquipmentDraft): EquipmentDraft => ({
   notes: d.notes?.trim() || null,
 })
 
-export function add(system: string, d: EquipmentDraft & { code: string }, now: number): string | Equipment {
-  if (!d.code) return 'code_required'
-  if (d.code.length > 20 || !/^[A-Z0-9]+(-[A-Z0-9]+)*$/.test(d.code)) return 'invalid_code'
-  if (SYSTEMS.some((s) => s.sites.some((x) => x.components.some((c) => c.type === d.code))))
-    return 'code_is_a_sensor'
-  const refused = check(system, d, null)
+export function add(system: string, d: EquipmentDraft, now: number): string | Equipment {
+  const refused = checkCode(d.code) ?? check(system, d, null)
   if (refused) return refused
-  if (find(system, d.code)) return 'code_taken'
+  if (taken(system, d.code)) return 'code_taken'
   const id = Math.max(...current().map((e) => e.id)) + 1
   const added = item(id, d.code, d.name, { system, ...fields(d) })
   current().push(added)
+  takeCode(added, d.code)
   save()
   return view(added, true, now)
 }
 export function update(system: string, code: string, d: EquipmentDraft, now: number): string | Equipment {
   const e = find(system, code)
   if (!e) return 'equipment_not_found'
-  const refused = check(system, d, e.cdp)
+  const refused = checkCode(d.code) ?? check(system, d, e.cdp)
   if (refused) return refused
+  if (d.code !== e.code) {
+    if (taken(system, d.code)) return 'code_taken'
+    takeCode(e, d.code)
+  }
   Object.assign(e, fields(d))
   save()
   return view(e, true, now)
+}
+export function remove(system: string, code: string): string | { deleted: string } {
+  const e = find(system, code)
+  if (!e) return 'equipment_not_found'
+  if (e.cdp) return 'equipment_is_read'
+  rec.dropPartsOf(e.id)
+  state = current().filter((x) => x !== e)
+  save()
+  return { deleted: e.code }
 }
 export function addPart(system: string, code: string, d: PartDraft, by: string, now: number): string | Part {
   const e = find(system, code)

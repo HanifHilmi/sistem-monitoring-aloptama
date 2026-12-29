@@ -195,7 +195,9 @@ KNOWN_WRITES = {
     "POST /api/v1/admin/parts/{part_id}/replace",
     "POST /api/v1/admin/equipment",
     "PUT /api/v1/admin/equipment/{item}",
+    "DELETE /api/v1/admin/equipment/{item}",
     "POST /api/v1/admin/equipment/{item}/parts",
+    "DELETE /api/v1/admin/parts/{part_id}",
     "PUT /api/v1/admin/alarm-names/{name}",
     "POST /api/v1/systems/{code}/exports/monthly-report",  # draws a PDF and audits it; changes no data
 }

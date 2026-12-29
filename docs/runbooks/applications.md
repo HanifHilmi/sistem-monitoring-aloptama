@@ -16,7 +16,11 @@ An application may link to the page of one sensor or one piece of equipment (FR-
 SIMOLA with their own account:
 
 - `/systems/<system>/sites/<site>/components/<type>`, for example `/systems/WIDN-CAT3/sites/04/components/ATRH`
-- `/systems/<system>/equipment/<code>`, with the code from the list `equipment` in the answer
+- `/systems/<system>/equipment/<code>`, with the code from the list `equipment` in the answer. A code can change (v2.32);
+  a link with an earlier one keeps working
+
+Keep a history of equipment under its `id` (v2.32), not under its code or name: only the `id` never changes. An item that
+is no longer in the answer was deleted.
 
 ## Make a key and hand it over
 

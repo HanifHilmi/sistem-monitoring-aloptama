@@ -301,13 +301,18 @@ export const api = {
   equipment: (code: string) => get<Equipment[]>(`/systems/${encodeURIComponent(code)}/equipment`),
   equipmentItem: (code: string, item: string) =>
     get<Equipment>(`/systems/${encodeURIComponent(code)}/equipment/${encodeURIComponent(item)}`),
-  addEquipment: (system: string, draft: EquipmentDraft & { code: string }) =>
+  addEquipment: (system: string, draft: EquipmentDraft) =>
     send<Equipment>('POST', `/admin/equipment?system=${encodeURIComponent(system)}`, draft),
   saveEquipment: (system: string, item: string, draft: EquipmentDraft) =>
     send<Equipment>(
       'PUT',
       `/admin/equipment/${encodeURIComponent(item)}?system=${encodeURIComponent(system)}`,
       draft,
+    ),
+  deleteEquipment: (system: string, item: string) =>
+    send<{ deleted: string }>(
+      'DELETE',
+      `/admin/equipment/${encodeURIComponent(item)}?system=${encodeURIComponent(system)}`,
     ),
   addEquipmentPart: (system: string, item: string, draft: PartDraft) =>
     send<Part>(
@@ -397,6 +402,8 @@ export const api = {
     send<{ removed: Part; added: Part }>('POST', `/admin/parts/${id}/replace`, body),
   removePart: (id: number, removed_on: string, notes: string | null) =>
     send<Part>('POST', `/admin/parts/${id}/remove`, { removed_on, notes }),
+  /** supporting equipment's only: a sensor's calibrations count by its parts */
+  deletePart: (id: number) => send<{ deleted: number }>('DELETE', `/admin/parts/${id}`),
   reviewQueue: (system: string, filter: DetectionFilter, offset = 0) =>
     get<DetectionPage>('/admin/detections', { system, ...filter, offset, limit: 50 }),
   decide: (decision: Decision) => send<DecisionResult>('POST', '/admin/detections/decide', decision),

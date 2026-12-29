@@ -469,6 +469,11 @@ export function adminRoute(
   if (eq) {
     const system = url.searchParams.get('system') ?? SYSTEM.code
     const code = eq[1] === undefined ? null : decodeURIComponent(eq[1])
+    if (code !== null && !eq[2] && method === 'DELETE') {
+      const gone = equipment.remove(system, code)
+      if (typeof gone !== 'string') return done(json(gone))
+      return problem(gone === 'equipment_not_found' ? 404 : 422, gone)
+    }
     const saved =
       code === null
         ? equipment.add(system, b as unknown as Parameters<typeof equipment.add>[1], now)
@@ -511,6 +516,11 @@ export function adminRoute(
       if (part.removed_on && d.installed_on && d.installed_on > part.removed_on)
         return problem(422, 'removed_before_installed')
       return done(json(rec.publicPartOf(rec.updatePart(part.id, d, user, now)!, true)))
+    }
+    if (!partm[2] && method === 'DELETE') {
+      if (part.equipment_id === undefined) return problem(422, 'part_of_a_sensor')
+      rec.deletePart(part, user, now)
+      return done(json({ deleted: part.id }))
     }
     if (partm[2] === 'remove' && method === 'POST') {
       const code = rec.checkRemoval(part, b.removed_on as string, now)

@@ -765,7 +765,9 @@
       "part_replaced": "Replaced a part",
       "part_removed": "Removed a part",
       "equipment_added": "Added equipment",
-      "equipment_changed": "Changed equipment"
+      "equipment_changed": "Changed equipment",
+      "equipment_deleted": "Deleted equipment",
+      "part_deleted": "Deleted a part record"
     },
     "entity": {
       "user": "user",
@@ -846,7 +848,8 @@
       "name": "Name",
       "scope": "May read",
       "last_used_at": "Last used",
-      "place": "Place"
+      "place": "Place",
+      "code": "Code"
     },
     "reason": {
       "password": "wrong password",
@@ -1551,11 +1554,13 @@
       "name_required": "Give the name.",
       "place_required": "Choose the place.",
       "invalid_period": "'From' must be before 'until'.",
-      "equipment_is_read": "SIMOLA reads its data from this computer, so it cannot be ended.",
-      "equipment_not_found": "This equipment does not exist."
+      "equipment_is_read": "SIMOLA reads its data from this computer, so it cannot be ended or deleted.",
+      "equipment_not_found": "This equipment does not exist.",
+      "part_of_a_sensor": "A sensor’s part cannot be deleted: its calibrations count by the parts it had."
     },
     "pn": "P/N {pn}",
-    "openPage": "Open this sensor's page"
+    "openPage": "Open this sensor's page",
+    "deleteYes": "Yes, delete"
   },
   "trace": {
     "title": "Changes to these figures",
@@ -2014,6 +2019,10 @@
     "calWhole": "The sensor as a whole",
     "calPartHint": "The unit the certificate names, if it names one.",
     "siteTitle": "Parts",
+    "delete": "Delete record",
+    "deleteHint": "Delete it only when this part was recorded by mistake. A part that was removed or replaced stays in the history.",
+    "deleteAsk": "Delete this record of {part}? This cannot be undone. The audit log keeps the record.",
+    "deleteAskBack": "Delete this record of {part}? The part it replaced counts as installed again. The audit log keeps the record.",
     "history": {
       "title": "Replacements",
       "none": "No replacements recorded yet.",
@@ -2298,13 +2307,17 @@
     "nameHint": "The name used at the station, the same in both languages.",
     "place": "Place",
     "code": "Code",
-    "codeHint": "Capitals, digits and hyphens, 20 at most.",
-    "codeOnce": "The code cannot be changed once it is saved. The history in LOGTEK depends on it.",
-    "codeNote": "Used by LOGTEK and by the address of this page. It stays, also after a new name.",
-    "afterSave": "Parts, models and serial numbers come after saving. Equipment cannot be deleted, only ended.",
-    "isRead": "SIMOLA reads its data from this computer, so it cannot be ended here.",
+    "codeHint": "Capitals, digits and hyphens, 20 at most. Used in the address of its page.",
+    "codeNote": "Used in the address of this page. The code can change; old links keep working.",
+    "afterSave": "Parts, models and serial numbers come after saving. Everything can be changed later.",
+    "isRead": "SIMOLA reads its data from this computer, so it cannot be ended or deleted here.",
     "notInService": "Not in service",
     "notCounted": "Not counted in the SLA, the OLA or fitness for operation.",
-    "fromHint": "Leave empty when not known."
+    "fromHint": "Leave empty when not known.",
+    "codeOld": "Links with the old code keep opening this equipment.",
+    "delete": "Delete equipment",
+    "deleteHint": "Delete it only when it was recorded by mistake. To keep its history: change details that are wrong, replace the part when the unit is new, and give it an end date when it is no longer used.",
+    "deleteAsk": "Delete {name}? This cannot be undone. The audit log keeps the record.",
+    "deleteAskParts": "Delete {name} with its {n} part record? This cannot be undone. The audit log keeps the records. | Delete {name} with its {n} part records? This cannot be undone. The audit log keeps the records."
   }
 }

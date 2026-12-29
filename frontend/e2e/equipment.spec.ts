@@ -70,7 +70,31 @@ test.describe('Supporting equipment', () => {
     await expect(page.getByTestId('equipment-row').filter({ hasText: 'SWITCH-1' })).toContainText('S-2')
   })
 
-  test('its name and period can change, its code cannot; a computer SIMOLA reads cannot be ended', async ({
+  test('everything about it can change, and a link with the old code still opens it', async ({ page, t }) => {
+    await page.goto(`/login?next=${encodeURIComponent(UPS)}`)
+    await signIn(page, t)
+    const details = page.getByRole('region', { name: t('equipment.details') })
+    await details.getByRole('button', { name: t('flags.edit') }).click()
+    const form = page.getByTestId('equipment-form')
+    const code = form.getByLabel(t('equipment.code'), { exact: true })
+    await form.getByLabel(t('equipment.name'), { exact: true }).fill('UPS, rack 2')
+    await expect(code).toHaveValue('UPS') // the name no longer changes it
+    await code.fill('radio') // another one has it
+    await form.getByRole('button', { name: t('records.save') }).click()
+    await expect(form.getByRole('alert')).toHaveText(t('records.error.code_taken'))
+    await code.fill('ups-rack-2')
+    await form.getByLabel(t('components.to')).fill('2026-01-01T00:00')
+    await form.getByRole('button', { name: t('records.save') }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('UPS, rack 2')
+    await expect(page.getByTestId('equipment-service')).toHaveText(t('equipment.notInService'))
+    await expect(page).toHaveURL(new RegExp(`${UPS}-RACK-2$`))
+    await expect(page.getByTestId('part-row')).toHaveCount(2) // its parts stay with it
+    await page.goto(UPS)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('UPS, rack 2')
+    await expect(page).toHaveURL(new RegExp(`${UPS}-RACK-2$`))
+  })
+
+  test('equipment is deleted after one question; a computer SIMOLA reads can be neither ended nor deleted', async ({
     page,
     t,
   }) => {
@@ -79,18 +103,62 @@ test.describe('Supporting equipment', () => {
     const details = page.getByRole('region', { name: t('equipment.details') })
     await details.getByRole('button', { name: t('flags.edit') }).click()
     const form = page.getByTestId('equipment-form')
-    await expect(form.getByLabel(t('equipment.code'), { exact: true })).toHaveCount(0)
-    await form.getByLabel(t('equipment.name'), { exact: true }).fill('UPS, rack 2')
-    await form.getByLabel(t('components.to')).fill('2026-01-01T00:00')
-    await form.getByRole('button', { name: t('records.save') }).click()
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('UPS, rack 2')
-    await expect(page.getByTestId('equipment-service')).toHaveText(t('equipment.notInService'))
-    await expect(page).toHaveURL(new RegExp(`${UPS}$`))
+    const remove = form.getByRole('button', { name: t('equipment.delete') })
+    await remove.click()
+    const ask = form.getByTestId('delete-ask')
+    await expect(ask).toContainText('UPS')
+    await ask.getByRole('button', { name: t('flags.form.cancel') }).click()
+    await expect(ask).toHaveCount(0)
+    await remove.click()
+    await ask.getByRole('button', { name: t('records.deleteYes') }).click()
+    await expect(page).toHaveURL(/\/admin\/components\?.*list=equipment/)
+    await expect(page.getByTestId('equipment-row')).toHaveCount(4)
+    await page.goto(UPS)
+    await expect(page.getByRole('alert')).toHaveText(t('records.error.equipment_not_found'))
 
     await page.goto(`${BOARD}/equipment/SERVER-1`)
     await details.getByRole('button', { name: t('flags.edit') }).click()
     await expect(form.getByText(t('equipment.isRead'))).toBeVisible()
     await expect(form.getByLabel(t('components.to'))).toHaveCount(0)
+    await expect(remove).toHaveCount(0)
+  })
+
+  test('a part recorded by mistake is deleted, now installed or in the history; not a sensor’s', async ({
+    page,
+    t,
+  }) => {
+    await page.goto(`/login?next=${encodeURIComponent(UPS)}`)
+    await signIn(page, t)
+    // the installed unit goes: the one it had replaced is installed again
+    const unit = page.getByTestId('part-row').filter({ hasText: 'U-88120' })
+    await unit.getByRole('button', { name: t('flags.edit') }).click()
+    const form = page.getByTestId('part-form')
+    await form.getByRole('button', { name: t('parts.delete') }).click()
+    await expect(form.getByTestId('delete-ask')).toContainText(
+      t('parts.deleteAskBack').replace('{part}', 'Main unit (S/N U-88120)'),
+    )
+    await form.getByRole('button', { name: t('records.deleteYes') }).click()
+    await expect(form).toHaveCount(0)
+    await expect(page.getByTestId('part-row').filter({ hasText: 'U-51007' })).toHaveCount(1)
+    await expect(unit).toHaveCount(0)
+    // one in the history
+    const history = page.getByTestId('parts-removed')
+    const rows = await history.getByRole('listitem').count()
+    const first = history.getByRole('listitem').first()
+    await first.getByRole('button', { name: t('parts.delete') }).click()
+    await first.getByRole('button', { name: t('records.deleteYes') }).click()
+    if (rows > 1) await expect(history.getByRole('listitem')).toHaveCount(rows - 1)
+    else await expect(history).toHaveCount(0)
+    await expectNoPageScroll(page)
+
+    await page.goto(ATRH)
+    await page
+      .getByTestId('part-row')
+      .first()
+      .getByRole('button', { name: t('flags.edit') })
+      .click()
+    await expect(form).toBeVisible()
+    await expect(form.getByRole('button', { name: t('parts.delete') })).toHaveCount(0)
   })
 
   test('a link opens on the item after signing in; a Viewer reads it, without any button', async ({

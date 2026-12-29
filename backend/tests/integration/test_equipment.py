@@ -1,8 +1,8 @@
 """Supporting equipment against a real database (FR-REG-008, D:EQUIP).
 
 It is in no count: laik operasi, the components other applications read and the Problems panel stay as they were while
-equipment is added, moved, replaced and ended. The public sees none of it, a Viewer all of it. The names are made up:
-the station's own list is loaded from a private file.
+equipment is added, moved, replaced, ended and deleted. The public sees none of it, a Viewer all of it. The names are
+made up: the station's own list is loaded from a private file.
 """
 
 from __future__ import annotations
@@ -56,8 +56,7 @@ async def admin(engine: AsyncEngine) -> AsyncIterator[Browser]:
     async with Browser() as b:
         assert (await b.login("eq-admin")).status_code == 200
         yield b
-    async with engine.begin() as conn:  # the API never deletes equipment; the tests clear their own
-        await conn.execute(text("UPDATE component_part SET replaces = NULL WHERE equipment_id IS NOT NULL"))
+    async with engine.begin() as conn:  # also the computers, which the API doesn't delete
         await conn.execute(text("DELETE FROM component_part WHERE equipment_id IS NOT NULL"))
         await conn.execute(text("DELETE FROM equipment"))
 
@@ -101,7 +100,7 @@ async def test_equipment_is_added_renamed_moved_and_ended(admin: Browser, viewer
         r = await admin.send("POST", ADMIN, NEW | change)
         assert (r.status_code, r.json()["code"]) == (422, why)
 
-    # renamed and moved: the code and the address stay
+    # renamed and moved, without a word about the code: it stays
     moved = FIELDS | {"name": "Small UPS", "place": "middle"}
     r = await admin.send("PUT", f"{ADMIN}/TEST-UPS", moved)
     assert r.status_code == 200, r.text
@@ -121,6 +120,133 @@ async def test_equipment_is_added_renamed_moved_and_ended(admin: Browser, viewer
     assert item["name"] == "Small UPS" and item["in_service"] is False
     missing = await admin.send("PUT", f"{ADMIN}/NO-SUCH-THING", FIELDS)
     assert (missing.status_code, missing.json()["code"]) == (404, "equipment_not_found")
+
+
+async def _id(engine: AsyncEngine, code: str) -> int:
+    """The id other applications go by; the screens don't show it."""
+    async with engine.connect() as conn:
+        found = await conn.scalar(text("SELECT id FROM equipment WHERE code = :c"), {"c": code})
+    assert found is not None
+    return int(found)
+
+
+async def test_a_code_can_change_and_the_old_link_still_works(
+    engine: AsyncEngine, admin: Browser, viewer: Browser
+) -> None:
+    await admin.send("POST", ADMIN, NEW)
+    await admin.send("POST", f"{ADMIN}/TEST-UPS/parts", {"role": "Battery", "serial_number": "B-1"})
+    known = await _id(engine, "TEST-UPS")
+    r = await admin.send("PUT", f"{ADMIN}/TEST-UPS", FIELDS | {"code": "TEST-UPS-1"})
+    assert (r.status_code, r.json()["code"]) == (200, "TEST-UPS-1"), r.text
+    assert await _id(engine, "TEST-UPS-1") == known
+    [event] = await _audit(admin, "equipment_changed", "WIDN-CAT3:TEST-UPS")
+    assert (event["before"], event["after"]) == ({"code": "TEST-UPS"}, {"code": "TEST-UPS-1"})
+    for code in ("TEST-UPS", "TEST-UPS-1"):  # the page says which code it has now
+        page = (await viewer.get(f"{LIST}/{code}")).json()
+        assert (page["code"], [p["serial_number"] for p in page["parts"]]) == ("TEST-UPS-1", ["B-1"])
+        assert "former_codes" not in page
+    assert len((await viewer.get(LIST)).json()) == 1
+
+    # changed by its old address, and then back to the first code: every code it had leads to it
+    r = await admin.send("PUT", f"{ADMIN}/TEST-UPS", FIELDS | {"code": "TEST-B"})
+    assert r.json()["code"] == "TEST-B"
+    r = await admin.send("PUT", f"{ADMIN}/TEST-B", FIELDS | {"code": "TEST-UPS"})
+    assert r.json()["code"] == "TEST-UPS"
+    for code in ("TEST-UPS", "TEST-UPS-1", "TEST-B"):
+        assert (await viewer.get(f"{LIST}/{code}")).json()["code"] == "TEST-UPS", code
+
+    # a code that other equipment uses now leads there, and can't be taken from it
+    other = NEW | {"code": "TEST-B", "name": "Other"}
+    assert (await admin.send("POST", ADMIN, other)).status_code == 201
+    assert (await viewer.get(f"{LIST}/TEST-B")).json()["name"] == "Other"
+    r = await admin.send("PUT", f"{ADMIN}/TEST-UPS", FIELDS | {"code": "TEST-B"})
+    assert (r.status_code, r.json()["code"]) == (409, "code_taken")
+    r = await admin.send("PUT", f"{ADMIN}/TEST-B", other | {"code": "TEST-UPS-1"})
+    assert r.status_code == 200, r.text
+    assert (await viewer.get(f"{LIST}/TEST-UPS-1")).json()["name"] == "Other"
+    for refused, why in ((None, "code_required"), ("a b", "invalid_code"), ("ATRH", "code_is_a_sensor")):
+        r = await admin.send("PUT", f"{ADMIN}/TEST-UPS", FIELDS | {"code": refused})
+        assert (r.status_code, r.json()["code"]) == (422, why)
+
+
+async def test_equipment_is_deleted_with_its_parts_and_the_audit_log_keeps_them(
+    engine: AsyncEngine, admin: Browser, viewer: Browser
+) -> None:
+    battery = {"role": "Battery", "serial_number": "B-1"}
+    await admin.send("POST", ADMIN, NEW)
+    old = (await admin.send("POST", f"{ADMIN}/TEST-UPS/parts", battery)).json()
+    swap = {"removed_on": "2026-02-03", "notes": "weak", "part": battery | {"serial_number": "B-2"}}
+    await admin.send("POST", f"/api/v1/admin/parts/{old['id']}/replace", swap)
+    first = await _id(engine, "TEST-UPS")
+    assert (await viewer.send("DELETE", f"{ADMIN}/TEST-UPS")).status_code == 403
+    r = await admin.send("DELETE", f"{ADMIN}/TEST-UPS")
+    assert (r.status_code, r.json()) == (200, {"deleted": "TEST-UPS"}), r.text
+    assert (await viewer.get(LIST)).json() == []
+    assert (await viewer.get(f"{LIST}/TEST-UPS")).status_code == 404
+    assert (await admin.send("DELETE", f"{ADMIN}/TEST-UPS")).status_code == 404
+    [event] = await _audit(admin, "equipment_deleted", "WIDN-CAT3:TEST-UPS")
+    assert (event["before"]["name"], event["before"]["notes"]) == ("Test UPS", "Second rack")
+    gone = await _audit(admin, "part_deleted", "WIDN-CAT3:TEST-UPS")
+    assert {(e["before"]["serial_number"], e["before"]["removed_reason"]) for e in gone} == {
+        ("B-1", "weak"),
+        ("B-2", None),
+    }
+    # entered again it is another one: other applications don't mistake it for the first
+    assert (await admin.send("POST", ADMIN, NEW)).status_code == 201
+    assert await _id(engine, "TEST-UPS") > first
+    assert (await viewer.get(f"{LIST}/TEST-UPS")).json()["parts"] == []
+
+
+async def test_a_part_entered_by_mistake_is_deleted(admin: Browser, viewer: Browser) -> None:
+    async def swap(part_id: int, day: str, serial: str) -> int:
+        body = {"removed_on": day, "notes": "x", "part": {"role": "Battery", "serial_number": serial}}
+        r = await admin.send("POST", f"/api/v1/admin/parts/{part_id}/replace", body)
+        assert r.status_code == 200, r.text
+        return int(r.json()["added"]["id"])
+
+    async def parts() -> list[tuple[str, str | None, bool]]:
+        page = (await viewer.get(f"{LIST}/TEST-UPS")).json()
+        return [(p["serial_number"], p["removed_on"], p["replaced_by"] is not None) for p in page["parts"]]
+
+    await admin.send("POST", ADMIN, NEW)
+    battery = {"role": "Battery", "serial_number": "A"}
+    a = (await admin.send("POST", f"{ADMIN}/TEST-UPS/parts", battery)).json()["id"]
+    b = await swap(a, "2026-01-01", "B")
+    c = await swap(b, "2026-02-01", "C")
+    assert (await viewer.send("DELETE", f"/api/v1/admin/parts/{c}")).status_code == 403
+
+    # the one in the middle: the last one followed the first
+    assert (await admin.send("DELETE", f"/api/v1/admin/parts/{b}")).json() == {"deleted": b}
+    assert await parts() == [("A", "2026-01-01", True), ("C", None, False)]
+    # the last one: the first is installed again
+    await admin.send("DELETE", f"/api/v1/admin/parts/{c}")
+    assert await parts() == [("A", None, False)]
+    events = await _audit(admin, "part_deleted", "WIDN-CAT3:TEST-UPS")
+    event = next(e for e in events if e["before"]["part_id"] == c)
+    assert (event["after"]["part_id"], event["after"]["removed_on"]) == (a, None)
+    # one that was taken out later: what it had replaced stays removed
+    d = await swap(a, "2026-01-01", "D")
+    await admin.send("POST", f"/api/v1/admin/parts/{d}/remove", {"removed_on": "2026-03-01"})
+    await admin.send("DELETE", f"/api/v1/admin/parts/{d}")
+    assert await parts() == [("A", "2026-01-01", False)]
+    await admin.send("DELETE", f"/api/v1/admin/parts/{a}")
+    assert await parts() == []
+    assert (await admin.send("DELETE", f"/api/v1/admin/parts/{a}")).status_code == 404
+
+
+async def test_a_sensors_part_is_not_deleted(engine: AsyncEngine, admin: Browser) -> None:
+    """Its calibrations count by the parts it had (D:SWAP)."""
+    async with engine.connect() as conn:
+        sensor = await conn.scalar(text("SELECT min(id) FROM component"))
+    part = (
+        await admin.send("POST", f"/api/v1/admin/components/{sensor}/parts", {"role": "Test part"})
+    ).json()
+    try:
+        r = await admin.send("DELETE", f"/api/v1/admin/parts/{part['id']}")
+        assert (r.status_code, r.json()["code"]) == (422, "part_of_a_sensor")
+    finally:
+        async with engine.begin() as conn:
+            await conn.execute(text("DELETE FROM component_part WHERE id = :id"), {"id": part["id"]})
 
 
 async def test_its_parts_keep_their_history(admin: Browser, viewer: Browser) -> None:
@@ -190,7 +316,9 @@ async def test_the_public_sees_none_of_it_and_a_viewer_changes_nothing(
     assert (await viewer.get(f"{SYS}/sites/04/components/NOPE")).status_code == 404
 
 
-async def test_no_count_moves_and_other_applications_get_a_list_of_its_own(admin: Browser) -> None:
+async def test_no_count_moves_and_other_applications_get_a_list_of_its_own(
+    engine: AsyncEngine, admin: Browser
+) -> None:
     made = await admin.send("POST", "/api/v1/admin/keys", {"name": "Equipment test", "scope": "components"})
     key = {"headers": {"authorization": f"Bearer {made.json()['secret']}"}}
     async with Browser() as app:
@@ -225,7 +353,9 @@ async def test_no_count_moves_and_other_applications_get_a_list_of_its_own(admin
 
         [item], after = await on(str(_today()))
         assert after == before
+        assert item["id"] == await _id(engine, "TEST-UPS")
         assert set(item) == {
+            "id",
             "code",
             "name",
             "place",
@@ -247,9 +377,17 @@ async def test_no_count_moves_and_other_applications_get_a_list_of_its_own(admin
             "firmware",
             "installed_on",
         }
-        [item], after = await on("2025-06-01")  # as it stood on that day
+        [then_item], after = await on("2025-06-01")  # as it stood on that day
         assert after == then
-        assert (item["in_service"], [p["serial_number"] for p in item["parts"]]) == (True, ["SN-1"])
+        assert (then_item["in_service"], [p["serial_number"] for p in then_item["parts"]]) == (True, ["SN-1"])
+
+        # another code, the same id; deleted, it is gone, and the rest of the answer never moved
+        r = await admin.send("PUT", f"{ADMIN}/TEST-UPS", FIELDS | {"code": "TEST-B"})
+        assert r.status_code == 200, r.text
+        [renamed], after = await on(str(_today()))
+        assert (renamed["id"], renamed["code"], after) == (item["id"], "TEST-B", before)
+        await admin.send("DELETE", f"{ADMIN}/TEST-B")
+        assert await on(str(_today())) == ([], before)
 
         assert {p["code"] for p in (await admin.get(f"{SYS}/problems")).json()["problems"]} == {
             p["code"] for p in problems
@@ -290,6 +428,18 @@ async def test_the_import_adds_what_is_missing_and_undoes_nothing(
     said = (await load([computer, solar]))[1]
     assert (said["equipment_added"], said["equipment_unchanged"], said["parts_unchanged"]) == (0, 2, 1)
     assert (await admin.get(LIST)).json()[0]["name"] == "Computer 1"
+
+    # nor is it deleted; its code may change, and the file with the old code adds no second one
+    r = await admin.send("DELETE", f"{ADMIN}/TEST-PC")
+    assert (r.status_code, r.json()["code"]) == (422, "equipment_is_read")
+    r = await admin.send("PUT", f"{ADMIN}/TEST-PC", renamed | {"code": "TEST-PC-1"})
+    assert r.status_code == 200, r.text
+    assert (await load([computer, solar]))[1]["equipment_added"] == 0
+    assert [e["code"] for e in (await admin.get(LIST)).json()] == ["TEST-PC-1"]
+    # what was deleted since comes back
+    assert (await admin.send("DELETE", f"{ADMIN}/TEST-SUN?system=WIDB-CAT1")).status_code == 200
+    said = (await load([computer, solar]))[1]
+    assert (said["equipment_added"], said["parts_added"]) == (1, 1)
 
     # one refusal and nothing is written
     other = computer | {"code": "TEST-3", "cdp": None}

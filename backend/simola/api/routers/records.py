@@ -545,6 +545,21 @@ async def remove_part(
         )
 
 
+@admin_router.delete("/parts/{part_id}")
+async def delete_part(
+    part_id: int, request: Request, admin: Principal = Depends(require_admin)
+) -> dict[str, Any]:
+    """Deletes a record of supporting equipment's part that should not be there; the part it had replaced is installed
+    again. A sensor's parts stay: its calibrations count by them."""
+    async with get_engine().begin() as conn:
+        old = await _part(conn, part_id, lock=True)
+        owner = await _owner(conn, old)
+        await _acheck(
+            records.delete_part(conn, owner, old, actor=admin.username, source_ip=client_ip(request))
+        )
+    return {"deleted": part_id}
+
+
 @admin_router.post("/parts/{part_id}/replace")
 async def replace_part(
     part_id: int, body: ReplaceBody, request: Request, admin: Principal = Depends(require_admin)

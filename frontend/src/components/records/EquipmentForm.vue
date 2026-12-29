@@ -6,11 +6,12 @@ import { SERVER_PLACE, type Equipment, type EquipmentDraft } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { useDisplayStore } from '@/stores/display'
 import { suggestCode } from '@/utils/parts'
+import DeleteRecord from './DeleteRecord.vue'
 
-// Adds supporting equipment, or renames, moves and ends it (FR-REG-008). Its code is chosen once: other applications
-// keep their history under it.
+// Adds supporting equipment, changes everything about it, or deletes it (FR-REG-008). A computer SIMOLA reads from can't
+// be ended or deleted here.
 const props = defineProps<{ system: string; value?: Equipment }>()
-const emit = defineEmits<{ done: [saved: Equipment]; cancel: [] }>()
+const emit = defineEmits<{ done: [saved: Equipment]; deleted: []; cancel: [] }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const errorText = (code: string) =>
@@ -31,7 +32,7 @@ const form = reactive({
   to: toInput(props.value?.in_service_to),
   notes: props.value?.notes ?? '',
 })
-// the code follows the name until it is typed
+// a new one's code follows the name until it is typed
 const typed = ref(false)
 watch(
   () => form.name,
@@ -58,6 +59,7 @@ async function submit() {
   busy.value = true
   error.value = null
   const draft: EquipmentDraft = {
+    code: form.code,
     name: form.name.trim(),
     place: form.place,
     in_service_from: fromInput(form.from),
@@ -69,7 +71,7 @@ async function submit() {
       'done',
       props.value
         ? await api.saveEquipment(props.system, props.value.code, draft)
-        : await api.addEquipment(props.system, { ...draft, code: form.code }),
+        : await api.addEquipment(props.system, draft),
     )
   } catch (e) {
     error.value = e instanceof ApiProblem ? e.code : 'network_error'
@@ -113,7 +115,7 @@ async function submit() {
         </button>
       </div>
     </div>
-    <div v-if="!value" class="flex flex-col gap-1.5">
+    <div class="flex flex-col gap-1.5">
       <label for="eq-code" class="label">{{ t('equipment.code') }}</label>
       <input
         id="eq-code"
@@ -122,13 +124,12 @@ async function submit() {
         maxlength="20"
         autocomplete="off"
         class="input num py-1.5"
-        aria-describedby="eq-code-hint eq-code-once"
+        aria-describedby="eq-code-hint"
         @input="typeCode"
       />
-      <span id="eq-code-hint" class="text-[0.6875rem] text-ink-3">{{ t('equipment.codeHint') }}</span>
-      <p id="eq-code-once" class="rounded border-l-3 border-warn bg-warn/10 px-3 py-2 text-[0.8125rem]">
-        {{ t('equipment.codeOnce') }}
-      </p>
+      <span id="eq-code-hint" class="text-[0.6875rem] text-ink-3">{{
+        value ? `${t('equipment.codeHint')} ${t('equipment.codeOld')}` : t('equipment.codeHint')
+      }}</span>
     </div>
     <div class="grid gap-3 sm:grid-cols-2">
       <label class="flex flex-col gap-1.5">
@@ -152,6 +153,25 @@ async function submit() {
     <div class="flex gap-2 border-t border-line pt-3">
       <button type="submit" class="btn-primary" :disabled="!!issue || busy">{{ t('records.save') }}</button>
       <button type="button" class="btn" @click="emit('cancel')">{{ t('flags.form.cancel') }}</button>
+    </div>
+    <div
+      v-if="value && !value.cdp"
+      class="flex flex-col items-start gap-1.5 border-t border-line pt-3"
+      data-testid="equipment-delete"
+    >
+      <p class="text-xs text-ink-3">{{ t('equipment.deleteHint') }}</p>
+      <DeleteRecord
+        :label="t('equipment.delete')"
+        :question="
+          t(
+            value.parts.length ? 'equipment.deleteAskParts' : 'equipment.deleteAsk',
+            { name: value.name, n: value.parts.length },
+            value.parts.length,
+          )
+        "
+        :run="() => api.deleteEquipment(system, value!.code)"
+        @deleted="emit('deleted')"
+      />
     </div>
   </form>
 </template>

@@ -2,11 +2,18 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Part } from '@/api/types'
-import { partLanes, partModel } from '@/utils/parts'
+import { partLanes, partModel, partName } from '@/utils/parts'
+import DeleteRecord from './DeleteRecord.vue'
 
 // What was installed when (FR-REG-004, FR-REG-008): one line per part, with the units that followed each other, and the
 // replacements in words. The drawing repeats what the words and the cards say, so screen readers skip it.
-const props = defineProps<{ parts: Part[]; usual: string[] }>()
+const props = defineProps<{
+  parts: Part[]
+  usual: string[]
+  /** deletes a record that should not be there */
+  remove?: (part: Part) => Promise<unknown>
+}>()
+const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
 const today = new Date().toISOString().slice(0, 10)
 const lanes = computed(() => partLanes(props.parts, props.usual))
@@ -112,6 +119,15 @@ const unit = (p: Part) =>
           >{{ unit(r.part) }}<template v-if="r.next"> → {{ unit(r.next) }}</template></span
         >
         <span v-if="r.part.notes" class="block text-ink-3">{{ r.part.notes }}</span>
+        <DeleteRecord
+          v-if="remove"
+          quiet
+          class="mt-1"
+          :label="t('parts.delete')"
+          :question="t('parts.deleteAsk', { part: partName(r.part) })"
+          :run="() => remove!(r.part)"
+          @deleted="emit('changed')"
+        />
       </li>
     </ol>
   </section>

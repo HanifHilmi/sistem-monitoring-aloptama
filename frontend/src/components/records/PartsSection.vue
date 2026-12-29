@@ -4,7 +4,8 @@ import { useI18n } from 'vue-i18n'
 import { api, ApiProblem } from '@/api/client'
 import type { Part, PartDraft } from '@/api/types'
 import { useReveal } from '@/composables/useReveal'
-import { missingParts, partModel, samePart, sortParts } from '@/utils/parts'
+import { missingParts, partModel, partName, samePart, sortParts } from '@/utils/parts'
+import DeleteRecord from './DeleteRecord.vue'
 
 // The physical parts of a sensor (R3.7) or of supporting equipment (FR-REG-008), each with its own numbers. Replacing a
 // part closes the old one and adds the new one, so the history of what was installed when stays. Parts never change a
@@ -21,6 +22,8 @@ const props = defineProps<{
   /** an Admin: the buttons and the form */
   editable: boolean
   add: (draft: PartDraft) => Promise<unknown>
+  /** deletes a record that should not be there; not for a sensor, whose calibrations count by its parts */
+  remove?: (part: Part) => Promise<unknown>
 }>()
 const emit = defineEmits<{ changed: [] }>()
 const { t } = useI18n()
@@ -134,6 +137,14 @@ async function submit() {
   } finally {
     busy.value = false
   }
+}
+const deleteEdited = async () => {
+  const m = mode.value
+  if (m?.kind === 'edit') await props.remove?.(m.part)
+}
+function deleted() {
+  mode.value = null
+  emit('changed')
 }
 const formTitle = computed(() => {
   const m = mode.value
@@ -276,6 +287,20 @@ const saveLabel = computed(() =>
           {{ saveLabel }}
         </button>
         <button type="button" class="btn" @click="mode = null">{{ t('flags.form.cancel') }}</button>
+      </div>
+      <div
+        v-if="remove && mode.kind === 'edit'"
+        class="flex flex-col items-start gap-1.5 border-t border-line pt-3"
+      >
+        <p class="text-xs text-ink-3">{{ t('parts.deleteHint') }}</p>
+        <DeleteRecord
+          :label="t('parts.delete')"
+          :question="
+            t(mode.part.replaces ? 'parts.deleteAskBack' : 'parts.deleteAsk', { part: partName(mode.part) })
+          "
+          :run="deleteEdited"
+          @deleted="deleted"
+        />
       </div>
     </form>
 

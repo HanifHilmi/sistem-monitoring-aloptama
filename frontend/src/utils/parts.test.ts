@@ -5,6 +5,7 @@ import {
   missingParts,
   partLanes,
   partModel,
+  partName,
   partsSummary,
   sortParts,
   suggestCode,
@@ -67,10 +68,19 @@ describe('sensor parts (R3.7)', () => {
 
 describe('supporting equipment (FR-REG-008)', () => {
   it('offers the parts its code speaks of, and the main unit for everything', () => {
-    expect(equipmentParts('UPS')).toEqual(['Main unit', 'Battery'])
-    expect(equipmentParts('PC-2')).toEqual(['Main unit', 'Monitor'])
-    expect(equipmentParts('SOLAR')).toContain('Charge controller')
-    expect(equipmentParts('SWITCH')).toEqual(['Main unit'])
+    const offered = (code: string, name = 'X') => equipmentParts({ code, name })
+    expect(offered('UPS')).toEqual(['Main unit', 'Battery'])
+    expect(offered('PC-2')).toEqual(['Main unit', 'Monitor'])
+    expect(offered('SOLAR')).toContain('Charge controller')
+    expect(offered('SWITCH')).toEqual(['Main unit'])
+    // the name says it too: a code can be changed to anything
+    expect(offered('A1', 'UPS, rack 2')).toEqual(['Main unit', 'Battery'])
+    expect(offered('SUPS', 'Supply')).toEqual(['Main unit'])
+  })
+
+  it('tells one unit from the other by its serial number', () => {
+    expect(partName({ role: 'Battery', serial_number: 'B-1' })).toBe('Battery (S/N B-1)')
+    expect(partName({ role: 'Battery', serial_number: null })).toBe('Battery')
   })
 
   it('suggests a code the server accepts: capitals, digits and hyphens, 20 at most', () => {

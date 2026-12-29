@@ -126,7 +126,9 @@ audit log itself stays Admin-only.
 |  | `POST /api/v1/admin/parts/{part_id}/replace` | Admin |
 |  | `POST /api/v1/admin/equipment` | Admin |
 |  | `PUT /api/v1/admin/equipment/{item}` | Admin |
+|  | `DELETE /api/v1/admin/equipment/{item}` | Admin |
 |  | `POST /api/v1/admin/equipment/{item}/parts` | Admin |
+|  | `DELETE /api/v1/admin/parts/{part_id}` | Admin |
 |  | `GET /api/v1/admin/alarm-names` | Admin |
 |  | `PUT /api/v1/admin/alarm-names/{name}` | Admin |
 | Start reprocess / recompute jobs | `GET /api/v1/admin/jobs` | Admin |

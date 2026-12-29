@@ -1,7 +1,7 @@
 // Sensor parts (R3.7). A sensor (component) is what counts for availability; its parts are the physical units on the
 // mast, each with its own part and serial number. The lists below are what a sensor of each type usually has: the
 // screens offer the ones not recorded yet. They are names, so they read the same in both languages.
-import type { Part } from '@/api/types'
+import type { Equipment, Part } from '@/api/types'
 
 const USUAL: Record<string, string[]> = {
   DCP: ['Data logger', 'Power supply'],
@@ -34,12 +34,14 @@ export function usualParts(type: string, fields: readonly string[] = []): string
   return list
 }
 
-/** Part names offered for supporting equipment (FR-REG-008), by what its code says it is. Any other can be typed. */
-export function equipmentParts(code: string): string[] {
-  if (/SOLAR/.test(code)) return ['Solar panel', 'Battery', 'Charge controller']
-  if (/^PC\b/.test(code)) return ['Main unit', 'Monitor']
-  if (/UPS/.test(code)) return ['Main unit', 'Battery']
-  if (/RADIO|LINK|WAVE/.test(code)) return ['Main unit', 'Radio', 'Antenna']
+/** Part names offered for supporting equipment (FR-REG-008), by what its code or name says it is. Any other can be
+ * typed. */
+export function equipmentParts({ code, name }: Pick<Equipment, 'code' | 'name'>): string[] {
+  const says = `${code} ${name}`
+  if (/solar/i.test(says)) return ['Solar panel', 'Battery', 'Charge controller']
+  if (/\bPC\b/i.test(says)) return ['Main unit', 'Monitor']
+  if (/\bUPS\b/i.test(says)) return ['Main unit', 'Battery']
+  if (/radio|link|wave/i.test(says)) return ['Main unit', 'Radio', 'Antenna']
   return ['Main unit']
 }
 
@@ -104,6 +106,10 @@ export function missingParts(
 /** "Vaisala HMP155", or '' when neither is known. */
 export const partModel = (p: Pick<Part, 'manufacturer' | 'model'>) =>
   [p.manufacturer, p.model].filter(Boolean).join(' ')
+
+/** "Battery (S/N B-11850)", to tell one unit from the other. */
+export const partName = (p: Pick<Part, 'role' | 'serial_number'>) =>
+  p.serial_number ? `${p.role} (S/N ${p.serial_number})` : p.role
 
 /** One line for lists: the first part's model, and how many parts the sensor has. */
 export function partsSummary(parts: readonly Part[]): { model: string; more: number; serial: string | null } {
