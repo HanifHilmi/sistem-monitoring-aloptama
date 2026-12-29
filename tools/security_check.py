@@ -68,6 +68,8 @@ CALIBRATION_KEYS = {"due_soon_days", "next_due", "validated_on", "certificate", 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # The one route SIMOLA_REPORTS_OPEN_TO opens to an address, until that application has its own key.
 LATEST_REPORTS = "/api/v1/systems/{code}/reports/latest"
+# Fills in {day} in an address: any day will do, nothing may be answered before the sign-in.
+A_DAY = "2026-12-30"
 # Viewer and Admin. Alarm messages can name the station's equipment and network: never for the public (OPEN-13).
 INTERNAL_ROUTES = (
     "/api/v1/internal/health",
@@ -86,7 +88,7 @@ INTERNAL_ROUTES = (
     # Pictures of the systems' own web pages, which show the METAR (FR-PIC-003)
     "/api/v1/systems/{code}/pictures",
     "/api/v1/systems/{code}/pictures/latest.jpg",
-    "/api/v1/systems/{code}/pictures/days/2026-12-30.jpg",
+    "/api/v1/systems/{code}/pictures/days/{day}.jpg",
     # CSV exports (FR-EXP-003)
     "/api/v1/systems/{code}/exports/daily.csv",
     "/api/v1/systems/{code}/exports/minutes.csv",
@@ -406,6 +408,7 @@ def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any
         "{name}": "NoSuchAlarm",
         "{slug}": "04",
         "{code}": "WIDN-CAT3",
+        "{day}": A_DAY,
     }
     extra = []
     for p in (*INTERNAL_ROUTES, *ADMIN_ROUTES, *AUTH_ROUTES, *VIEWER_POSTS, *KEY_ROUTES):
@@ -437,7 +440,7 @@ def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any
 def check_accounts(web: str) -> None:
     """Without a session nothing above public is served; the CSRF cookie cannot travel in clear or cross-site."""
     for path in (*INTERNAL_ROUTES, "/api/v1/admin/users", "/api/v1/admin/audit"):
-        path = path.replace("{code}", "WIDN-CAT3")
+        path = path.replace("{code}", "WIDN-CAT3").replace("{day}", A_DAY)
         status, _, body = http("GET", web + path)
         code = json.loads(body).get("code") if body.startswith(b"{") else None
         report(status == 401, "accounts", f"GET {path} without a session -> {status} {code or ''}".rstrip())
@@ -500,6 +503,7 @@ def check_leaks(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None
 
 def check_access(public: str, admin_access: bool, reports_open_here: bool) -> None:
     for path in ("/internal/health", *INTERNAL_ROUTES, "/admin", "/api/v1/admin/users"):
+        path = path.replace("{day}", A_DAY)
         status, h, body = http("GET", public + path)
         location = h.get("location", "")
         host = urllib.parse.urlparse(location).hostname or ""

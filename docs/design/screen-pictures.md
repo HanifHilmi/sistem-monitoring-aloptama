@@ -1,7 +1,7 @@
 # SIMOLA design: pictures of the systems' own web pages
 
 **Status:** approved by the Product Owner on 2026-12-29, as drawn and with S1–S8, and built the same day (PRD v2.29,
-FR-PIC-001 to 003, D:PIC). Not on staging or production yet: each has its own approval.
+FR-PIC-001 to 003, D:PIC). On staging and production since the same day (44629a4).
 **Source:** the Product Owner's request of 2026-12-29, quoted in §1. Facts in §2 come from read-only requests to the
 web pages the same day. Internal addresses are left out: this repository is public.
 
