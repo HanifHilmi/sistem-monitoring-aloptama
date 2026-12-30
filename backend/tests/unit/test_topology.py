@@ -161,7 +161,7 @@ def test_a_name_of_its_own_in_the_drawing() -> None:
 
 def test_the_kinds_of_lines() -> None:
     link = {"id": "l1", "a": "n1", "b": "n3"}
-    for kind in ("cable", "wireless", "serial", "radio", "power"):
+    for kind in ("cable", "wireless", "serial", "radio", "power", "cloud"):
         [line] = _drawing(links=[link | {"type": kind}]).links
         assert line.type == kind
     with pytest.raises(ValidationError):

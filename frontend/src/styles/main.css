@@ -34,6 +34,7 @@
   --s-bad-text: #b3261e;
   --s-flag-text: #6239bd;
   --s-detect-text: #ad2768;
+  --s-cloud: #0b7078; /* a line through a provider's network, in a topology */
   /* text on a filled cell or badge */
   --s-on-full: #ffffff;
   --s-on-warn: #1d1500;
@@ -66,6 +67,7 @@
     --s-bad-text: var(--s-bad);
     --s-flag-text: var(--s-flag);
     --s-detect-text: var(--s-detect);
+    --s-cloud: #35b8c0;
     --s-on-full: var(--s-bg);
     color-scheme: dark;
   }
@@ -96,6 +98,7 @@
   --s-bad-text: var(--s-bad);
   --s-flag-text: var(--s-flag);
   --s-detect-text: var(--s-detect);
+  --s-cloud: #35b8c0;
   --s-on-full: var(--s-bg);
   color-scheme: dark;
 }
@@ -291,8 +294,8 @@
   }
 }
 
-/* The lines of a topology, in the drawing and in its key (FR-REG-010). A cable is an unbroken line, what goes through the
-   air is dashed; within these each kind has its own shape, not only its own colour. */
+/* The lines of a topology, in the drawing and in its key (FR-REG-010). A cable is an unbroken line; what goes through
+   the air or through a provider's network is dashed. Each kind has its own shape, not only its own colour. */
 path.line {
   fill: none;
   stroke: var(--s-ink-3);
@@ -320,6 +323,11 @@ path.line-core {
 path.line.power {
   stroke: var(--s-warn-text);
   stroke-width: 3.5;
+}
+path.line.cloud {
+  stroke: var(--s-cloud);
+  stroke-dasharray: 14 6;
+  stroke-width: 2.5;
 }
 path.line.silent {
   stroke: var(--s-bad);

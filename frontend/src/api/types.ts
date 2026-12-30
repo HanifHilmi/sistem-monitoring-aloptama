@@ -800,7 +800,7 @@ export const TOPO_ICONS = [
 ] as const
 export type TopoIcon = (typeof TOPO_ICONS)[number]
 /** `cable` is a LAN cable, `wireless` a wireless LAN, `radio` a data radio */
-export const TOPO_LINES = ['cable', 'wireless', 'serial', 'radio', 'power'] as const
+export const TOPO_LINES = ['cable', 'wireless', 'serial', 'radio', 'power', 'cloud'] as const
 export type TopoLine = (typeof TOPO_LINES)[number]
 /** equipment and sites are SIMOLA's own, `aftn` and `intranet` come from the page Jaringan, `free` is only drawn */
 export type TopoKind = 'equipment' | 'site' | 'aftn' | 'intranet' | 'free'

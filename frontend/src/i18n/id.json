@@ -2372,7 +2372,8 @@
       "wireless": "Wireless LAN",
       "serial": "Serial",
       "radio": "Radio",
-      "power": "Listrik"
+      "power": "Listrik",
+      "cloud": "Jaringan cloud"
     },
     "legend": {
       "watched": "Dipantau SIMOLA",

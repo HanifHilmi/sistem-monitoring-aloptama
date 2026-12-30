@@ -37,6 +37,7 @@ test.describe('Topology', () => {
     await expect(page.getByTestId('topology-node')).toHaveCount(13)
     await expect(lines(page)).toHaveCount(12)
     const stage = page.getByTestId('topology-stage')
+    await expect(stage.locator('path.line.cloud')).toHaveCount(1)
     await expect(stage).toContainText('Server & Client')
     // no status, no address, nothing that opens
     await expect(stage.locator('.dot')).toHaveCount(0)
@@ -208,7 +209,7 @@ test.describe('Arranging a topology', () => {
     await popup(page).getByRole('button', { name: 'Server 1', exact: true }).click()
     const kinds = popup(page).getByRole('group', { name: t('topology.lineKind') })
     await expect(kinds.getByRole('button')).toHaveText(
-      ['cable', 'wireless', 'serial', 'radio', 'power'].map((k) => t(`topology.line.${k}`)),
+      ['cable', 'wireless', 'serial', 'radio', 'power', 'cloud'].map((k) => t(`topology.line.${k}`)),
     )
     await kinds.getByRole('button', { name: t('topology.line.serial') }).click()
     await expect(page.getByTestId('topology-stage').locator('path.line.serial')).toHaveCount(1)

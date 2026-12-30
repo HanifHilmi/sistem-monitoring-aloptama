@@ -296,7 +296,7 @@ function click(e: MouseEvent, kind: 'node' | 'area', id: string) {
 
 // ---------------------------------------------------------------------------------------------- what is drawn
 const places = computed(() => new Map(state.value.nodes.map((n) => [n.id, n])))
-const ways = computed(() => waysOf(state.value.nodes, state.value.links))
+const ways = computed(() => waysOf(state.value.nodes, state.value.links, state.value.areas))
 const lines = computed(() =>
   state.value.links.flatMap((l) => {
     const way = ways.value.get(l.id)

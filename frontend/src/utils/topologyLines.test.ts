@@ -47,6 +47,21 @@ function joints(nodes: TopoNode[], links: TopoLink[]): string[] {
   )
 }
 
+/** Which cables run behind a box. */
+function hidden(nodes: TopoNode[], links: TopoLink[]): string[] {
+  return [...waysOf(nodes, links)].flatMap(([id, w]) =>
+    piecesOf(id, w.d).flatMap((p) =>
+      nodes
+        .filter((n) => {
+          const [at, along] = p.flat ? [n.y, n.x] : [n.x, n.y]
+          const [high, long] = p.flat ? [BOX.h, BOX.w] : [BOX.w, BOX.h]
+          return Math.abs(p.at - at) < high / 2 && p.lo < along + long / 2 && p.hi > along - long / 2
+        })
+        .map((n) => `${id} behind ${n.id}`),
+    ),
+  )
+}
+
 describe('one line', () => {
   const way = (a: [number, number], b: [number, number], type: TopoLine = 'cable') =>
     waysOf([node('a', ...a), node('b', ...b)], [link('a', 'b', type)]).get('a-b')!.d
@@ -59,9 +74,17 @@ describe('one line', () => {
   it('goes round two corners where the boxes are not beside each other', () => {
     expect(way([0, 0], [400, 200])).toBe('M95 0H194Q200 0 200 6V194Q200 200 206 200H305')
   })
+  it('is straight where the boxes stand almost level', () => {
+    const links = [link('a', 'b'), link('a', 'c')]
+    const ways = waysOf([node('a', 0, 0), node('b', 400, -14), node('c', 400, 200)], links)
+    expect(ways.get('a-b')!.d).toMatch(/^M95 -?\d+H305$/)
+  })
   it('is one straight line through the air', () => {
     expect(way([0, 0], [400, 200], 'radio')).toBe('M0 0L400 200')
     expect(way([0, 0], [400, 200], 'wireless')).toBe('M0 0L400 200')
+  })
+  it('goes along the edges through a network too', () => {
+    expect(way([0, 100], [400, 100], 'cloud')).toBe('M95 100H305')
   })
 })
 
@@ -123,6 +146,17 @@ describe('several cables', () => {
     expect(ways.get('a-b')!.d).toBe('M95 0H295a5 5 0 0 1 10 0H505')
     expect(ways.get('c-d')!.d).toBe('M300 -170V170')
   })
+  it('swap places on a box where that saves a crossing', () => {
+    // both go up from the same side: one to the box beside it, one past that box to the far one
+    const nodes = [node('from', 0, 200), node('near', 240, 90), node('far', 490, 0)]
+    const ways = waysOf(nodes, [link('from', 'far', 'serial'), link('from', 'near', 'serial')])
+    const bridges =
+      [...ways.values()]
+        .map((w) => w.d)
+        .join(' ')
+        .match(/a5/g) ?? []
+    expect(bridges.length).toBeLessThanOrEqual(1)
+  })
   it('keep apart wherever the hub is dragged', () => {
     for (let x = 540; x <= 660; x += 10)
       for (let y = 420; y <= 500; y += 10) {
@@ -141,5 +175,45 @@ describe('several cables', () => {
       const y = Number(/^M\S+ ([\d.]+)/.exec(w.d)![1])
       expect(Math.abs(y - 320)).toBeLessThanOrEqual(BOX.h / 2 - 8)
     }
+  })
+})
+
+describe('a box in the way', () => {
+  // four boxes on top of each other, as in a rack
+  const rack = [0, 1, 2, 3].map((i) => node(`r${i}`, 200, i * 70))
+
+  it('is gone around, so that nobody thinks the cable belongs to it', () => {
+    expect(waysOf(rack, [link('r0', 'r2')]).get('r0-r2')!.d).toBe('M105 0H97Q91 0 91 6V134Q91 140 97 140H105')
+    // and a cable to the next one stays straight
+    expect(waysOf(rack, [link('r0', 'r1')]).get('r0-r1')!.d).toBe('M200 30V40')
+  })
+  it('is gone around on the free side', () => {
+    const wall = [node('w0', 0, 0), node('w1', 0, 70), node('w2', 0, 140)]
+    expect(waysOf([...rack, ...wall], [link('r0', 'r2')]).get('r0-r2')!.d).toContain('H303')
+  })
+  it('is gone around by several cables without a joint or a crossing', () => {
+    const links = [link('r3', 'r0', 'power'), link('r3', 'r1', 'power'), link('r3', 'r2', 'power')]
+    expect(hidden(rack, links)).toEqual([])
+    expect(joints(rack, links)).toEqual([])
+    expect([...waysOf(rack, links).values()].map((w) => w.d).join(' ')).not.toContain('a5')
+  })
+  it('makes a cable turn once where that is the way past it', () => {
+    const nodes = [node('a', 0, 0), node('b', 400, 300), node('c', 200, 300), node('d', 200, 150)]
+    expect(hidden(nodes, [link('a', 'b')])).toEqual([])
+  })
+  it('never hides a cable, wherever a box is dragged', () => {
+    const others = [node('pc', 500, 0), node('hub', 500, 140), node('far', 760, 210)]
+    const links = [
+      link('r3', 'r0'),
+      link('r3', 'r1'),
+      link('r0', 'hub'),
+      link('r2', 'hub'),
+      link('hub', 'far'),
+    ]
+    for (let x = 440; x <= 560; x += 20)
+      for (let y = 80; y <= 260; y += 20) {
+        const nodes = [...rack, ...others].map((n) => (n.id === 'hub' ? { ...n, x, y } : n))
+        expect([...hidden(nodes, links), ...joints(nodes, links)], `${x} ${y}`).toEqual([])
+      }
   })
 })

@@ -97,7 +97,7 @@ const seed = (): Record<string, Stored> => ({
       line('l8', 'n11', 'n8'),
       line('l9', 'n8', 'n9'),
       line('l10', 'n8', 'n10'),
-      line('l11', 'n10', 'n13'),
+      line('l11', 'n10', 'n13', 'cloud'),
       line('l12', 'n13', 'n12'),
     ],
   },

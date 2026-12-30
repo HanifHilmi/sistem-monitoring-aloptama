@@ -2,7 +2,7 @@
 
 **Status:** approved by the Product Owner on 2026-12-30 from a working mockup, and built the same day (PRD v2.33,
 FR-REG-010, D:TOPO). Asked on 2026-12-29, instead of a plain list of the supporting equipment in the system's menu. On
-staging and production since 2026-12-29 (UTC); AWOS CAT.III's drawing is loaded on production.
+staging and production since 2026-12-29 (UTC); AWOS CAT.III's drawing is loaded on production. The kinds of lines and their ways (T10) followed the same day.
 
 ## 1. Why
 
@@ -23,6 +23,7 @@ and a Viewer has no list at all. A diagram also shows what a list can't: what ha
 | T8 | Phone and keyboard | On a phone: looking, moving and zooming, without editing. By keyboard: Tab, Enter, arrow keys, Delete and Ctrl+Z; a line is made in the thing's own form (*Sambungkan ke*). Ctrl and the wheel zooms; the wheel alone scrolls the page |
 | T9 | Counted | Nothing. No figure, no laik operasi, no problem and no other application's answer changes |
 | T10 | Lines (PO, 2026-12-30, PRD v2.34) | Five kinds: **LAN cable, wireless LAN, serial, radio, power**. A cable is an unbroken line, also for power; what goes through the air is dashed. Serial is a double line and power a thick one, so no kind is known by its colour alone. **Cables never join:** each has its own place on the box and its own track, a cable that can go straight does, and one that has to cross another goes over it with a small bridge. The page works the ways out; only which things are connected, and how, is saved. Lines saved as *cable* before are LAN cables now |
+| T11 | Boxes in the way, and the cloud (PO, 2026-12-30, PRD v2.35) | A cable goes **around a box between its two ends**: beside the usual form (straight, or two turns between the boxes) it can leave both boxes on the same side and pass around them, or turn once. The usual form stays wherever nothing is in the way. Where boxes stand so close that no way is free, a cable can still pass behind one. A sixth kind, **cloud network**, in long dashes: the internet, a VPN, BMKG's intranet at a provider. It takes its way like a cable. Radio and wireless LAN stay straight |
 
 ## 3. Storage
 

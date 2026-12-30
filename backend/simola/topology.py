@@ -95,8 +95,9 @@ class Link(_Part):
     id: str = Field(pattern=ID)
     a: str = Field(pattern=ID)
     b: str = Field(pattern=ID)
-    # a LAN cable, a wireless LAN, a serial cable, a data radio, a power cable
-    type: Literal["cable", "wireless", "serial", "radio", "power"] = "cable"
+    # a LAN cable, a wireless LAN, a serial cable, a data radio, a power cable, and a way through a provider's
+    # network, such as the internet or a VPN
+    type: Literal["cable", "wireless", "serial", "radio", "power", "cloud"] = "cable"
 
 
 class Drawing(_Part):

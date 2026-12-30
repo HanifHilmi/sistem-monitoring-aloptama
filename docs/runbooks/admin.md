@@ -128,7 +128,8 @@ A system nobody has drawn yet starts empty, with everything it has in the list o
 
 - **Edit diagram** (on a computer, not on a phone): drag things from the left into the drawing, drag them around, and pull
   the **+** beside a thing to another one to connect them. The kind of line is chosen above: LAN cable,
-  wireless LAN, serial, radio or power; click a line to change it. Cables find their own way and never join. Drag an
+  wireless LAN, serial, radio, power or cloud network (the internet, a VPN, a provider's network); click a line to
+  change it. Cables find their own way: they never join, and go around the boxes between their ends. Drag an
   area's name to move the area with everything in it, and its corner to resize it. *Undo* or Ctrl+Z takes back one step at a time.
 - **Nothing is kept before *Save*.** If another Admin saved meanwhile, SIMOLA says who and when, and asks which drawing to
   keep.
