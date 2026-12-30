@@ -6,12 +6,14 @@ import { usePhone } from '@/composables/usePhone'
 import {
   BOX,
   GRID,
+  addressesOf,
   areaOf,
   bounds,
   boxAt,
   cardSpot,
   fitView,
   snap,
+  underName,
   zoomView,
   type Point,
   type View,
@@ -28,7 +30,7 @@ const props = defineProps<{
   statuses: Record<string, TopoStatus>
   /** the lines a site's data no longer comes over */
   silent: Set<string>
-  /** an address in place of the status */
+  /** the addresses under the name, where nothing is wrong */
   addresses: boolean
   /** signed in: things open and have a status */
   details: boolean
@@ -309,11 +311,23 @@ const drawn = computed(() => {
   return d?.kind === 'link' && from ? `M${from.x} ${from.y}L${d.to.x} ${d.to.y}` : null
 })
 const chosen = (kind: string, id: string) => selected.value?.kind === kind && selected.value.id === id
-const second = (id: string) => {
-  const n = places.value.get(id)
-  if (props.addresses && n?.address) return n.address
-  return props.statuses[id]?.text ?? null
+// Under a name of one line there is room for two lines more, under a name of two lines for one.
+const long = ref(new Set<string>())
+function measureNames() {
+  const names = stage.value?.querySelectorAll<HTMLElement>('[data-node] .name') ?? []
+  long.value = new Set(
+    [...names]
+      .filter((e) => e.offsetHeight > 20)
+      .map((e) => e.closest<HTMLElement>('[data-node]')!.dataset.node!),
+  )
 }
+watch(() => state.value.nodes.map((n) => n.id + n.name).join(), measureNames, { flush: 'post' })
+onMounted(() => {
+  measureNames()
+  void document.fonts?.ready.then(measureNames)
+})
+const under = (n: { id: string; address?: string | null }) =>
+  underName(props.statuses[n.id], props.addresses ? addressesOf(n.address) : [], long.value.has(n.id) ? 1 : 2)
 
 // The details stand beside what is chosen, wherever there is room; on a phone they come up from below.
 const dragging = computed(() => !!drag.value && 'moved' in drag.value && drag.value.moved)
@@ -447,8 +461,12 @@ watch(
         <TopoIcon :icon="n.icon" class="h-[26px] w-[26px] shrink-0 text-ink-2" />
         <span class="min-w-0 flex-1">
           <span class="name">{{ n.name }}</span>
-          <span v-if="second(n.id)" class="flex items-center gap-2">
-            <span class="second" :class="{ num: addresses && n.address }">{{ second(n.id) }}</span>
+          <span v-if="under(n).length" class="flex items-center gap-2">
+            <span class="min-w-0 flex-1">
+              <span v-for="l in under(n)" :key="l.text" class="second" :class="{ num: l.address }">{{
+                l.text
+              }}</span>
+            </span>
             <span v-if="statuses[n.id]" class="dot" :data-tone="statuses[n.id]!.tone" />
           </span>
         </span>
@@ -624,7 +642,7 @@ watch(
   font-weight: 500;
 }
 .second {
-  flex: 1;
+  display: block;
   overflow: hidden;
   font-size: 12.5px;
   line-height: 16px;

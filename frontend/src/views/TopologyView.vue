@@ -88,7 +88,8 @@ const silent = computed(() => {
 })
 
 // ---------------------------------------------------------------------------------------------- addresses
-const addresses = ref(false)
+// an Admin sees them at once, and hides them before showing the drawing to somebody else (PO, 2026-12-30)
+const addresses = ref(true)
 const hasAddresses = computed(() => auth.isAdmin && state.value.nodes.some((n) => n.address))
 
 // ---------------------------------------------------------------------------------------------- arranging

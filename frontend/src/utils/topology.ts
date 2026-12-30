@@ -175,3 +175,29 @@ const ADDRESS =
 export const looksLikeAddress = (name: string) => ADDRESS.test(name)
 /** What an address may be made of (simola.topology.Node). */
 export const ADDRESS_FIELD = /^[0-9A-Za-z.:/, _-]*$/
+/** At most this many of one thing (simola.topology.MAX_ADDRESSES). */
+export const MAX_ADDRESSES = 6
+/** A thing's addresses, one by one: a computer in two networks has two. */
+export const addressesOf = (address: string | null | undefined): string[] => [
+  ...new Set(
+    (address ?? '')
+      .split(',')
+      .map((a) => a.trim().replace(/\s+/g, ' '))
+      .filter(Boolean),
+  ),
+]
+/** What a box says under its name, in as many lines as there are: a problem first, then the addresses, then the rest. */
+export function underName(
+  status: { tone: string; text: string } | undefined,
+  addresses: string[],
+  lines: number,
+): { text: string; address: boolean }[] {
+  const said = status ? [{ text: status.text, address: false }] : []
+  if (!addresses.length) return said
+  const problem = status && status.tone !== 'ok' ? said : []
+  const left = lines - problem.length
+  const shown = addresses.slice(0, left).map((text) => ({ text, address: true }))
+  const more = addresses.length - shown.length
+  if (more && shown.length) shown[shown.length - 1]!.text += ` +${more}`
+  return [...problem, ...shown]
+}

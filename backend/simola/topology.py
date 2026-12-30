@@ -58,6 +58,9 @@ GUESS: tuple[tuple[str, Icon], ...] = (
 Place = Annotated[int, Field(ge=-5000, le=15000)]
 
 
+MAX_ADDRESSES = 6  # of one thing
+
+
 class _Part(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -91,7 +94,16 @@ class Node(_Part):
     icon: Icon
     x: Place
     y: Place
-    address: str | None = Field(None, max_length=60, pattern=r"^[0-9A-Za-z.:/, _-]+$")
+    # one, or several with commas between them: a computer in two networks has two (v2.37)
+    address: str | None = Field(None, max_length=400, pattern=r"^[0-9A-Za-z.:/, _-]+$")
+
+    @field_validator("address")
+    @classmethod
+    def _addresses(cls, v: str | None) -> str | None:
+        each = list(dict.fromkeys(" ".join(a.split()) for a in (v or "").split(",") if a.strip()))
+        if len(each) > MAX_ADDRESSES or any(len(a) > 60 for a in each):
+            raise ValueError(f"at most {MAX_ADDRESSES} addresses of 60 characters")
+        return ", ".join(each) or None
 
 
 class Link(_Part):

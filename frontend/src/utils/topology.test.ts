@@ -8,6 +8,8 @@ import {
   draftOf,
   fitView,
   looksLikeAddress,
+  addressesOf,
+  underName,
   namesOf,
   neighbours,
   silentLines,
@@ -144,4 +146,21 @@ it('knows an address in a name, as the server does', () => {
     expect(looksLikeAddress(name), name).toBe(true)
   for (const name of ['CDP1', 'Radio 2.4 GHz', 'AWOS CAT.III', 'Version 1.2.3', 'Radiolink 22/04'])
     expect(looksLikeAddress(name), name).toBe(false)
+})
+
+it('reads several addresses, each once', () => {
+  expect(addressesOf('192.0.2.1, 198.51.100.1 ,192.0.2.1,')).toEqual(['192.0.2.1', '198.51.100.1'])
+  expect([addressesOf(null), addressesOf(' ')]).toEqual([[], []])
+})
+it('says under a name what fits, and a problem before any address', () => {
+  const said = (tone: string | null, n: number, lines: number) =>
+    underName(tone ? { tone, text: 'status' } : undefined, ['a', 'b', 'c'].slice(0, n), lines).map(
+      (l) => l.text,
+    )
+  expect(said('ok', 0, 2)).toEqual(['status'])
+  expect(said('ok', 2, 2)).toEqual(['a', 'b'])
+  expect(said(null, 3, 2)).toEqual(['a', 'b +1'])
+  expect(said('ok', 2, 1)).toEqual(['a +1'])
+  expect(said('bad', 2, 2)).toEqual(['status', 'a +1'])
+  expect(said('bad', 2, 1)).toEqual(['status'])
 })

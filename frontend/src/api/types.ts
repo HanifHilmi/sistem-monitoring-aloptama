@@ -839,6 +839,7 @@ export interface TopoNode {
   own_name?: string | null
   site?: string | null
   equipment?: TopoEquipment | null
+  /** one, or several with commas between them; for an Admin only */
   address?: string | null
 }
 export interface TopoLink {

@@ -135,6 +135,8 @@ A system nobody has drawn yet starts empty, with everything it has in the list o
   keep.
 - Click a thing for its name, its address, its picture and its connections. **Equipment has one name:** change it here or in
   *Registry and metadata*, and it changes in both; from here once the diagram is saved. Its code, parts and history stay.
+- **Addresses:** *Add an address* gives a device more than one, up to 6, such as a computer in two networks. Admins see them at
+  once; press *Hide addresses* before you show the drawing to somebody else. A box that has a problem says so first.
 - *Add a second end* draws the same equipment in two places, under one name. Two devices, such as the two ends of a radio
   link, are better recorded as two: each then has its own name, parts and serial number.
 - **Take out of the diagram** deletes nothing: equipment goes back to the list on the left.

@@ -80,7 +80,7 @@ const seed = (): Record<string, Stored> => ({
       at('n6', 'free', null, 'radio', 980, 300, 'Radio B'),
       at('n7', 'free', null, 'radio', 180, 480, 'Radio main'),
       at('n8', 'free', null, 'hub', 390, 600, 'Hub', null),
-      at('n9', 'equipment', 1, 'server', 160, 600, null, '192.0.2.10'),
+      at('n9', 'equipment', 1, 'server', 160, 600, null, '192.0.2.10, 198.51.100.10'),
       at('n10', 'equipment', 3, 'pc', 620, 600, null, '192.0.2.31'),
       at('n11', 'equipment', 5, 'ap', 580, 480, null, '192.0.2.22'),
       at('n12', 'aftn', null, 'aftn', 960, 480),

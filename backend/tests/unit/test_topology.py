@@ -162,6 +162,19 @@ def test_equipment_has_one_name_and_only_other_things_have_one_of_their_own() ->
     }  # for the registry; the intranet's stays in the drawing
 
 
+def test_a_thing_can_have_several_addresses() -> None:
+    def address(value: str | None) -> str | None:
+        return _nodes({"kind": "free", "name": "Hub", "address": value}).nodes[0].address
+
+    assert address("192.0.2.1") == "192.0.2.1"  # as it was saved before v2.37
+    assert address(" 192.0.2.1 ,198.51.100.1,, 192.0.2.1") == "192.0.2.1, 198.51.100.1"
+    assert address(",") is None and address(None) is None
+    assert address(", ".join(f"192.0.2.{i}" for i in range(6))) is not None
+    for wrong in (", ".join(f"192.0.2.{i}" for i in range(7)), "a" * 61):
+        with pytest.raises(ValidationError):
+            address(wrong)
+
+
 def test_two_boxes_of_one_piece_of_equipment_cannot_have_two_names() -> None:
     def boxes(*names: str | None) -> Drawing:
         return topology.checked(

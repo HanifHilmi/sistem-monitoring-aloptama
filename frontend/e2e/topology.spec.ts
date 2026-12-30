@@ -218,8 +218,13 @@ test.describe('Arranging a topology', () => {
 
   test('addresses are for Admins, and never part of a name', async ({ page, t }) => {
     await open(page, t, 'andi')
+    // there at once, both of a computer in two networks; hidden with one press
+    const server = node(page, 'Server 1')
+    await expect(server).toContainText('192.0.2.10')
+    await expect(server).toContainText('198.51.100.10')
+    await page.getByRole('button', { name: t('topology.hideAddresses') }).click()
+    await expect(server).not.toContainText('192.0.2.10')
     await page.getByRole('button', { name: t('topology.showAddresses') }).click()
-    await expect(node(page, 'Server 1')).toContainText('192.0.2.10')
     await page.getByRole('button', { name: t('topology.arrange') }).click()
     await node(page, 'Hub').press('Enter')
     const name = popup(page).getByLabel(t('topology.nameHere'))
@@ -231,6 +236,22 @@ test.describe('Arranging a topology', () => {
     await popup(page).getByLabel(t('topology.addressAdmin')).fill('192.0.2.5')
     await popup(page).getByLabel(t('topology.addressAdmin')).blur()
     await expect(node(page, 'Hub tower')).toContainText('192.0.2.5')
+    // a second one, and a third that has no line of its own any more
+    for (const [i, address] of ['198.51.100.5', '203.0.113.5'].entries()) {
+      await popup(page)
+        .getByRole('button', { name: t('topology.addressAdd') })
+        .click()
+      await page.keyboard.type(address)
+      await popup(page)
+        .getByLabel(t('topology.addressNr').replace('{n}', String(i + 2)), { exact: true })
+        .blur()
+    }
+    await expect(node(page, 'Hub tower')).toContainText('198.51.100.5 +1')
+    await popup(page)
+      .getByRole('button', { name: t('topology.addressDrop').replace('{n}', '1') })
+      .click()
+    await expect(node(page, 'Hub tower')).not.toContainText('192.0.2.5')
+    await expect(node(page, 'Hub tower')).toContainText('203.0.113.5')
   })
 
   test('equipment has one name, in the topology and in the registry', async ({ page, t }) => {

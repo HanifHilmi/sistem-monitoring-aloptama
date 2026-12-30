@@ -5,7 +5,7 @@ import { RouterLink } from 'vue-router'
 import { SERVER_PLACE } from '@/api/types'
 import type { TopologyBoard } from '@/composables/useTopologyBoard'
 import { equipmentPath, sitePath } from '@/utils/paths'
-import { namesOf, neighbours } from '@/utils/topology'
+import { addressesOf, namesOf, neighbours } from '@/utils/topology'
 import type { TopoStatus } from '@/utils/topologyStatus'
 import { formatUtc } from '@/utils/time'
 
@@ -61,7 +61,9 @@ watch(heading, (h) => h?.focus({ preventScroll: true }))
     <dl class="mt-2.5 grid grid-cols-[6rem_1fr] gap-x-2 gap-y-1 text-[0.8125rem]">
       <template v-if="node.address">
         <dt class="text-ink-3">{{ t('topology.address') }}</dt>
-        <dd class="num break-all" data-testid="topology-address">{{ node.address }}</dd>
+        <dd class="num break-all" data-testid="topology-address">
+          <span v-for="a in addressesOf(node.address)" :key="a" class="block">{{ a }}</span>
+        </dd>
       </template>
       <template v-if="e">
         <dt class="text-ink-3">{{ t('equipment.place') }}</dt>

@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import type { TopoNode, TopoWaiting } from '@/api/types'
 import { equipmentPath, sitePath } from '@/utils/paths'
-import { byArea, namesOf, neighbours, type Drawing } from '@/utils/topology'
+import { addressesOf, byArea, namesOf, neighbours, type Drawing } from '@/utils/topology'
 import type { TopoStatus } from '@/utils/topologyStatus'
 import TopoIcon from './TopoIcon.vue'
 
@@ -57,9 +57,11 @@ function opens(n: TopoNode): string | null {
             <TopoIcon :icon="i.n.icon" class="h-5 w-5 shrink-0 text-ink-2" />
             <span class="min-w-0 flex-1">
               {{ i.n.name }}
-              <span v-if="addresses && i.n.address" class="num block text-xs text-ink-2">{{
-                i.n.address
-              }}</span>
+              <template v-if="addresses">
+                <span v-for="a in addressesOf(i.n.address)" :key="a" class="num block text-xs text-ink-2">{{
+                  a
+                }}</span>
+              </template>
               <span v-if="i.near" class="block text-xs text-ink-3">{{
                 t('topology.to', { names: i.near })
               }}</span>

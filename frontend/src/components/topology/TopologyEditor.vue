@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TOPO_ICONS, TOPO_LINES } from '@/api/types'
 import type { TopologyBoard } from '@/composables/useTopologyBoard'
-import { ADDRESS_FIELD, looksLikeAddress } from '@/utils/topology'
+import { ADDRESS_FIELD, addressesOf, looksLikeAddress, MAX_ADDRESSES } from '@/utils/topology'
 import TopoIcon from './TopoIcon.vue'
 
 // What an Admin changes about the chosen thing, line or area (FR-REG-010). Each change shows in the drawing at once and
@@ -13,7 +13,7 @@ const emit = defineEmits<{ close: []; record: [] }>()
 const { t } = useI18n()
 const { node, link, area, state, selected, byId } = props.board
 
-const form = reactive({ name: '', address: '', label: '', left: '', right: '' })
+const form = reactive({ name: '', addresses: [''], label: '', left: '', right: '' })
 const to = ref('')
 /** Equipment of SIMOLA's list: its name is the one in the registry. Anything else can be called something else here. */
 const recorded = computed(() => node.value?.kind === 'equipment')
@@ -21,21 +21,34 @@ const boxes = computed(() => (node.value && recorded.value ? props.board.boxesOf
 function read() {
   const n = node.value
   form.name = n && (n.name !== n.own_name || recorded.value) ? n.name : ''
-  form.address = node.value?.address ?? ''
+  form.addresses = addressesOf(n?.address)
+  if (!form.addresses.length) form.addresses.push('')
   form.label = area.value?.label ?? ''
   form.left = area.value?.left ?? ''
   form.right = area.value?.right ?? ''
   to.value = ''
 }
-watch(() => [node.value?.id, link.value?.id, area.value?.id, node.value?.name, area.value?.label], read, {
-  immediate: true,
-})
+watch(
+  () => [
+    node.value?.id,
+    link.value?.id,
+    area.value?.id,
+    node.value?.name,
+    node.value?.address,
+    area.value?.label,
+  ],
+  read,
+  { immediate: true },
+)
 const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
 const nameWrong = computed(() => {
   if (looksLikeAddress(form.name)) return 'name_is_address'
   return (node.value?.kind === 'free' || recorded.value) && !tidy(form.name) ? 'name_required' : null
 })
-const addressWrong = computed(() => !ADDRESS_FIELD.test(form.address.trim()))
+const addressWrong = computed(() => {
+  if (form.addresses.some((a) => !ADDRESS_FIELD.test(a.trim()))) return 'topology.addressWrong'
+  return addressesOf(form.addresses.join()).length > MAX_ADDRESSES ? 'topology.addressMany' : null
+})
 const labelWrong = computed(() => looksLikeAddress(form.label))
 
 function saveName() {
@@ -45,8 +58,17 @@ function saveName() {
 }
 function saveAddress() {
   const n = node.value
-  const address = tidy(form.address) || null
+  const address = addressesOf(form.addresses.join()).join(', ') || null
   if (n && !addressWrong.value && address !== (n.address ?? null)) props.board.change(n.id, { address })
+}
+async function addAddress() {
+  form.addresses.push('')
+  await nextTick()
+  document.getElementById(`topo-address-${form.addresses.length - 1}`)?.focus()
+}
+function dropAddress(i: number) {
+  form.addresses.splice(i, 1)
+  saveAddress()
 }
 function saveArea() {
   const a = area.value
@@ -124,23 +146,44 @@ const mine = computed(() =>
           t('topology.nameOwn')
         }}</span>
       </div>
-      <label class="flex flex-col gap-1">
-        <span class="label">{{ t('topology.addressAdmin') }}</span>
-        <input
-          v-model="form.address"
-          type="text"
-          maxlength="60"
-          autocomplete="off"
-          spellcheck="false"
-          class="input num py-1.5"
-          :placeholder="t('topology.addressEmpty')"
-          :aria-invalid="addressWrong"
-          @change="saveAddress"
-        />
+      <div class="flex flex-col gap-1">
+        <label for="topo-address-0" class="label">{{ t('topology.addressAdmin') }}</label>
+        <div v-for="(_, i) in form.addresses" :key="i" class="flex gap-1.5">
+          <input
+            :id="`topo-address-${i}`"
+            v-model="form.addresses[i]"
+            type="text"
+            maxlength="60"
+            autocomplete="off"
+            spellcheck="false"
+            class="input num min-w-0 flex-1 py-1.5"
+            :placeholder="t('topology.addressEmpty')"
+            :aria-label="i ? t('topology.addressNr', { n: i + 1 }) : undefined"
+            :aria-invalid="!!addressWrong"
+            @change="saveAddress"
+          />
+          <button
+            v-if="form.addresses.length > 1"
+            type="button"
+            class="btn min-w-9 px-2"
+            :aria-label="t('topology.addressDrop', { n: i + 1 })"
+            @click="dropAddress(i)"
+          >
+            ✕
+          </button>
+        </div>
         <span v-if="addressWrong" class="text-xs text-bad" role="alert">{{
-          t('topology.addressWrong')
+          t(addressWrong, { n: MAX_ADDRESSES })
         }}</span>
-      </label>
+        <button
+          v-if="form.addresses.length < MAX_ADDRESSES && form.addresses.at(-1)?.trim()"
+          type="button"
+          class="self-start text-xs text-accent hover:underline"
+          @click="addAddress"
+        >
+          {{ t('topology.addressAdd') }}
+        </button>
+      </div>
       <div class="flex flex-col gap-1">
         <span class="label">{{ t('topology.picture') }}</span>
         <div class="flex flex-wrap gap-1" role="group" :aria-label="t('topology.picture')">
