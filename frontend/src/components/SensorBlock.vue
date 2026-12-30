@@ -461,11 +461,7 @@ function stateShares(f: SeriesField) {
         </div>
         <div
           class="grid gap-3"
-          :class="
-            loader.data.value.wind && (f.code === 'WS' || f.code === 'WD')
-              ? 'md:grid-cols-[minmax(0,1fr)_16rem]'
-              : ''
-          "
+          :class="loader.data.value.wind?.fields.includes(f.code) ? 'md:grid-cols-[minmax(0,1fr)_16rem]' : ''"
         >
           <SkyChart v-if="f.sky" :field="f" :window="window" :flags="flags" />
           <WeatherView v-else-if="f.weather" :field="f" :window="window" :flags="flags" />
@@ -480,7 +476,7 @@ function stateShares(f: SeriesField) {
             :detections="fieldDetections(f.code)"
             :selecting="selecting"
           />
-          <div v-if="loader.data.value.wind && (f.code === 'WS' || f.code === 'WD')">
+          <div v-if="loader.data.value.wind?.fields.includes(f.code)">
             <WindRose :wind="loader.data.value.wind" />
           </div>
         </div>
@@ -504,8 +500,8 @@ function stateShares(f: SeriesField) {
       </div>
     </div>
     <GustPanel
-      v-if="loader.data.value?.wind"
-      :wind="loader.data.value.wind"
+      v-if="loader.data.value?.wind?.gust"
+      :gust="loader.data.value.wind.gust"
       :from="window.from"
       :to="window.to"
     />

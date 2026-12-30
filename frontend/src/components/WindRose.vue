@@ -3,11 +3,13 @@ import type { EChartsCoreOption } from 'echarts/core'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { WindSummary } from '@/api/types'
+import type { Locale } from '@/i18n'
+import { num } from '@/utils/format'
 import { chartBase, SERIES, token } from '@/utils/theme'
 import EChart from './EChart.vue'
 
 const props = defineProps<{ wind: WindSummary }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const SECTORS = [
   'N',
   'NNE',
@@ -29,8 +31,16 @@ const SECTORS = [
 const CLASSES = ['calm', 'light', 'moderate', 'strong', 'gale'] as const
 
 const colors = () => [token('line-strong'), SERIES[0], SERIES[2], SERIES[3], SERIES[1]]
+// What each class means, in the anemometer's own unit: "< 0.5 m/s", "0.5–2 m/s", …, "≥ 10 m/s"
+const labels = computed(() => {
+  const { steps, unit } = props.wind
+  const n = steps.map((s) => num(s, locale.value as Locale))
+  return CLASSES.map((_, i) =>
+    i === 0 ? `< ${n[0]} ${unit}` : i === n.length ? `≥ ${n[i - 1]} ${unit}` : `${n[i - 1]}–${n[i]} ${unit}`,
+  )
+})
 // The legend is plain HTML under the chart so it can wrap without covering the compass labels.
-const legend = computed(() => CLASSES.map((c, i) => ({ label: t(`sensor.speed.${c}`), color: colors()[i] })))
+const legend = computed(() => labels.value.map((label, i) => ({ label, color: colors()[i] })))
 
 const option = computed<EChartsCoreOption>(() => {
   const base = chartBase()
@@ -51,7 +61,7 @@ const option = computed<EChartsCoreOption>(() => {
       type: 'bar',
       coordinateSystem: 'polar',
       stack: 'w',
-      name: t(`sensor.speed.${c}`),
+      name: labels.value[i],
       itemStyle: { color: palette[i] },
       data: props.wind.rose.map((r) => r[c] ?? 0),
     })),

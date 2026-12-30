@@ -109,6 +109,29 @@ test.describe('AWS Digi', () => {
     await expect(page.locator(`[role="menuitem"][href="${DIGI}"]`)).toHaveCount(1)
   })
 
+  test('the anemometer has a wind rose in m/s, the pan has none (D16)', async ({ page, t }) => {
+    await page.goto(`${DIGI}/sites/digi?w=custom:2026-12-05T00:00Z~2026-12-07T00:00Z`)
+    const tile = (field: string) =>
+      page
+        .getByTestId('field-tiles')
+        .getByRole('button', { name: new RegExp(field) })
+        .first()
+    const rose = page.getByRole('img', { name: t('sensor.windRose') })
+    // next to the chart of the direction and of the speed, with its classes in the sensor's own unit
+    for (const field of ['wind_direction_prevailing_60', '\\bwind_speed_avg_60']) {
+      await tile(field).click()
+      await expect(tile(field)).toHaveAttribute('aria-expanded', 'true')
+      await expect(rose).toHaveCount(1)
+      await expect(rose).toBeVisible()
+    }
+    await expect(page.getByText(/^0[.,]5–2 m\/s$/)).toBeVisible()
+    await expect(page.getByText('≥ 10 m/s', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: t('gust.title') })).toHaveCount(0) // it has no gust fields
+    await tile('ev_wind_speed_avg_60').click()
+    await expect(rose).toHaveCount(1) // still only the anemometer's
+    await expectNoPageScroll(page)
+  })
+
   test('no connection: the notice in its own words, one Problems item', async ({ page, t }) => {
     await page.addInitScript(setMode, 'offline')
     await page.goto(DIGI)

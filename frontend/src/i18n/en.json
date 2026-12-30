@@ -273,13 +273,6 @@
     "noEvent": "none",
     "missing": "missing",
     "windRose": "Wind rose",
-    "speed": {
-      "calm": "< 1 kt",
-      "light": "1–10 kt",
-      "moderate": "10–20 kt",
-      "strong": "20–30 kt",
-      "gale": "≥ 30 kt"
-    },
     "min": "Min",
     "max": "Max",
     "mean": "Mean",

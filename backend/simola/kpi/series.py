@@ -7,6 +7,7 @@ import math
 from bisect import bisect_right
 from collections import Counter
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
 from typing import Any
@@ -41,15 +42,28 @@ TEXT_SUMMARIES = {
 }
 FULL_RES_MINUTES = 1440  # windows up to 1 day are returned at full resolution
 TEXT_TRANSITION_LIMIT = 2000
-WIND_SPEED_CLASSES = (
-    (0.0, 1.0, "calm"),
-    (1.0, 10.0, "light"),
-    (10.0, 20.0, "moderate"),
-    (20.0, 30.0, "strong"),
-    (30.0, math.inf, "gale"),
-)
-_CLASS_FLOORS = tuple(c[0] for c in WIND_SPEED_CLASSES)
+# the wind rose's speed classes, calm below the first step
+CLASS_NAMES = ("calm", "light", "moderate", "strong", "gale")
+KT_STEPS = (1.0, 10.0, 20.0, 30.0)
 MINUTE_MS = 60_000
+
+
+@dataclass(frozen=True)
+class RoseOf:
+    """The two fields an anemometer's wind rose is made of, and where its speed classes start, in their own unit."""
+
+    speed: str
+    direction: str
+    unit: str
+    steps: tuple[float, ...]
+
+
+# AWS Digi's steps (Product Owner, 2026-12-30): it reports in m/s, and half of its minutes are between 0.5 and 2 m/s,
+# so the AWOS steps in m/s (0.5, 5, 10, 15) would put seven minutes in ten in one class.
+ROSES = (
+    RoseOf("WS", "WD", "kt", KT_STEPS),
+    RoseOf("wind_speed_avg_60", "wind_direction_prevailing_60", "m/s", (0.5, 2.0, 5.0, 10.0)),
+)
 
 
 def lttb(xs: Sequence[float], ys: Sequence[float], threshold: int) -> list[int]:
@@ -151,27 +165,33 @@ def text_series(ms: Sequence[int], values: Sequence[str | None]) -> dict[str, An
     }
 
 
+def wind_rose(
+    ws: Sequence[float | None], wd: Sequence[float | None], steps: Sequence[float] = KT_STEPS
+) -> list[dict[str, int]]:
+    """Minutes per direction and speed class: 16 sectors centred on N, NNE, .... A class starts at its step, and
+    everything below the first step counts as calm."""
+    cells = Counter(
+        (int(((d % 360.0) + 11.25) // 22.5) % 16, bisect_right(steps, s))
+        for s, d in zip(ws, wd, strict=True)
+        if s is not None and d is not None
+    )
+    rose = [dict.fromkeys(CLASS_NAMES, 0) for _ in range(16)]
+    for (sector, k), n in cells.items():
+        rose[sector][CLASS_NAMES[k]] += n
+    return [{"sector": i, **r} for i, r in enumerate(rose)]
+
+
 def wind_summary(
     ws: Sequence[float | None],
     wd: Sequence[float | None],
     gs: Sequence[float | None],
     gd: Sequence[float | None],
 ) -> dict[str, Any]:
-    names = [c[2] for c in WIND_SPEED_CLASSES]
-    pairs = [(s, d) for s, d in zip(ws, wd, strict=True) if s is not None and d is not None]
-    speeds = [s for s, _ in pairs]
-    # 16 sectors centred on N, NNE, ...; the speed classes are contiguous from 0 kt, so their lower bounds
-    # decide the class (below 0 counts as calm).
-    cells = Counter(
-        (int(((d % 360.0) + 11.25) // 22.5) % 16, bisect_right(_CLASS_FLOORS, s)) for s, d in pairs
-    )
-    rose = [dict.fromkeys(names, 0) for _ in range(16)]
-    for (sector, k), n in cells.items():
-        rose[sector][names[max(0, k - 1)]] += n
+    speeds = [s for s, d in zip(ws, wd, strict=True) if s is not None and d is not None]
     gust_events = [(g, d) for g, d in zip(gs, gd, strict=True) if g is not None and g > 0]
     top = max(gust_events, key=lambda x: x[0]) if gust_events else None
     return {
-        "rose": [{"sector": i, **r} for i, r in enumerate(rose)],
+        "rose": wind_rose(ws, wd),
         "max_speed_kt": max(speeds) if speeds else None,
         "min_speed_kt": min(speeds) if speeds else None,
         "gust": {
@@ -305,9 +325,20 @@ def _build(
             entry["stats"]["direction"] = sensors.direction_stats(vals)
         out_fields.append(entry)
     result: dict[str, Any] = {"fields": out_fields, "availability": availability}
-    if comp.type_code == "ANEM" and {"WS", "WD", "WGS", "WGD"} <= set(columns):
-        result["wind"] = wind_summary(columns["WS"], columns["WD"], columns["WGS"], columns["WGD"])
-        result["wind"]["gust"].update(sensors.gust_events(times, columns["WGS"], columns["WGD"]))
+    rose = next((r for r in ROSES if {r.speed, r.direction} <= set(columns)), None)
+    if comp.type_code == "ANEM" and rose is not None:
+        # the fields whose charts the rose stands next to, and what its classes mean
+        wind: dict[str, Any] = {
+            "fields": [rose.speed, rose.direction],
+            "unit": rose.unit,
+            "steps": list(rose.steps),
+        }
+        if set(columns) >= GUST_FIELDS:
+            wind |= wind_summary(columns["WS"], columns["WD"], columns["WGS"], columns["WGD"])
+            wind["gust"].update(sensors.gust_events(times, columns["WGS"], columns["WGD"]))
+        else:  # AWS Digi: no gust fields
+            wind["rose"] = wind_rose(columns[rose.speed], columns[rose.direction], rose.steps)
+        result["wind"] = wind
     return result
 
 

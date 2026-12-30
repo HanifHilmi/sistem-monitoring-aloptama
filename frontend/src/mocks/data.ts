@@ -866,6 +866,9 @@ export function series(slug: string, type: string, from: number, to: number, now
   const wind =
     type === 'ANEM'
       ? {
+          fields: ['WS', 'WD'],
+          unit: 'kt',
+          steps: [1, 10, 20, 30],
           rose: Array.from({ length: 16 }, (_, i) => ({
             sector: i,
             calm: Math.round(hash(`rc${i}`) * 20),

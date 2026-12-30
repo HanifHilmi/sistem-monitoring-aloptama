@@ -269,6 +269,15 @@ async def test_daily_values_api(engine: AsyncEngine, tmp_path: Path) -> None:
                 "/api/v1/systems/WIDN-CAT3/daily?from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z"
             )
             assert refused.status_code == 404 and refused.json()["code"] == "no_daily_values"
+            # the anemometer's wind rose in m/s (D16); the pan's has no direction, so none
+            chart = "/api/v1/systems/DIGI-AWS/sites/digi/components/{}/series?from=2026-12-04T00:00:00Z&to=2026-12-05T00:00:00Z"
+            anem = (await client.get(chart.format("ANEM"))).json()
+            wind, speed = anem["wind"], anem["fields"][0]
+            assert wind["fields"] == ["wind_speed_avg_60", "wind_direction_prevailing_60"]
+            assert (wind["unit"], wind["steps"], "gust" in wind) == ("m/s", [0.5, 2.0, 5.0, 10.0], False)
+            minutes = sum(n for r in wind["rose"] for k, n in r.items() if k != "sector")
+            assert 0 < minutes <= speed["stats"]["count"]
+            assert "wind" not in (await client.get(chart.format("EVWIND"))).json()
             info = (await client.get("/api/v1/systems/DIGI-AWS")).json()
             assert (info["type"], info["source"], info["aftn"], info["logs"]) == (
                 "AWS",

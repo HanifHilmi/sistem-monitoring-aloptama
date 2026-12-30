@@ -30,6 +30,7 @@ test.describe('Screens without tables (UX-013)', () => {
     await tile.click()
     await expect(tile).toHaveAttribute('aria-expanded', 'true')
     await expect(page.getByRole('img', { name: t('sensor.windRose') }).first()).toBeVisible()
+    await expect(page.getByText('10–20 kt', { exact: true }).first()).toBeVisible()
     await noTable(page)
     await expectNoPageScroll(page)
   })

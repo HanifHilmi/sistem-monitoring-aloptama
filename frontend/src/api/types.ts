@@ -272,20 +272,28 @@ export interface FieldStats {
   direction?: { mean: number | null; prevailing: { sector: number; share: number } | null }
 }
 
-export interface WindSummary {
-  rose: ({ sector: number } & Record<string, number>)[]
+export interface GustSummary {
+  count: number
   max_speed_kt: number | null
-  min_speed_kt: number | null
-  gust: {
-    count: number
-    max_speed_kt: number | null
-    direction_deg: number | null
-    event_count?: number
-    minutes?: number
-    strongest?: GustEvent | null
-    events?: GustEvent[]
-    events_truncated?: boolean
-  }
+  direction_deg: number | null
+  event_count?: number
+  minutes?: number
+  strongest?: GustEvent | null
+  events?: GustEvent[]
+  events_truncated?: boolean
+}
+
+export interface WindSummary {
+  /** the speed and the direction field the rose is made of: it stands next to their charts */
+  fields: string[]
+  /** where each speed class after the calm one starts, in this unit (AWOS in kt, AWS Digi in m/s) */
+  unit: string
+  steps: number[]
+  rose: ({ sector: number } & Record<string, number>)[]
+  /** AWOS only: AWS Digi has no gust fields */
+  max_speed_kt?: number | null
+  min_speed_kt?: number | null
+  gust?: GustSummary
 }
 
 export interface SeriesResponse {

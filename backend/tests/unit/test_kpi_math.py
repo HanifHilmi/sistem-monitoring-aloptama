@@ -10,7 +10,8 @@ from hypothesis import strategies as st
 
 from simola.core.timeutil import minutes_between
 from simola.kpi.engine import evaluation_end, pct
-from simola.kpi.series import lttb, numeric_series, wind_summary
+from simola.kpi.series import _build, lttb, numeric_series, wind_rose, wind_summary
+from simola.registry import Component, MetricField
 
 
 def test_pct_rounds_half_up() -> None:
@@ -79,3 +80,44 @@ def test_wind_rose_sectors_centred_on_north() -> None:
     assert out["rose"][0]["light"] == 2  # 355 and 5 degrees are both N
     assert out["rose"][1]["light"] == 1  # 12 degrees is NNE
     assert out["gust"] == {"count": 1, "max_speed_kt": 8.0, "direction_deg": 15.0}
+
+
+def test_wind_rose_steps_in_metres_per_second() -> None:
+    # AWS Digi (Product Owner, 2026-12-30): below 0.5, 0.5-2, 2-5, 5-10, 10 and more; a class starts at its step
+    speeds: list[float | None] = [0.0, 0.4, 0.5, 1.9, 2.0, 5.0, 9.9, 10.0, None, 3.0]
+    directions: list[float | None] = [0.0, 0.0, 90.0, 90.0, 90.0, 180.0, 180.0, 270.0, 45.0, None]
+    out = wind_rose(speeds, directions, (0.5, 2.0, 5.0, 10.0))
+    assert out[0] == {"sector": 0, "calm": 2, "light": 0, "moderate": 0, "strong": 0, "gale": 0}
+    assert (out[4]["light"], out[4]["moderate"]) == (2, 1)
+    assert (out[8]["strong"], out[12]["gale"]) == (2, 1)
+    # a minute without its speed or its direction is in no sector
+    assert sum(v for r in out for k, v in r.items() if k != "sector") == 8
+
+
+def _anemometer(*fields: tuple[str, str]) -> tuple[Component, list[MetricField]]:
+    codes = tuple(c for c, _ in fields)
+    return (
+        Component(1, 1, "ANEM", False, "Anemometer", "Anemometer", 1, codes, codes[:2], None, None),
+        [MetricField(c, c.lower(), "numeric", u, c, c, i) for i, (c, u) in enumerate(fields)],
+    )
+
+
+def test_every_anemometer_has_a_wind_rose() -> None:
+    minute = 60_000
+    comp, fields = _anemometer(("WS", "kt"), ("WD", "°"), ("WGS", "kt"), ("WGD", "°"))
+    awos = _build(comp, fields, [(0, 5.0, 90.0, 0.0, 0.0), (minute, 12.0, 90.0, 18.0, 95.0)], 2, {})["wind"]
+    assert (awos["fields"], awos["unit"], awos["steps"]) == (["WS", "WD"], "kt", [1.0, 10.0, 20.0, 30.0])
+    assert (awos["rose"][4]["light"], awos["rose"][4]["moderate"]) == (1, 1)
+    assert awos["gust"]["count"] == 1
+
+    # AWS Digi's has other field names, m/s and no gusts
+    comp, fields = _anemometer(("wind_speed_avg_60", "m/s"), ("wind_direction_prevailing_60", "°"))
+    digi = _build(comp, fields, [(0, 1.2, 330.0), (minute, 2.4, 330.0)], 2, {})["wind"]
+    assert digi["fields"] == ["wind_speed_avg_60", "wind_direction_prevailing_60"]
+    assert (digi["unit"], digi["steps"]) == ("m/s", [0.5, 2.0, 5.0, 10.0])
+    assert (digi["rose"][15]["light"], digi["rose"][15]["moderate"]) == (1, 1)
+    assert "gust" not in digi
+
+    # a speed without a direction, as at the evaporation pan, has none
+    comp, fields = _anemometer(("wind_speed_avg_60", "m/s"))
+    assert "wind" not in _build(comp, fields, [(0, 1.2)], 1, {})

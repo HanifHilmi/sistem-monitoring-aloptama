@@ -26,6 +26,7 @@ import type {
   StatusResponse,
   SystemInfo,
   SystemSummary,
+  WindSummary,
 } from '@/api/types'
 import sample from './digi-sample.json'
 
@@ -676,6 +677,30 @@ export function daily(from: number, to: number, now: number): DailyValuesRespons
 // ---- sensor charts: the 10-minute means of each mandatory field ------------------------------------
 const seriesData = sample.series as unknown as Record<string, [number, number | null][]>
 
+/** The rose from the sample's 10-minute means, as the server makes it from every minute (kpi/series.py). */
+function rose(speed: SeriesField, direction: SeriesField): WindSummary {
+  const steps = [0.5, 2, 5, 10]
+  const out = Array.from({ length: 16 }, (_, sector) => ({
+    sector,
+    calm: 0,
+    light: 0,
+    moderate: 0,
+    strong: 0,
+    gale: 0,
+  }))
+  const dirs = new Map(direction.series!.t.map((t, i) => [t, direction.series!.v[i]]))
+  speed.series!.t.forEach((t, i) => {
+    const s = speed.series!.v[i]
+    const d = dirs.get(t)
+    if (typeof s !== 'number' || typeof d !== 'number') return
+    const name = (['calm', 'light', 'moderate', 'strong', 'gale'] as const)[
+      steps.filter((x) => x <= s).length
+    ]!
+    out[Math.floor(((d % 360) + 11.25) / 22.5) % 16]![name] += 10
+  })
+  return { fields: [speed.code, direction.code], unit: 'm/s', steps, rose: out }
+}
+
 export function series(type: string, from: number, to: number, now: number): SeriesResponse {
   const comp = (COMPS as readonly string[]).includes(type) ? (type as Comp) : 'LOGGER'
   const end = Math.min(to, evalEnd(now))
@@ -710,6 +735,7 @@ export function series(type: string, from: number, to: number, now: number): Ser
     to: new Date(to).toISOString(),
     fields,
     availability: avail(...sum(comp, periodDays(from, to), now)),
+    ...(comp === 'ANEM' ? { wind: rose(fields[0]!, fields[1]!) } : {}),
   }
 }
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { WindSummary } from '@/api/types'
+import type { GustSummary } from '@/api/types'
 import type { Locale } from '@/i18n'
 import { int, num } from '@/utils/format'
 import { formatUtc } from '@/utils/time'
@@ -10,10 +10,10 @@ import GustBars from './GustBars.vue'
 
 // Gusts as events (unbroken minutes with a gust): how many, the strongest and when, then each event on the
 // window's time axis.
-const props = defineProps<{ wind: WindSummary; from?: Date; to?: Date }>()
+const props = defineProps<{ gust: GustSummary; from?: Date; to?: Date }>()
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
-const g = computed(() => props.wind.gust)
+const g = computed(() => props.gust)
 const dir = (d: number | null) => (d === null ? '—' : `${num(d, lc.value, 0)}° ${compassPoint(d)}`)
 </script>
 
