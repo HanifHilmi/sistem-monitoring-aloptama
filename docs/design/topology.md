@@ -2,7 +2,8 @@
 
 **Status:** approved by the Product Owner on 2026-12-30 from a working mockup, and built the same day (PRD v2.33,
 FR-REG-010, D:TOPO). Asked on 2026-12-29, instead of a plain list of the supporting equipment in the system's menu. On
-staging and production since 2026-12-29 (UTC); AWOS CAT.III's drawing is loaded on production. The kinds of lines and their ways (T10) followed the same day.
+staging and production since 2026-12-29 (UTC); AWOS CAT.III's drawing is loaded on production. The kinds of lines and their
+ways (T10) followed the same day, the ways around boxes and the cloud network (T11) on 2026-12-30.
 
 ## 1. Why
 
