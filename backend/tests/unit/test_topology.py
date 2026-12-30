@@ -143,7 +143,7 @@ def test_new_names_show_at_once_and_deleted_equipment_leaves_with_its_lines() ->
     assert "Battery box" not in [t["name"] for t in v["tray"]]
 
 
-def test_a_name_of_its_own_in_the_drawing() -> None:
+def test_equipment_has_one_name_and_only_other_things_have_one_of_their_own() -> None:
     d = topology.checked(
         _nodes(
             {"kind": "equipment", "equipment": 11, "name": " Server  at Stamet "},
@@ -157,6 +157,21 @@ def test_a_name_of_its_own_in_the_drawing() -> None:
         THINGS,
     )
     assert [n.name for n in d.nodes] == ["Server at Stamet", None, "Test server"]
+    assert topology.new_names(d) == {
+        11: "Server at Stamet"
+    }  # for the registry; the intranet's stays in the drawing
+
+
+def test_two_boxes_of_one_piece_of_equipment_cannot_have_two_names() -> None:
+    def boxes(*names: str | None) -> Drawing:
+        return topology.checked(
+            _nodes(*({"kind": "equipment", "equipment": 11, "name": n} for n in names)), THINGS
+        )
+
+    assert topology.new_names(boxes("Radio", "Radio")) == {11: "Radio"}
+    assert topology.new_names(boxes(None, "Server one")) == {}
+    with pytest.raises(RecordError, match="two_names"):
+        topology.new_names(boxes("Radio, tower", "Radio, server"))
 
 
 def test_the_kinds_of_lines() -> None:

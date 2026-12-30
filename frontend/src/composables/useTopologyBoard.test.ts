@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { TopoEquipment, Topology } from '@/api/types'
+import { draftOf } from '@/utils/topology'
 import { useTopologyBoard, type TopologyBoard } from './useTopologyBoard'
 
 const equipment = (id: number, in_service = true): TopoEquipment => ({
@@ -60,6 +61,16 @@ describe('arranging a topology', () => {
     board.removeNode('n1')
     board.removeNode('n3')
     expect(waiting()).toEqual(['Equipment 4'])
+  })
+  it('renames every box of one piece of equipment at once, and undoes it at once', () => {
+    board.again('n1')
+    const names = () => board.state.value.nodes.map((n) => n.name)
+    board.rename(board.selected.value!.id, 'Radio 9')
+    expect(names()).toEqual(['Radio 9', 'Equipment 2', 'Equipment 3', 'Radio 9'])
+    // only what has another name now is sent with one
+    expect(draftOf(board.state.value, 1).nodes.map((n) => n.name)).toEqual(['Radio 9', null, null, 'Radio 9'])
+    board.undo()
+    expect(names()).toEqual(['Equipment 1', 'Equipment 2', 'Equipment 3', 'Equipment 1'])
   })
   it('keeps the name it had in SIMOLA, not the one from the drawing, for the tray', () => {
     board.change('n1', { name: 'Radio, tower end' })

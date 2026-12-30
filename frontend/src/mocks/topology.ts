@@ -81,8 +81,8 @@ const seed = (): Record<string, Stored> => ({
       at('n7', 'free', null, 'radio', 180, 480, 'Radio main'),
       at('n8', 'free', null, 'hub', 390, 600, 'Hub', null),
       at('n9', 'equipment', 1, 'server', 160, 600, null, '192.0.2.10'),
-      at('n10', 'equipment', 3, 'pc', 620, 600, 'Client', '192.0.2.31'),
-      at('n11', 'equipment', 5, 'ap', 580, 480, 'Radio link, server end', '192.0.2.22'),
+      at('n10', 'equipment', 3, 'pc', 620, 600, null, '192.0.2.31'),
+      at('n11', 'equipment', 5, 'ap', 580, 480, null, '192.0.2.22'),
       at('n12', 'aftn', null, 'aftn', 960, 480),
       at('n13', 'intranet', null, 'server', 960, 600),
     ],
@@ -222,6 +222,15 @@ export function save(code: string, d: TopologyDraft, by: string, now: number): s
   const names = [...d.nodes.map((n) => n.name), ...d.areas.map((a) => a.label)]
   if (names.some((n) => n && looksLikeAddress(n))) return 'name_is_address'
   if (d.nodes.some((n) => n.kind === 'free' && !n.name?.trim())) return 'name_required'
+  // a piece of equipment has one name: a new one goes to its record, and the drawing keeps none
+  const renamed = new Map<number, string>()
+  for (const n of d.nodes)
+    if (n.kind === 'equipment' && n.equipment !== null && n.name) {
+      if ((renamed.get(n.equipment) ?? n.name) !== n.name) return 'two_names'
+      renamed.set(n.equipment, n.name)
+    }
+  for (const [id, name] of renamed) equipment.rename(id, name)
+  d = { ...d, nodes: d.nodes.map((n) => (n.kind === 'equipment' ? { ...n, name: null } : n)) }
   current()[code] = { ...d, version: d.version + 1, saved_at: new Date(now).toISOString(), saved_by: by }
   store()
   return view(code, 'admin', now)!

@@ -149,6 +149,12 @@ export function update(system: string, code: string, d: EquipmentDraft, now: num
   save()
   return view(e, true, now)
 }
+/** A new name from the topology (simola.equipment.rename). */
+export function rename(id: number, name: string) {
+  const e = current().find((x) => x.id === id)
+  if (e) e.name = name
+  save()
+}
 export function remove(system: string, code: string): string | { deleted: string } {
   const e = find(system, code)
   if (!e) return 'equipment_not_found'

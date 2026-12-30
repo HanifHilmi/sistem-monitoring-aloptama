@@ -107,6 +107,9 @@ export function useTopologyBoard() {
     (n.equipment?.id ?? null) === (w.equipment?.id ?? null) &&
     (n.site ?? null) === (w.site ?? null)
 
+  /** Every box the same thing has in the drawing. */
+  const boxesOf = (n: TopoNode) => state.value.nodes.filter((x) => sameThing(x, n))
+
   /** Takes a thing out of the drawing. SIMOLA's own goes back to the tray, unless it still stands somewhere else. */
   function removeNode(id: string) {
     const n = byId(id)
@@ -169,6 +172,13 @@ export function useTopologyBoard() {
     remember()
     Object.assign(n, d)
   }
+  /** Another name. A piece of equipment has one name, so every box of it gets it, and the registry when it is saved. */
+  function rename(id: string, name: string) {
+    const n = byId(id)
+    if (!n || n.name === name) return
+    remember()
+    for (const x of n.kind === 'equipment' ? boxesOf(n) : [n]) x.name = name
+  }
   function changeLink(id: string, type: TopoLine) {
     const l = state.value.links.find((x) => x.id === id)
     if (!l || l.type === type) return
@@ -208,6 +218,8 @@ export function useTopologyBoard() {
     removeArea,
     removeSelected,
     connect,
+    boxesOf,
+    rename,
     change,
     changeLink,
     changeArea,

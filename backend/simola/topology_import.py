@@ -12,7 +12,7 @@
      "links": [["s22", "hub"], ["hub", "cdp1", "radio"]]}
 
 - ``x`` and ``y`` of a thing are its middle. Equipment goes by its code; a thing without ``equipment``, ``site`` or
-  ``kind`` is only drawn. ``name`` gives equipment another name in the drawing.
+  ``kind`` is only drawn. ``name`` renames equipment, in the registry as well.
 - A system that has a saved drawing keeps it, unless ``--replace`` is given.
 - The same rules hold as for a drawing saved in the screens, and one refusal stops the import. The save is audited under
   ``actor``.

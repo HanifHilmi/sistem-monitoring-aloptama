@@ -15,8 +15,12 @@ const { node, link, area, state, selected, byId } = props.board
 
 const form = reactive({ name: '', address: '', label: '', left: '', right: '' })
 const to = ref('')
+/** Equipment of SIMOLA's list: its name is the one in the registry. Anything else can be called something else here. */
+const recorded = computed(() => node.value?.kind === 'equipment')
+const boxes = computed(() => (node.value && recorded.value ? props.board.boxesOf(node.value).length : 1))
 function read() {
-  form.name = node.value ? (node.value.name === node.value.own_name ? '' : node.value.name) : ''
+  const n = node.value
+  form.name = n && (n.name !== n.own_name || recorded.value) ? n.name : ''
   form.address = node.value?.address ?? ''
   form.label = area.value?.label ?? ''
   form.left = area.value?.left ?? ''
@@ -29,7 +33,7 @@ watch(() => [node.value?.id, link.value?.id, area.value?.id, node.value?.name, a
 const tidy = (v: string) => v.trim().replace(/\s+/g, ' ')
 const nameWrong = computed(() => {
   if (looksLikeAddress(form.name)) return 'name_is_address'
-  return node.value?.kind === 'free' && !tidy(form.name) ? 'name_required' : null
+  return (node.value?.kind === 'free' || recorded.value) && !tidy(form.name) ? 'name_required' : null
 })
 const addressWrong = computed(() => !ADDRESS_FIELD.test(form.address.trim()))
 const labelWrong = computed(() => looksLikeAddress(form.label))
@@ -37,8 +41,7 @@ const labelWrong = computed(() => looksLikeAddress(form.label))
 function saveName() {
   const n = node.value
   if (!n || nameWrong.value) return
-  const name = tidy(form.name) || n.own_name || n.name
-  if (name !== n.name) props.board.change(n.id, { name })
+  props.board.rename(n.id, tidy(form.name) || n.own_name || n.name)
 }
 function saveAddress() {
   const n = node.value
@@ -91,22 +94,36 @@ const mine = computed(() =>
         <h2 class="text-[0.9375rem] font-semibold">{{ node.name }}</h2>
         <p class="text-xs text-ink-2">{{ t(`topology.kind.${node.kind ?? 'free'}`) }}</p>
       </div>
-      <label class="flex flex-col gap-1">
-        <span class="label">{{ t('topology.nameHere') }}</span>
+      <div class="flex flex-col gap-1">
+        <label for="topo-name" class="label">{{
+          t(recorded ? 'equipment.name' : 'topology.nameHere')
+        }}</label>
         <input
+          id="topo-name"
           v-model="form.name"
           type="text"
           maxlength="60"
           class="input py-1.5"
           :placeholder="node.own_name ?? ''"
           :aria-invalid="!!nameWrong"
+          aria-describedby="topo-name-hint"
           @change="saveName"
         />
-        <span v-if="nameWrong" class="text-xs text-bad" role="alert">{{
+        <span v-if="nameWrong" id="topo-name-hint" class="text-xs text-bad" role="alert">{{
           t(`records.error.${nameWrong}`)
         }}</span>
-        <span v-else-if="node.kind !== 'free'" class="text-xs text-ink-3">{{ t('topology.nameOwn') }}</span>
-      </label>
+        <span
+          v-else-if="recorded"
+          id="topo-name-hint"
+          class="text-xs text-ink-3"
+          data-testid="topology-one-name"
+          >{{ t('topology.nameShared') }}
+          <template v-if="boxes > 1">{{ t('topology.nameBoxes', { n: boxes }) }}</template></span
+        >
+        <span v-else-if="node.kind !== 'free'" id="topo-name-hint" class="text-xs text-ink-3">{{
+          t('topology.nameOwn')
+        }}</span>
+      </div>
       <label class="flex flex-col gap-1">
         <span class="label">{{ t('topology.addressAdmin') }}</span>
         <input

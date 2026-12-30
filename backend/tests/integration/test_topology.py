@@ -180,6 +180,50 @@ async def test_deleted_equipment_leaves_the_drawing_and_a_new_name_shows(admin: 
     assert box not in [n["id"] for n in late.json()["nodes"]]
 
 
+async def test_a_new_name_in_the_drawing_is_the_new_name_of_the_equipment(admin: Admin) -> None:
+    first = (await admin.send("PUT", SAVE, _body(await _all_placed(admin)))).json()
+
+    def named(v: dict[str, Any], code: str) -> list[dict[str, Any]]:
+        return [n for n in v["nodes"] if n["equipment"] and n["equipment"]["code"] == code]
+
+    async def registry() -> dict[str, tuple[str, str]]:
+        items = (await admin.get("/api/v1/systems/WIDN-CAT3/equipment")).json()
+        return {e["code"]: (e["name"], e["notes"]) for e in items}
+
+    body = _body(first)
+    [box] = named(first, "TOPO-1")
+    [mine] = [n for n in body["nodes"] if n["id"] == box["id"]]
+    mine["name"] = "Radio 9"
+    body["nodes"].append(mine | {"id": "twin", "x": 900})  # the same equipment, drawn twice
+    saved = await admin.send("PUT", SAVE, body)
+    assert saved.status_code == 200, saved.text
+    assert {(n["name"], n["own_name"]) for n in named(saved.json(), "TOPO-1")} == {("Radio 9", "Radio 9")}
+    assert await registry() == {"TOPO-1": ("Radio 9", "a note"), "TOPO-2": ("Test box", "a note")}
+    assert (await _audit(admin))[0]["after"]["renamed"] == ["Test server → Radio 9"]
+    changed = (await admin.get("/api/v1/admin/audit?action=equipment_changed")).json()["events"][0]
+    assert (changed["before"], changed["after"]) == ({"name": "Test server"}, {"name": "Radio 9"})
+
+    # a page that was opened before somebody renames it in the registry doesn't bring the old name back
+    now = saved.json()
+    await admin.send("PUT", f"{ADMIN}/TOPO-1", TOP | {"name": "Radio 10"})
+    late = _body(now)
+    late["nodes"][0]["x"] += 10
+    assert {n["name"] for n in named((await admin.send("PUT", SAVE, late)).json(), "TOPO-1")} == {"Radio 10"}
+
+    # two names for one piece are refused, and nothing is saved, not even the other new name
+    now = (await admin.get(PAGE)).json()
+    body = _body(now)
+    for n, name in zip(
+        [n for n in body["nodes"] if n["equipment"] == box["equipment"]["id"]], "AB", strict=True
+    ):
+        n["name"] = f"Radio {name}"
+    [other] = named(now, "TOPO-2")
+    next(n for n in body["nodes"] if n["id"] == other["id"])["name"] = "Another box"
+    r = await admin.send("PUT", SAVE, body)
+    assert (r.status_code, r.json()["code"]) == (422, "two_names")
+    assert (await registry())["TOPO-2"][0] == "Test box" and (await admin.get(PAGE)).json() == now
+
+
 async def test_an_empty_drawing_puts_no_page_into_the_public_menu(admin: Admin) -> None:
     body = _body((await admin.get(PAGE)).json())
     assert (await admin.send("PUT", SAVE, body)).json()["saved"] is True

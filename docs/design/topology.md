@@ -25,11 +25,13 @@ and a Viewer has no list at all. A diagram also shows what a list can't: what ha
 | T9 | Counted | Nothing. No figure, no laik operasi, no problem and no other application's answer changes |
 | T10 | Lines (PO, 2026-12-30, PRD v2.34) | Five kinds: **LAN cable, wireless LAN, serial, radio, power**. A cable is an unbroken line, also for power; what goes through the air is dashed. Serial is a double line and power a thick one, so no kind is known by its colour alone. **Cables never join:** each has its own place on the box and its own track, a cable that can go straight does, and one that has to cross another goes over it with a small bridge. The page works the ways out; only which things are connected, and how, is saved. Lines saved as *cable* before are LAN cables now |
 | T11 | Boxes in the way, and the cloud (PO, 2026-12-30, PRD v2.35) | A cable goes **around a box between its two ends**: beside the usual form (straight, or two turns between the boxes) it can leave both boxes on the same side and pass around them, or turn once. The usual form stays wherever nothing is in the way. Where boxes stand so close that no way is free, a cable can still pass behind one. A sixth kind, **cloud network**, in long dashes: the internet, a VPN, BMKG's intranet at a provider. It takes its way like a cable. Radio and wireless LAN stay straight |
+| T12 | One name (PO, 2026-12-30, PRD v2.36) | Recorded equipment has **one name, in the registry and in the drawing**. An Admin changes it in either place, and it changes in both; from the drawing when it is saved. A label that differs from the registry, as before, is no longer possible. Equipment drawn in two places has the same name in both, so two devices, such as the two ends of a radio link, are two records. A page opened before somebody else renamed equipment doesn't bring the old name back: only a name changed on that page is sent. Sites, AFTN and the intranet server aren't in the equipment list; they can still be called something else in the drawing |
 
 ## 3. Storage
 
 One row per system: the drawing as JSON (areas, things, lines, positions), its version, who saved it and when. Equipment
-and sites are named by their id, so a new name or code shows at once, and deleted equipment leaves the drawing. The server
+and sites are kept by their id, and equipment without a name (T12), so a new name or code shows at once, and deleted equipment
+leaves the drawing. The server
 checks sizes, kinds and ids before it saves. No new package: the mockup shows that the browser's own means are enough.
 
 ## 4. Checks before release

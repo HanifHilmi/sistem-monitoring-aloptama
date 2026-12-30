@@ -80,7 +80,8 @@ ip route                                                           # note the ro
 timeout 5 stat /mnt/<cdp1-share-mount> /mnt/<cdp2-share-mount>     # both shares answer
 ```
 
-No deploys on 30–31 December: the year's last figures are checked on 1–2 January.
+Don't deploy from 23:30 to 01:00 UTC around the turn of the year: the year closes at 00:00 UTC, and the pictures of the day are
+saved right after it. The year's last figures are checked on 1–2 January.
 
 ## Verify after every deploy
 

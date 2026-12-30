@@ -299,6 +299,22 @@ async def save(
     return item
 
 
+async def rename(
+    conn: AsyncConnection,
+    system: System,
+    item_id: int,
+    name: str,
+    *,
+    actor: str,
+    source_ip: str | None = None,
+) -> None:
+    """Gives a piece another name, already checked, and changes nothing else about it; audited."""
+    item = next((e for e in await load(conn, system, lock=True) if e.id == item_id), None)
+    if item is not None:
+        fields = {k: getattr(item, k) for k in FIELDS} | {"name": name}
+        await save(conn, system, item, item.code, fields, actor=actor, source_ip=source_ip)
+
+
 async def delete(
     conn: AsyncConnection, system: System, old: Equipment, *, actor: str, source_ip: str | None = None
 ) -> None:

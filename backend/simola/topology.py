@@ -9,8 +9,9 @@ intranet server of the page *Jaringan*), and things that are only drawn.
   saved one the drawing is empty, and everything is among what isn't in it yet.
 - Addresses are for Admins only. They are left out here, on the server, and the audit log doesn't repeat them.
 
-Equipment and sites are named by what never changes, so a new name shows at once. What no longer exists leaves the
-drawing, with its lines.
+Equipment and sites are kept by what never changes, so a new name shows at once. **A piece of equipment has one name**: the
+one in the registry is the one in the drawing, and an Admin who renames it here renames it there. Only what isn't equipment
+can be called something else here. What no longer exists leaves the drawing, with its lines.
 """
 
 from __future__ import annotations
@@ -84,7 +85,9 @@ class Node(_Part):
     kind: Literal["equipment", "site", "aftn", "intranet", "free"]
     equipment: int | None = None  # its id, for equipment
     site: str | None = Field(None, max_length=40)  # its slug, for a site
-    name: str | None = Field(None, max_length=60)  # its name in this drawing; none: the one it has in SIMOLA
+    # none: the one it has in SIMOLA. For equipment a new one, on its way to the registry: a drawing
+    # saved since v2.36 holds none
+    name: str | None = Field(None, max_length=60)
     icon: Icon
     x: Place
     y: Place
@@ -144,6 +147,16 @@ class Things:
 
     def name(self, n: Node) -> str:
         return n.name or self.own_name(n)
+
+
+def new_names(drawing: Drawing) -> dict[int, str]:
+    """The equipment a checked drawing gives another name, by its id. RecordError when two boxes of one piece of equipment
+    say different names."""
+    out: dict[int, str] = {}
+    for n in drawing.nodes:
+        if n.equipment is not None and n.name is not None and out.setdefault(n.equipment, n.name) != n.name:
+            raise records.RecordError("two_names")
+    return out
 
 
 def guess_icon(item: Equipment) -> Icon:
@@ -270,7 +283,8 @@ def view(
                 "id": n.id,
                 "kind": n.kind,
                 "name": things.name(n),
-                "own_name": things.own_name(n) or None,  # what SIMOLA calls it; the drawing may say otherwise
+                "own_name": things.own_name(n)
+                or None,  # what SIMOLA calls it; the drawing of a site may say otherwise
                 "icon": n.icon,
                 "x": n.x,
                 "y": n.y,
@@ -320,8 +334,12 @@ async def read(conn: AsyncConnection, system: System, role: Role, today: date) -
     return view(Things(system, items), await load(conn, system), role, today, parts)
 
 
-def changes(before: Drawing, after: Drawing, things: Things) -> tuple[dict[str, Any], dict[str, Any]]:
-    """What the audit log keeps of a save, as (before, after): names, and how many. Never an address."""
+def changes(
+    before: Drawing, after: Drawing, things: Things, then: Things | None = None
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """What the audit log keeps of a save, as (before, after): names, and how many. Never an address. ``then`` is what
+    everything was called before, when the save renamed equipment."""
+    then = then or things
     old, new = ({n.id: n for n in d.nodes} for d in (before, after))
     both = [(old[i], n) for i, n in new.items() if i in old]
 
@@ -331,9 +349,9 @@ def changes(before: Drawing, after: Drawing, things: Things) -> tuple[dict[str, 
     was, now = audit.diff(counts(before), counts(after))
     more = {
         "added": sorted(things.name(n) for i, n in new.items() if i not in old),
-        "taken_out": sorted(things.name(n) or "?" for i, n in old.items() if i not in new),
+        "taken_out": sorted(then.name(n) or "?" for i, n in old.items() if i not in new),
         "renamed": sorted(
-            f"{things.name(a)} → {things.name(b)}" for a, b in both if things.name(a) != things.name(b)
+            {f"{then.name(a)} → {things.name(b)}" for a, b in both if then.name(a) != things.name(b)}
         ),
         "moved": sum((a.x, a.y) != (b.x, b.y) for a, b in both),
         "addresses_changed": sum(a.address != b.address for a, b in both)
@@ -351,16 +369,24 @@ async def save(
     actor: str,
     source_ip: str | None = None,
 ) -> None:
-    """Saves the drawing that began from ``version`` (0: from none). RecordError when it can't be saved as it is,
-    TopologyChanged when somebody else saved one meanwhile."""
-    things = Things(system, await equipment.load(conn, system))
+    """Saves the drawing that began from ``version`` (0: from none), and gives equipment the new names in it. RecordError
+    when it can't be saved as it is, TopologyChanged when somebody else saved one meanwhile."""
+    then = things = Things(system, await equipment.load(conn, system))
     after = checked(drawing, things)
+    names = new_names(after)
     saved = await load(conn, system, lock=True)
     if (saved.version if saved else 0) != version:
         raise TopologyChanged
     before = present(saved.drawing, things) if saved else Drawing(areas=[], nodes=[], links=[])
-    if saved is not None and before == after:
+    if saved is not None and before == after and not names:
         return
+    if names:
+        for item_id, name in names.items():
+            await equipment.rename(conn, system, item_id, name, actor=actor, source_ip=source_ip)
+        things = Things(system, await equipment.load(conn, system))
+        for n in after.nodes:
+            if n.kind == "equipment":
+                n.name = None
     written = await conn.execute(
         text("""
         INSERT INTO topology (system_id, drawing, version, saved_by) VALUES (:s, CAST(:d AS jsonb), 1, :by)
@@ -372,7 +398,7 @@ async def save(
     )
     if written.rowcount != 1:  # two first saves at the same moment
         raise TopologyChanged
-    was, now = changes(before, after, things)
+    was, now = changes(before, after, things, then)
     await audit.record(
         conn,
         "topology_saved",

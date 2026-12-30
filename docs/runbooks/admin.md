@@ -133,8 +133,10 @@ A system nobody has drawn yet starts empty, with everything it has in the list o
   area's name to move the area with everything in it, and its corner to resize it. *Undo* or Ctrl+Z takes back one step at a time.
 - **Nothing is kept before *Save*.** If another Admin saved meanwhile, SIMOLA says who and when, and asks which drawing to
   keep.
-- Click a thing for its name in the drawing, its address, its picture and its connections. *Add a second end* puts the
-  same equipment in two places, such as both ends of a radio link.
+- Click a thing for its name, its address, its picture and its connections. **Equipment has one name:** change it here or in
+  *Registry and metadata*, and it changes in both; from here once the diagram is saved. Its code, parts and history stay.
+- *Add a second end* draws the same equipment in two places, under one name. Two devices, such as the two ends of a radio
+  link, are better recorded as two: each then has its own name, parts and serial number.
 - **Take out of the diagram** deletes nothing: equipment goes back to the list on the left.
 - Things from *Only for drawing* have a dashed border. *Record as equipment* makes one a real item of the list.
 - **A dot means that SIMOLA reads its data.** No dot means not monitored, not that all is well.

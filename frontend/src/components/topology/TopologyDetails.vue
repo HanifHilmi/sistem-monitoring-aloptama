@@ -63,10 +63,6 @@ watch(heading, (h) => h?.focus({ preventScroll: true }))
         <dt class="text-ink-3">{{ t('topology.address') }}</dt>
         <dd class="num break-all" data-testid="topology-address">{{ node.address }}</dd>
       </template>
-      <template v-if="e && e.name !== node.name">
-        <dt class="text-ink-3">{{ t('topology.equipment') }}</dt>
-        <dd>{{ e.name }}</dd>
-      </template>
       <template v-if="e">
         <dt class="text-ink-3">{{ t('equipment.place') }}</dt>
         <dd>{{ place }}</dd>

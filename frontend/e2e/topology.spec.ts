@@ -130,7 +130,7 @@ test.describe('Arranging a topology', () => {
 
     // from the tray into the drawing, and connected with a power line
     const chip = page.getByTestId('topology-chip').filter({ hasText: 'UPS' })
-    const client = await middle(node(page, 'Client'))
+    const client = await middle(node(page, 'Computer 1'))
     await drag(page, chip, { x: client.x - 120, y: client.y - 60 })
     await expect(node(page, 'UPS')).toBeVisible()
     await expect(chip).toHaveCount(0)
@@ -233,6 +233,50 @@ test.describe('Arranging a topology', () => {
     await expect(node(page, 'Hub tower')).toContainText('192.0.2.5')
   })
 
+  test('equipment has one name, in the topology and in the registry', async ({ page, t }) => {
+    await open(page, t, 'andi')
+    await page.getByRole('button', { name: t('topology.arrange') }).click()
+    const save = page.getByTestId('topology-bar').getByRole('button', { name: t('records.save') })
+    const name = popup(page).getByLabel(t('equipment.name'), { exact: true })
+
+    // from here to there: the box is renamed, and the registry with it
+    await node(page, 'Server 1').press('Enter')
+    await expect(name).toHaveValue('Server 1')
+    await expect(popup(page).getByTestId('topology-one-name')).toHaveText(t('topology.nameShared'))
+    await name.fill('')
+    await expect(popup(page).getByRole('alert')).toHaveText(t('records.error.name_required'))
+    await name.fill('Main server')
+    await name.blur()
+    await expect(node(page, 'Main server')).toBeVisible()
+    // drawn in two places, it is still one piece of equipment
+    await expect(node(page, 'Radio link')).toHaveCount(2)
+    await node(page, 'Radio link').first().press('Enter')
+    await expect(popup(page).getByTestId('topology-one-name')).toContainText('2')
+    await name.fill('Radio 9')
+    await name.blur()
+    await expect(node(page, 'Radio 9')).toHaveCount(2)
+    await save.click()
+    await expect(page.getByText(t('topology.saved'))).toBeVisible()
+    await page.goto('/admin/components?list=equipment')
+    const rows = page.getByTestId('equipment-row')
+    await expect(rows.filter({ hasText: 'SERVER-1' })).toContainText('Main server')
+    await expect(rows.filter({ hasText: 'RADIO' })).toContainText('Radio 9')
+
+    // and back: renamed in the registry, the box has the new name
+    await page.goto(`${BOARD}/equipment/SERVER-1`)
+    await page
+      .getByRole('region', { name: t('equipment.details') })
+      .getByRole('button', { name: t('flags.edit') })
+      .click()
+    const form = page.getByTestId('equipment-form')
+    await form.getByLabel(t('equipment.name'), { exact: true }).fill('Server A')
+    await form.getByRole('button', { name: t('records.save') }).click()
+    await expect(form).toHaveCount(0)
+    await page.goto(PAGE)
+    await expect(node(page, 'Server A')).toBeVisible()
+    await expect(node(page, 'Main server')).toHaveCount(0)
+  })
+
   test('nothing is lost: another Admin was faster, or the changes are thrown away', async ({ page, t }) => {
     await open(page, t, 'andi')
     await page.getByRole('button', { name: t('topology.arrange') }).click()
@@ -248,10 +292,10 @@ test.describe('Arranging a topology', () => {
     await expect(node(page, 'Hub')).toHaveCount(0)
 
     await page.getByRole('button', { name: t('topology.arrange') }).click()
-    await node(page, 'Client').press('Delete')
+    await node(page, 'Computer 1').press('Delete')
     await bar.getByRole('button', { name: t('flags.form.cancel') }).click()
     await bar.getByRole('button', { name: t('topology.throwYes') }).click()
-    await expect(node(page, 'Client')).toBeVisible()
+    await expect(node(page, 'Computer 1')).toBeVisible()
   })
 
   test('a first drawing is saved for everybody, with something recorded as equipment on the way', async ({
