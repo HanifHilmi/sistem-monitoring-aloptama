@@ -208,8 +208,8 @@ async def test_another_application_reads_whether_aftn_sends(engine: AsyncEngine)
         "state": "sending",
         "since": None,
         "last_sent_at": datetime(2026, 11, 2, 1, 28, tzinfo=UTC),
-        # CDP2's own six reports aren't checked: AFTN goes out from CDP1 only
-        "last_24h": {"sent": 102, "waiting": 0, "not_sent": 0, "unknown": 0, "not_checked": 6},
+        # CDP2's own five reports since 03:00 aren't checked: AFTN goes out from CDP1 only
+        "last_24h": {"sent": 102, "waiting": 0, "not_sent": 0, "unknown": 0, "not_checked": 5},
     }
     assert (silent["state"], silent["since"]) == ("unknown", None)
 
