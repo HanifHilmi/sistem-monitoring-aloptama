@@ -650,7 +650,7 @@
     },
     "empty": {
       "title": "No keys yet.",
-      "text": "Other applications need a key to read component data and the latest reports."
+      "text": "Other applications need a key to read component data or the reports."
     },
     "lastUsed": "Last used",
     "never": "Never",
@@ -669,10 +669,10 @@
         "wayNote": "not over the internet"
       },
       "reports": {
-        "title": "Latest reports",
-        "short": "latest reports",
-        "flow": "METAR, MET REPORT, TAF",
-        "text": "The latest METAR, MET REPORT and TAF of AWOS CAT.III and AWOS CAT.I. Not the daily archive or the search.",
+        "title": "Reports and AFTN status",
+        "short": "reports and AFTN status",
+        "flow": "METAR, MET REPORT, TAF, AFTN status",
+        "text": "METAR, MET REPORT and TAF of AWOS CAT.III and AWOS CAT.I: the latest, a whole day, and a search over up to 31 days. Also whether each report was sent over AFTN, and whether the AFTN connection is sending. Not the list of AFTN messages.",
         "from": "Through SIMOLA's public address.",
         "way": "SIMOLA's public address",
         "wayNote": "over the internet"

@@ -115,15 +115,22 @@ def require_key(scope: keys.Scope) -> Callable[[Request], Awaitable[None]]:
     return dependency
 
 
-async def require_latest_reports(request: Request) -> None:
-    """The latest AWOS reports: signed-in users, applications with a key for them (FR-INT-001), and for now the
-    addresses of `reports_open_to` (D:RPT). Who sends a SIMOLA key is judged by the key alone, so a wrong one is
-    noticed even at an open address."""
+async def require_reports(request: Request) -> None:
+    """The AWOS reports and their AFTN status: signed-in users, and applications with a key for them (FR-INT-006).
+    Who sends a SIMOLA key is judged by the key alone."""
     secret = keys.bearer(request.headers.get("authorization"))
     if secret is not None:
         await _check_key(secret, "reports")
-    elif not _open_address(request, get_settings().reports_open_to):
+    else:
         await require_viewer(request)
+
+
+async def require_latest_reports(request: Request) -> None:
+    """The latest ones also, for now, for the addresses of `reports_open_to` (D:RPT). A wrong key is refused there
+    too, so its owner notices."""
+    keyed = keys.bearer(request.headers.get("authorization")) is not None
+    if keyed or not _open_address(request, get_settings().reports_open_to):
+        await require_reports(request)
 
 
 # Changing one's password must work while it is still the temporary one.

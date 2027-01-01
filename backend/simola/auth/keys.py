@@ -17,7 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from simola.auth.sessions import token_hash
 
-# What a key may read: every component's calibration and records, or the latest AWOS reports
+# What a key may read: every component's calibration and records, or the AWOS reports and whether AFTN sends them
 Scope = Literal["components", "reports"]
 PREFIX = "simola_"
 MAX_LENGTH = 200

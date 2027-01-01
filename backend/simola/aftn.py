@@ -44,12 +44,16 @@ from simola.core.timeutil import day_start
 from simola.registry import Cdp, System
 
 State = Literal["sent", "waiting", "not_sent", "unknown", "not_checked"]
+Link = Literal["sending", "stopped", "unknown"]
 STATES: tuple[State, ...] = ("sent", "waiting", "not_sent", "unknown", "not_checked")
 CHECKED: tuple[State, ...] = ("sent", "waiting", "not_sent", "unknown")
 WAIT = timedelta(minutes=10)  # D2: "not sent" after this; the longest delay seen is 2 minutes
 BEFORE = timedelta(minutes=5)  # D3: a message may carry a filing time a little before the report was logged
 AFTER = timedelta(minutes=30)
 STOPPED_AFTER = 2  # D4: this many issued reports in a row not sent, and nothing sent since, is critical
+SILENT = timedelta(
+    hours=2
+)  # reports go out every half hour: after this without any there is nothing to go by
 STOPPED_LOOKBACK = timedelta(days=7)  # how far back the start of such a run is looked for
 MAX_TEXT = 4000
 _LOCK_KEY = 7_316_652_300  # + CDP id: one writer of a CDP's AFTN messages at a time
@@ -552,6 +556,41 @@ async def stopped(
     if _run_fills(reports):
         reports, w = await decided(conn, system, now - STOPPED_LOOKBACK, now)
     return stopped_since(reports, w)
+
+
+async def link(
+    conn: AsyncConnection, system: System, now: datetime, reports: list[tuple[Any, Status]], w: Window
+) -> tuple[Link, datetime | None, datetime | None]:
+    """Whether AFTN sends, since when it stopped, and when the last message went out (FR-NET-004, FR-INT-006). With no
+    message for ``SILENT`` and no run of reports not sent, e.g. while CDP1's log can't be read, it is unknown."""
+    last = (
+        await conn.execute(
+            sql(
+                "SELECT max(filed_at) FROM aftn_message WHERE system_id = :s AND cdp_id = :c AND filed_at <= :n"
+            ),
+            {"s": system.id, "c": w.sender.id, "n": now + BEFORE},
+        )
+    ).scalar_one()
+    since = await stopped(conn, system, now, reports, w)
+    if since is not None:
+        return "stopped", since, last
+    return "unknown" if last is None or now - last > SILENT else "sending", None, last
+
+
+async def link_status(conn: AsyncConnection, system: System, now: datetime) -> dict[str, Any]:
+    """FR-INT-006: the AFTN connection as it is now and the reports of the last 24 hours, without any message."""
+    reports, w = await decided(conn, system, now - timedelta(days=1), now)
+    state, since, last = await link(conn, system, now, reports, w)
+    return {
+        "generated_at": now,
+        "system": system.code,
+        "sender": w.sender.code,
+        "state": state,
+        "since": since,
+        "last_sent_at": last,
+        "checked_at": max((at for (cdp, _), at in w.files.items() if cdp == w.sender.id), default=None),
+        "last_24h": counts(s.state for _, s in reports),
+    }
 
 
 def longest_run(states: Sequence[tuple[datetime, State]]) -> dict[str, Any] | None:

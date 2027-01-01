@@ -68,6 +68,13 @@ CALIBRATION_KEYS = {"due_soon_days", "next_due", "validated_on", "certificate", 
 WRITE_METHODS = ("POST", "PUT", "PATCH", "DELETE")
 # The one route SIMOLA_REPORTS_OPEN_TO opens to an address, until that application has its own key.
 LATEST_REPORTS = "/api/v1/systems/{code}/reports/latest"
+# What an application's key for the reports opens through the public address (FR-INT-006): a wrong key never does.
+REPORT_KEY_ROUTES = (
+    LATEST_REPORTS,
+    "/api/v1/systems/{code}/reports",
+    "/api/v1/systems/{code}/reports/search",
+    "/api/v1/systems/{code}/aftn/status",
+)
 # Fills in {day} in an address: any day will do, nothing may be answered before the sign-in.
 A_DAY = "2026-12-30"
 # Viewer and Admin. Alarm messages can name the station's equipment and network: never for the public (OPEN-13).
@@ -82,6 +89,7 @@ INTERNAL_ROUTES = (
     "/api/v1/systems/{code}/reports",
     "/api/v1/systems/{code}/reports/search",
     "/api/v1/systems/{code}/aftn",
+    "/api/v1/systems/{code}/aftn/status",
     # The station's network lines (FR-NET-004)
     "/api/v1/network",
     "/api/v1/network/problems",
@@ -504,9 +512,10 @@ def check_keys(base: str) -> None:
             report(
                 status == 404 or by_access(status, h), "keys", f"GET {path} {shown} -> {status} (not served here)"
             )
-    path = LATEST_REPORTS.replace("{code}", "WIDN-CAT3")
-    status, h, _ = http("GET", base + path, wrong)
-    report(status == 401 or by_access(status, h), "keys", f"GET {path} with a wrong key -> {status}")
+    for path in REPORT_KEY_ROUTES:
+        path = path.replace("{code}", "WIDN-CAT3")
+        status, h, _ = http("GET", f"{base}{path}?day={day}&from={day}&to={day}", wrong)
+        report(status == 401 or by_access(status, h), "keys", f"GET {path} with a wrong key -> {status}")
 
 
 def check_leaks(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None:

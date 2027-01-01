@@ -41,9 +41,6 @@ MAX_EVENTS = 100
 PROBLEM_AFTER = {"lan": 3, "intranet": 2, "wlan": 5}
 SEVERITY = {"lan": "critical", "intranet": "critical", "wlan": "major"}
 AFTN_ALARM = "AFTNSocketFailedPortConnectionWarning"
-AFTN_SILENT = timedelta(
-    hours=2
-)  # reports go out every half hour: after this without any there is nothing to go by
 
 Period = Literal["24h", "7d", "30d"]
 
@@ -267,19 +264,7 @@ async def _aftn(
             slots[i][s.state] += 1
         if s.state == "not_sent":
             missed.append({"at": r.logged_at, "type": r.type})
-    last = (
-        await conn.execute(
-            sql(
-                "SELECT max(filed_at) FROM aftn_message WHERE system_id = :s AND cdp_id = :c AND filed_at <= :n"
-            ),
-            {"s": system.id, "c": w.sender.id, "n": now + aftn.BEFORE},
-        )
-    ).scalar_one()
-    stopped = await aftn.stopped(conn, system, now, decided, w)
-    if stopped is not None:
-        state = "stopped"
-    else:
-        state = "unknown" if last is None or now - last > AFTN_SILENT else "sending"
+    state, stopped, last = await aftn.link(conn, system, now, decided, w)
     open_alarms = await alarms.current(conn, system, now)
     alarm = next(
         (a for a in (*open_alarms["active"], *open_alarms["not_cleared"]) if a["name"] == AFTN_ALARM), None

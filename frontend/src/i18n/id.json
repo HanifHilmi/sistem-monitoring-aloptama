@@ -650,7 +650,7 @@
     },
     "empty": {
       "title": "Belum ada kunci.",
-      "text": "Aplikasi lain butuh kunci untuk membaca data komponen dan laporan terbaru."
+      "text": "Aplikasi lain butuh kunci untuk membaca data komponen atau laporan."
     },
     "lastUsed": "Terakhir dipakai",
     "never": "Belum pernah",
@@ -669,10 +669,10 @@
         "wayNote": "tidak lewat internet"
       },
       "reports": {
-        "title": "Laporan terbaru",
-        "short": "laporan terbaru",
-        "flow": "METAR, MET REPORT, TAF",
-        "text": "METAR, MET REPORT dan TAF terbaru dari AWOS CAT.III dan AWOS CAT.I. Tidak termasuk arsip harian dan pencarian.",
+        "title": "Laporan dan status AFTN",
+        "short": "laporan dan status AFTN",
+        "flow": "METAR, MET REPORT, TAF, status AFTN",
+        "text": "METAR, MET REPORT dan TAF dari AWOS CAT.III dan AWOS CAT.I: yang terbaru, satu hari penuh, dan pencarian sampai 31 hari. Juga apakah tiap laporan terkirim ke AFTN, dan apakah sambungan AFTN sedang mengirim. Tidak termasuk daftar pesan AFTN.",
         "from": "Lewat alamat publik SIMOLA.",
         "way": "Alamat publik SIMOLA",
         "wayNote": "lewat internet"

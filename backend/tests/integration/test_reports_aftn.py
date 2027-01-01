@@ -193,6 +193,27 @@ async def test_the_network_page_follows_the_messages(engine: AsyncEngine) -> Non
     assert (late["state"], late["next"]) == ("unknown", None)
 
 
+async def test_another_application_reads_whether_aftn_sends(engine: AsyncEngine) -> None:
+    """FR-INT-006: as the network page says it, with the counts of the 24 hours and no message in the answer."""
+    system = await _system(engine)
+    async with engine.connect() as conn:
+        now = await aftn.link_status(conn, system, NOW)
+        silent = await aftn.link_status(conn, system, NOW + timedelta(minutes=30))
+    checked = now.pop("checked_at")
+    assert checked is not None and checked.tzinfo is not None
+    assert now == {
+        "generated_at": NOW,
+        "system": "WIDN-CAT3",
+        "sender": "CDP1",
+        "state": "sending",
+        "since": None,
+        "last_sent_at": datetime(2026, 11, 2, 1, 28, tzinfo=UTC),
+        # CDP2's own six reports aren't checked: AFTN goes out from CDP1 only
+        "last_24h": {"sent": 102, "waiting": 0, "not_sent": 0, "unknown": 0, "not_checked": 6},
+    }
+    assert (silent["state"], silent["since"]) == ("unknown", None)
+
+
 async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
     """D4 and D9 on a made-up 3 November: CDP2 sent a METAR at 08:00 (a fault), then CDP1 issued two METARs at 10:00
     and 10:30 and its AFTN log stayed empty."""
@@ -230,6 +251,10 @@ async def test_the_problems_panel_and_the_month(engine: AsyncEngine) -> None:
     assert [(e["from"], e["to"], e["reports"]) for e in page["events"] if e["kind"] == "aftn"] == [
         (made_up[0].logged_at, None, 2)
     ]
+    async with engine.connect() as conn:  # and so does what an application reads of AFTN (FR-INT-006)
+        status = await aftn.link_status(conn, system, now)
+    assert (status["state"], status["since"]) == ("stopped", made_up[0].logged_at)
+    assert (status["last_24h"]["sent"], status["last_24h"]["not_sent"]) == (0, 2)
     async with engine.connect() as conn:  # and so does what LOGTEK reads (FR-INT-005)
         systems = await load_systems(conn)
         days = await netfigures.figures_between(

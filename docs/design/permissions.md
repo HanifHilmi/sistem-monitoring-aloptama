@@ -25,8 +25,9 @@ check fails if a public answer holds more.
 
 METAR, MET REPORT and TAF are for signed-in users since PRD v2.17 (D:RPT, 2026-12-23). *reports/latest* also answers
 the internet addresses in `SIMOLA_REPORTS_OPEN_TO`, without the AFTN status: applications that read the reports before
-v2.17 and have no key of their own yet. Since v2.18 a key for the latest reports opens it too, also without the AFTN
-status; a request with a SIMOLA key is judged by the key alone. Only Cloudflare's own header names the caller; empty, nobody is let in.
+v2.17 and have no key of their own yet. Since v2.18 a key for the reports opens it too, and since v2.39 (D:RPTAPP,
+2027-01-01) also a day, the search, the AFTN status of each report and *aftn/status* (FR-INT-006), but not a day's
+AFTN messages. A request with a SIMOLA key is judged by the key alone. Only Cloudflare's own header names the caller; empty, nobody is let in.
 
 The station's networks (FR-NET, PRD v2.27) are for signed-in users: their weak spots are not for the public. Their items
 in the Problems panel come from *network/problems*, never from a system's public *problems*. No answer, at any role,
@@ -67,6 +68,7 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/reports` | Viewer |
 |  | `GET /api/v1/systems/{code}/reports/search` | Viewer |
 |  | `GET /api/v1/systems/{code}/aftn` | Viewer |
+|  | `GET /api/v1/systems/{code}/aftn/status` | Viewer |
 | View the station's networks: internet, intranet and AFTN | `GET /api/v1/network` | Viewer |
 |  | `GET /api/v1/network/problems` | Viewer |
 | View pictures of the systems' own web pages, and download them | `GET /api/v1/systems/{code}/pictures` | Viewer |

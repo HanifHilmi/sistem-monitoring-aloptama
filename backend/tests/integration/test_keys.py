@@ -22,6 +22,7 @@ KEYS = "/api/v1/admin/keys"
 LAIK = "/api/integration/v1/laik"
 EVENTS = "/api/integration/v1/events"
 LATEST = "/api/v1/systems/WIDN-CAT3/reports/latest"
+AFTN = "/api/v1/systems/WIDN-CAT3/aftn"
 
 
 def _auth(secret: str) -> dict[str, dict[str, str]]:
@@ -91,8 +92,9 @@ async def test_a_key_is_shown_once_reads_one_thing_and_stops_at_once(
         assert (await admin.get(KEYS)).json()["keys"][0]["last_used_at"] is None
         assert (await app.get(f"{LAIK}?on={_today()}", **_auth(secret))).status_code == 200
         # one key, one thing: neither the reports, nor anything a person signs in for
-        r = await app.get(LATEST, **_auth(secret))
-        assert (r.status_code, r.json()["code"]) == (403, "key_not_allowed")
+        for path in (LATEST, f"{LATEST.removesuffix('/latest')}?day={_today()}", f"{AFTN}/status"):
+            r = await app.get(path, **_auth(secret))
+            assert (r.status_code, r.json()["code"]) == (403, "key_not_allowed"), path
         for path in (
             "/api/v1/admin/users",
             "/api/v1/internal/health",
@@ -125,9 +127,10 @@ async def test_a_key_is_shown_once_reads_one_thing_and_stops_at_once(
     await admin.send("POST", f"{KEYS}/{second['id']}/revoke")
 
 
-async def test_a_reports_key_reads_the_latest_reports_only(
+async def test_a_reports_key_reads_the_reports_and_whether_aftn_sends(
     admin: Browser, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """FR-INT-006: the same answers a signed-in user gets, but not a day's AFTN messages nor anything else."""
     monkeypatch.setattr(get_settings(), "reports_open_to", "203.0.113.9")
     assert (await admin.get(KEYS)).json()["open_access"] is True
     key, secret = await _make(admin, "Reports app", "reports")
@@ -135,15 +138,38 @@ async def test_a_reports_key_reads_the_latest_reports_only(
         assert (await app.get(LATEST)).status_code == 401
         r = await app.get(LATEST, **_auth(secret))
         assert r.status_code == 200 and set(r.json()) >= {"metar", "metreport", "taf"}
-        assert "aftn" not in r.text  # [D:AFTN-D5]
+        assert all("state" in e["aftn"] for t in ("metar", "metreport", "taf") for e in r.json()[t])
         assert (await app.get(f"{LAIK}?on={_today()}", **_auth(secret))).status_code == 403
+        reports = LATEST.removesuffix("/latest")
+        for path in (
+            LATEST,
+            f"{reports}?day=2026-11-01&type=metreport",
+            f"{reports}/search?from=2026-11-01&to=2026-11-01&type=metar&q=WIDN&limit=3",
+        ):
+            assert (await app.get(path)).status_code == 401, path
+            assert (await app.get(path, **_auth(secret + "x"))).json()["code"] == "invalid_key", path
+            mine = await app.get(path, **_auth(secret))
+            assert mine.status_code == 200 and mine.json() == (await admin.get(path)).json(), path
         assert (await app.get(LATEST.replace("WIDN-CAT3", "WIDB-CAT1"), **_auth(secret))).status_code == 200
-        archive = f"/api/v1/systems/WIDN-CAT3/reports?day={_today()}"
-        assert (await app.get(archive, **_auth(secret))).status_code == 401
+
+        status = (await app.get(f"{AFTN}/status", **_auth(secret))).json()
+        assert set(status) == {
+            *("generated_at", "system", "sender", "state", "since", "last_sent_at", "checked_at", "last_24h")
+        }
+        assert set(status["last_24h"]) == {"sent", "waiting", "not_sent", "unknown", "not_checked"}
+        assert (await app.get(f"{AFTN}/status")).status_code == 401
+        # WIDB doesn't use AFTN (D:WIDB-T2)
+        none = await app.get(f"{AFTN}/status".replace("WIDN-CAT3", "WIDB-CAT1"), **_auth(secret))
+        assert (none.status_code, none.json()["code"]) == (404, "no_aftn")
+        for path in (f"{AFTN}?day=2026-11-01", "/api/v1/network", "/api/v1/systems/WIDN-CAT3/alarms/active"):
+            assert (await app.get(path, **_auth(secret))).status_code == 401, path
     # at an open address a wrong key is still refused, so its owner notices; another application's header is not a key
     async with Browser("203.0.113.9") as app:
         assert (await app.get(LATEST, **_auth(secret + "x"))).json()["code"] == "invalid_key"
-        assert (await app.get(LATEST, headers={"authorization": "Bearer abc"})).status_code == 200
+        unkeyed = await app.get(LATEST, headers={"authorization": "Bearer abc"})
+        assert unkeyed.status_code == 200 and '"aftn"' not in unkeyed.text
+        for path in (f"{LATEST.removesuffix('/latest')}?day=2026-11-01", f"{AFTN}/status"):
+            assert (await app.get(path)).status_code == 401, path  # the address opens the latest ones only
     await admin.send("POST", f"{KEYS}/{key['id']}/revoke")
     monkeypatch.setattr(get_settings(), "reports_open_to", "")
     assert (await admin.get(KEYS)).json()["open_access"] is False
