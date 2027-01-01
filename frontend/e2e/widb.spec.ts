@@ -56,6 +56,37 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await expect(tones.first()).not.toHaveAttribute('data-tone', 'bad')
   })
 
+  test('each system’s menu starts with its own brief, wherever you are', async ({ page, t, isMobile }) => {
+    await page.addInitScript(offline)
+    const server = t('aws.server')
+    for (const where of [WIDB, '/']) {
+      await page.goto(where)
+      if (isMobile) {
+        await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
+        const briefs = page.locator('#mobile-nav').getByTestId('system-status')
+        await expect(briefs).toHaveCount(3)
+        await expect(briefs.nth(0)).toContainText(/CDP1.*CDP2.*\/21/s)
+        await expect(briefs.nth(1)).toContainText(/CDP1.*\/6/s)
+        await expect(briefs.nth(1).getByTestId('cdp-no-connection')).toBeVisible()
+        await expect(briefs.nth(2)).toContainText(server)
+        continue
+      }
+      const menus = page.getByTestId('system-menu')
+      const brief = page.getByRole('menu').getByTestId('system-status')
+      await menus.nth(0).getByRole('button').click()
+      await expect(brief).toContainText(/CDP1.*CDP2.*\/21/s) // WIDN's, not the system on screen's
+      await expect(brief.getByTestId('cdp-no-connection')).toHaveCount(0)
+      await page.keyboard.press('Escape')
+      await menus.nth(1).getByRole('button').click()
+      await expect(brief).toContainText(/CDP1.*\/6/s)
+      await expect(brief.getByTestId('cdp-no-connection')).toBeVisible()
+      await page.keyboard.press('Escape')
+      await menus.nth(2).getByRole('button').click()
+      await expect(brief).toContainText(server)
+      await page.keyboard.press('Escape')
+    }
+  })
+
   test('moving between the systems through the menus shows the system you chose', async ({
     page,
     t,

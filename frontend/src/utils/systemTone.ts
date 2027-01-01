@@ -15,3 +15,9 @@ export function systemTone(status: StatusResponse): SystemTone {
   const total = status.sites.reduce((n, s) => n + s.components.length, 0)
   return valid < total ? 'warn' : 'ok'
 }
+
+/** A system's components with valid data now, and all of them. */
+export function componentCount(status: StatusResponse | null): { valid: number; total: number } {
+  const all = (status?.sites ?? []).flatMap((s) => s.components)
+  return { valid: all.filter((c) => c.status === 'valid').length, total: all.length }
+}

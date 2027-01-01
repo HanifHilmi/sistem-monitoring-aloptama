@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api } from '@/api/client'
 import type { Problem, StatusResponse } from '@/api/types'
 import { SEVERITY_ORDER } from '@/utils/problems'
-import { systemTone, type SystemTone } from '@/utils/systemTone'
+import { componentCount, systemTone, type SystemTone } from '@/utils/systemTone'
 import { useAuthStore } from './auth'
 
 export const DEFAULT_SYSTEM = 'WIDN-CAT3'
@@ -18,6 +18,7 @@ export const useLiveStore = defineStore('live', () => {
   // Every other system's status too, so each system's menu shows its own state wherever you are.
   const codes = ref<string[]>([])
   const others = ref<Record<string, StatusResponse>>({})
+  const unread = ref<string[]>([]) // the others whose last read failed
   // Whether `problems` already holds the system on screen's list (not yet, just after moving to another system).
   const problemsReady = ref(false)
   const problemsOf: Record<string, Problem[]> = {}
@@ -68,6 +69,7 @@ export const useLiveStore = defineStore('live', () => {
     const got = await elsewhere
     if (run !== runs) return
     others.value = Object.fromEntries(rest.flatMap((c, i) => (got[i] ? [[c, got[i] as StatusResponse]] : [])))
+    unread.value = rest.filter((_c, i) => !got[i])
   }
 
   async function refreshNetwork() {
@@ -86,21 +88,22 @@ export const useLiveStore = defineStore('live', () => {
       (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity),
     ),
   )
-  const componentsValid = computed(() =>
-    (status.value?.sites ?? []).reduce(
-      (n, s) => n + s.components.filter((c) => c.status === 'valid').length,
-      0,
-    ),
-  )
-  const componentsTotal = computed(() =>
-    (status.value?.sites ?? []).reduce((n, s) => n + s.components.length, 0),
-  )
+  const componentsValid = computed(() => componentCount(status.value).valid)
+  const componentsTotal = computed(() => componentCount(status.value).total)
   const worst = computed(() => allProblems.value[0]?.severity ?? null)
   /** One colour for the system's menu button: a CDP not producing data, some components not valid, or all well. */
   const tone = computed<SystemTone | null>(() => {
     if (error.value) return 'bad'
     return status.value ? systemTone(status.value) : null
   })
+  /** Any system's own status, for the brief in its menu: the one on screen's, or the one read for its menu. */
+  function statusFor(code: string): StatusResponse | null {
+    return code === systemCode.value ? status.value : (others.value[code] ?? null)
+  }
+  /** Whether the last read of a system's status failed. */
+  function failedFor(code: string): boolean {
+    return code === systemCode.value ? error.value : unread.value.includes(code)
+  }
   /** Any system's colour: the one on screen from its live status, the others from theirs. */
   function toneFor(code: string): SystemTone | null {
     if (code === systemCode.value) return tone.value
@@ -130,6 +133,8 @@ export const useLiveStore = defineStore('live', () => {
     worst,
     tone,
     toneFor,
+    statusFor,
+    failedFor,
     setSystems,
     componentStatus,
   }

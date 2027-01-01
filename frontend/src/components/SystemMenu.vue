@@ -24,10 +24,10 @@ const props = defineProps<{
 const { t } = useI18n()
 const live = useLiveStore()
 const open = ref(false)
-const mine = computed(() => !props.soon && live.systemCode === props.code)
 const TONE = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad' } as const
-// every system's own live state, wherever you are (not only the system on screen)
+// every system's own live state, wherever you are (not only the system on screen): the colour here, the brief inside
 const tone = computed(() => (props.soon ? null : live.toneFor(props.code)))
+const known = computed(() => live.statusFor(props.code) !== null || live.failedFor(props.code))
 </script>
 
 <template>
@@ -76,8 +76,8 @@ const tone = computed(() => (props.soon ? null : live.toneFor(props.code)))
         <p class="mt-1.5 text-xs text-ink-3">{{ t('nav.comingSoonNote', { system: label }) }}</p>
       </template>
       <template v-else>
-        <div v-if="mine" class="border-b border-line px-3 pb-2.5 pt-2">
-          <SystemStatus />
+        <div v-if="known" class="border-b border-line px-3 pb-2.5 pt-2">
+          <SystemStatus :code="code" />
         </div>
         <RouterLink
           v-for="i in items"

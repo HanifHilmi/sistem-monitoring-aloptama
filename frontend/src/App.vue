@@ -202,7 +202,7 @@ const upcoming = computed(() =>
         }}</RouterLink>
         <div v-for="m in menus" :key="m.code" class="border-t border-line py-1">
           <p class="eyebrow pb-1 pt-2">{{ m.label }}</p>
-          <div v-if="live.systemCode === m.code" class="pb-1.5 pl-3"><SystemStatus /></div>
+          <div class="pb-1.5 pl-3 empty:hidden"><SystemStatus :code="m.code" /></div>
           <RouterLink
             v-for="i in m.items"
             :key="i.to"

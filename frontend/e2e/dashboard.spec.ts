@@ -101,7 +101,8 @@ test.describe('Dashboard and system menu', () => {
     if (isMobile) {
       await page.getByRole('button', { name: t('nav.menu'), exact: true }).click()
       const nav = page.locator('#mobile-nav')
-      await expect(nav.getByTestId('system-status')).toContainText('CDP1')
+      await expect(nav.getByTestId('system-status')).toHaveCount(3) // each system's own brief
+      await expect(nav.getByTestId('system-status').first()).toContainText('CDP1')
       await expect(nav.getByTestId('system-soon')).toHaveCount(1) // WIDB and AWS Digi are in SIMOLA now
       await expect(nav.getByTestId('system-soon').first()).toContainText(t('nav.comingSoon'))
       return

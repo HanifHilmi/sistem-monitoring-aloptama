@@ -4,6 +4,7 @@ import type { ProblemsResponse, StatusResponse } from '@/api/types'
 
 // Each answer waits until the test lets it through, so answers can arrive in any order.
 const pending: { url: string; resolve: () => void }[] = []
+const failing = new Set<string>() // systems whose status can't be read
 const statusOf = (code: string) =>
   ({ last_data_minute: code, cdps: [], sites: [] }) as unknown as StatusResponse
 const problemsOf = (code: string) =>
@@ -13,7 +14,11 @@ function answer<T>(url: string, value: T): Promise<T> {
 }
 vi.mock('@/api/client', () => ({
   api: {
-    status: (code: string) => answer(`status ${code}`, statusOf(code)),
+    status: (code: string) =>
+      answer(`status ${code}`, statusOf(code)).then((s) => {
+        if (failing.has(code)) throw new Error('offline')
+        return s
+      }),
     problems: (code: string) => answer(`problems ${code}`, problemsOf(code)),
     networkProblems: () => networkProblems(),
     me: () => Promise.resolve({ username: 'siti', role: 'viewer' }),
@@ -65,6 +70,43 @@ describe('the live state when moving between systems', () => {
     live.show('WIDN-CAT3') // back: WIDN's state already read shows at once
     expect(live.status?.last_data_minute).toBe('WIDN-CAT3')
     expect(live.problemsReady).toBe(true)
+  })
+})
+
+describe('the brief in every system’s menu (FR-DSH-003)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    pending.length = 0
+    failing.clear()
+  })
+
+  it('is each system’s own, whichever is on screen', async () => {
+    const live = useLiveStore()
+    live.setSystems(['WIDN-CAT3', 'WIDB-CAT1'])
+    void live.refresh()
+    expect(live.statusFor('WIDB-CAT1')).toBeNull() // nothing read yet: no brief, and no fault either
+    expect(live.failedFor('WIDB-CAT1')).toBe(false)
+    await release('WIDN-CAT3')
+    await release('WIDB-CAT1')
+    expect(live.statusFor('WIDN-CAT3')?.last_data_minute).toBe('WIDN-CAT3')
+    expect(live.statusFor('WIDB-CAT1')?.last_data_minute).toBe('WIDB-CAT1')
+  })
+
+  it('says so when a system’s status can’t be read, for that system only', async () => {
+    failing.add('WIDB-CAT1')
+    const live = useLiveStore()
+    live.setSystems(['WIDN-CAT3', 'WIDB-CAT1'])
+    void live.refresh()
+    await release('WIDN-CAT3')
+    await release('WIDB-CAT1')
+    expect(live.failedFor('WIDB-CAT1')).toBe(true)
+    expect(live.failedFor('WIDN-CAT3')).toBe(false)
+    failing.clear()
+    void live.refresh()
+    await release('WIDN-CAT3')
+    await release('WIDB-CAT1')
+    expect(live.failedFor('WIDB-CAT1')).toBe(false)
+    expect(live.statusFor('WIDB-CAT1')?.last_data_minute).toBe('WIDB-CAT1')
   })
 })
 
