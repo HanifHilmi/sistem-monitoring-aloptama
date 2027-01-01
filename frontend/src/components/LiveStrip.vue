@@ -3,8 +3,9 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useLiveStore } from '@/stores/live'
 
-// The Problems button (FR-DSH-010), always in the top bar. A system's live state sits at the top of its menu
-// (SystemStatus); the wall screen has no menus, so there ("compact") the CDPs and valid components show here too.
+// The Problems button (FR-DSH-010), always in the top bar: every system's problems and the network's, whichever page
+// is open. A system's live state sits at the top of its menu (SystemStatus); the wall screen has no menus, so there
+// ("compact") the CDPs and valid components show here too.
 defineProps<{ compact?: boolean }>()
 const emit = defineEmits<{ problems: [] }>()
 const live = useLiveStore()
@@ -18,6 +19,8 @@ const DOT: Record<string, string> = {
   degraded: 'bg-warn',
   unreachable: 'bg-bad',
 }
+// a system whose problems could not be read: then never "all clear"
+const unread = computed(() => live.error || live.problemsUnread.length > 0)
 const problemTone = computed(() =>
   !live.problemsReady || !live.allProblems.length
     ? 'text-ink-2'
@@ -55,8 +58,12 @@ const problemTone = computed(() =>
     >
       <template v-if="!live.problemsReady">…</template>
       <template v-else>
-        <span aria-hidden="true">{{ live.allProblems.length ? '●' : '✓' }}</span>
-        {{ live.allProblems.length ? t('problems.count', live.allProblems.length) : t('problems.none') }}
+        <span aria-hidden="true">{{ live.allProblems.length ? '●' : unread ? '?' : '✓' }}</span>
+        {{
+          live.allProblems.length
+            ? t('problems.count', live.allProblems.length)
+            : t(unread ? 'problems.notRead' : 'problems.none')
+        }}
       </template>
     </button>
   </div>

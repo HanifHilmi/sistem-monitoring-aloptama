@@ -249,8 +249,14 @@ test.describe('Records and calibration', () => {
       .first()
       .click()
     const panel = page.getByRole('dialog')
-    const words = t('problems.code.calibration_overdue').split('{component}')[1]!.split('{due}')[0]!.trim()
-    await expect(panel.getByText(new RegExp(escape(words))).first()).toBeVisible()
+    // the overdue calibrations of each system in one line, under its name, so a new fault stands out (v2.42)
+    const words = t('problems.code.calibrations_overdue').split('|')[1]!.split('{n}')[1]!.split('{due}')[0]!
+    const lines = panel.getByTestId('problem').filter({ hasText: words.trim() })
+    await expect(lines.getByTestId('problem-system')).toHaveText(['AWOS CAT.III', 'AWOS CAT.I'])
+    const line = lines.nth(1)
+    await expect(line).toContainText(`6${words.trimEnd()}`) // Tambelan's six
+    await line.getByRole('link').click()
+    await expect(page).toHaveURL(/\/systems\/WIDB-CAT1\/sites\//)
   })
 
   test('the change trace is for signed-in users', async ({ page, t, isMobile }) => {

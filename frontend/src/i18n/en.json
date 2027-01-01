@@ -217,6 +217,8 @@
     "open": "Show problems",
     "count": "{n} problem | {n} problems",
     "none": "All clear",
+    "notRead": "Not read",
+    "unread": "Could not be read just now, so problems there may be missing: {systems}",
     "noneLong": "No current problems.",
     "since": "since {time}",
     "severity": {
@@ -236,6 +238,7 @@
       "backup_overdue": "Backup overdue",
       "suspects_pending": "{n} suspect detection waiting for review | {n} suspect detections waiting for review",
       "calibration_overdue": "{site} · {component}: calibration overdue since {due}",
+      "calibrations_overdue": "{n} calibration overdue since {due} | {n} calibrations overdue, the earliest since {due}",
       "alarms_active": "{n} active AWOS alarm | {n} active AWOS alarms",
       "aftn_not_sent": "{n} report not sent over AFTN in the last 24 hours | {n} reports not sent over AFTN in the last 24 hours",
       "aftn_stopped": "Reports aren't being sent over AFTN",

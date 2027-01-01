@@ -39,7 +39,7 @@ function widbRoute(rest: string, q: URLSearchParams, from: number, to: number, n
   }
   if (rest === '/status') return json(widb.status(now))
   if (rest === '/problems')
-    return json({ generated_at: new Date(now).toISOString(), problems: widb.problems(now) })
+    return json({ generated_at: new Date(now).toISOString(), problems: widb.problems(now, signedIn()) })
   if (rest.startsWith('/reports') && !signedIn()) return signInFirst()
   if (rest === '/reports/latest') return json(widb.latestReports(now))
   if (rest === '/reports/search') return json(widb.reportSearch(now, q))

@@ -19,7 +19,11 @@ vi.mock('@/api/client', () => ({
         if (failing.has(code)) throw new Error('offline')
         return s
       }),
-    problems: (code: string) => answer(`problems ${code}`, problemsOf(code)),
+    problems: (code: string) =>
+      answer(`problems ${code}`, problemsOf(code)).then((p) => {
+        if (failing.has(code)) throw new Error('offline')
+        return p
+      }),
     networkProblems: () => networkProblems(),
     me: () => Promise.resolve({ username: 'siti', role: 'viewer' }),
   },
@@ -60,16 +64,66 @@ describe('the live state when moving between systems', () => {
     live.setSystems(['WIDN-CAT3', 'WIDB-CAT1'])
     void live.refresh()
     await release('WIDN-CAT3')
-    expect(live.problemsReady).toBe(true)
+    expect(live.problems).toHaveLength(1)
     live.show('WIDB-CAT1')
-    expect(live.problemsReady).toBe(false) // until WIDB's list arrives
+    expect(live.problemsFor('WIDB-CAT1')).toBeNull() // until WIDB's list arrives
     expect(live.problems).toEqual([])
     expect(live.status?.last_data_minute).not.toBe('WIDN-CAT3')
     await release('WIDB-CAT1')
     expect(live.problemsReady).toBe(true)
     live.show('WIDN-CAT3') // back: WIDN's state already read shows at once
     expect(live.status?.last_data_minute).toBe('WIDN-CAT3')
+    expect(live.problems).toHaveLength(1)
+  })
+})
+
+describe('the problems of every system (FR-DSH-010)', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    pending.length = 0
+    failing.clear()
+  })
+  const listed = (live: ReturnType<typeof useLiveStore>) => live.allProblems.map((p) => p.system)
+
+  it('are all counted, whichever system is on screen, and only once all have been read', async () => {
+    const live = useLiveStore()
+    live.setSystems(['WIDN-CAT3', 'WIDB-CAT1', 'DIGI-AWS'])
+    void live.refresh()
+    await release('WIDN-CAT3')
+    expect(live.problemsReady).toBe(false) // a total without the others would be wrong
+    await release('WIDB-CAT1')
+    await release('DIGI-AWS')
     expect(live.problemsReady).toBe(true)
+    expect(listed(live)).toEqual(['WIDN-CAT3', 'WIDB-CAT1', 'DIGI-AWS'])
+    live.show('WIDB-CAT1')
+    expect(listed(live)).toEqual(['WIDN-CAT3', 'WIDB-CAT1', 'DIGI-AWS']) // the same list, nothing flickers
+    expect(live.problems).toHaveLength(1) // and WIDB's own on its own pages
+  })
+
+  it('a system that can’t be read is named, and what was known of it stays', async () => {
+    const live = useLiveStore()
+    live.setSystems(['WIDN-CAT3', 'WIDB-CAT1'])
+    void live.refresh()
+    await release('WIDN-CAT3')
+    await release('WIDB-CAT1')
+    failing.add('WIDB-CAT1')
+    void live.refresh()
+    await release('WIDN-CAT3')
+    await release('WIDB-CAT1')
+    expect(live.problemsReady).toBe(true)
+    expect(live.problemsUnread).toEqual(['WIDB-CAT1'])
+    expect(listed(live)).toEqual(['WIDN-CAT3', 'WIDB-CAT1'])
+  })
+
+  it('leave nothing behind on signing out', async () => {
+    const live = useLiveStore()
+    live.setSystems(['WIDN-CAT3', 'WIDB-CAT1'])
+    void live.refresh()
+    await release('WIDN-CAT3')
+    await release('WIDB-CAT1')
+    live.forget()
+    expect(live.allProblems).toEqual([])
+    expect(live.problemsReady).toBe(false)
   })
 })
 
@@ -124,7 +178,7 @@ describe('the network lines among the problems (FR-DSH-010)', () => {
     void live.refresh()
     await release('WIDN-CAT3')
     expect(networkProblems).not.toHaveBeenCalled()
-    expect(live.allProblems).toEqual(live.problems)
+    expect(live.allProblems).toEqual(live.problems.map((p) => ({ ...p, system: 'WIDN-CAT3' })))
   })
 
   it('come first when they are the most severe, and are not counted as the system’s own', async () => {

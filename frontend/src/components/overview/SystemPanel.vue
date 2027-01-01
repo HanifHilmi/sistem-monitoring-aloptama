@@ -3,7 +3,7 @@ import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
-import type { ComponentStatus, Problem, StatusResponse, SystemInfo, SystemSummary } from '@/api/types'
+import type { ComponentStatus, SystemInfo, SystemSummary } from '@/api/types'
 import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
 import { useTerms } from '@/composables/useTerms'
@@ -34,15 +34,10 @@ watch(code, async (c) => (info.value = await display.system(c).catch(() => null)
 // an AWS's own words: data and sensor availability, its server (PRD §7.3.1 [D:DIGI-D2])
 const { tt, cdpName } = useTerms(() => info.value ?? props.summary)
 
-// The top bar already keeps its system's status and problems fresh; any other system is read here.
-const isLive = computed(() => live.systemCode === code.value)
-const own = useLoader(() => Promise.all([api.status(code.value), api.problems(code.value)]))
-const status = computed<StatusResponse | null>(() =>
-  isLive.value ? live.status : (own.data.value?.[0] ?? null),
-)
-const problems = computed<Problem[]>(() =>
-  isLive.value ? live.problems : (own.data.value?.[1].problems ?? []),
-)
+// The top bar keeps every system's status and problems fresh, so this panel and the Problems button always agree.
+const status = computed(() => live.statusFor(code.value))
+const known = computed(() => live.problemsFor(code.value) !== null)
+const problems = computed(() => live.problemsFor(code.value) ?? [])
 // The AWOS reports are for signed-in users (D:RPT).
 const seesReports = computed(() => auth.canView)
 const reports = useLoader(() => api.latestReports(code.value))
@@ -56,7 +51,6 @@ const month = useLoader(async () => {
   return { matrix, slaOutages: sla.intervals_total }
 })
 usePolling(() => {
-  if (!isLive.value) void own.load({ silent: true })
   if (seesReports.value) void reports.load({ silent: true })
 }, 60_000)
 usePolling(() => month.load({ silent: !!month.data.value }), 300_000)
@@ -154,11 +148,17 @@ const FLOW_DOT = { producing: 'bg-ok', not_producing: 'bg-bad', unknown: 'bg-ink
         >{{ tt('overview.cdps', { n: info.cdps.length }, info.cdps.length) }} ·
         {{ t('overview.sites', { n: info.sites.length }, info.sites.length) }}</span
       >
-      <span class="rounded-full px-2.5 py-0.5 text-xs font-medium" :class="pill" data-testid="system-state">{{
-        problems.length
-          ? t('overview.problems', { n: problems.length }, problems.length)
-          : `✓ ${t('overview.normal')}`
-      }}</span>
+      <span
+        v-if="known"
+        class="rounded-full px-2.5 py-0.5 text-xs font-medium"
+        :class="pill"
+        data-testid="system-state"
+        >{{
+          problems.length
+            ? t('overview.problems', { n: problems.length }, problems.length)
+            : `✓ ${t('overview.normal')}`
+        }}</span
+      >
       <span
         v-if="marked"
         class="rounded-full bg-flag/12 px-2.5 py-0.5 text-xs font-medium text-flag"

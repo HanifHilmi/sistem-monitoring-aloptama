@@ -8,20 +8,31 @@ import { useAuthStore } from './auth'
 
 export const DEFAULT_SYSTEM = 'WIDN-CAT3'
 
-/** Live status and problems for the app shell (FR-DSH-003/010), refreshed every 30 s. */
+/** A problem and the system it belongs to; the station's network lines belong to none (null). */
+export type ListedProblem = Problem & { system: string | null }
+
+/** Live status and problems of every system for the app shell (FR-DSH-003/010), refreshed every 30 s. */
 export const useLiveStore = defineStore('live', () => {
   const systemCode = ref(DEFAULT_SYSTEM)
   const status = ref<StatusResponse | null>(null)
-  const problems = ref<Problem[]>([])
   const error = ref(false)
   const updatedAt = ref<Date | null>(null)
   // Every other system's status too, so each system's menu shows its own state wherever you are.
   const codes = ref<string[]>([])
   const others = ref<Record<string, StatusResponse>>({})
   const unread = ref<string[]>([]) // the others whose last read failed
-  // Whether `problems` already holds the system on screen's list (not yet, just after moving to another system).
-  const problemsReady = ref(false)
-  const problemsOf: Record<string, Problem[]> = {}
+  // Every system's problems: a fault at one system shows wherever you are, not only on its own pages.
+  const problemsOf = ref<Record<string, Problem[]>>({})
+  const problemsUnread = ref<string[]>([]) // the systems whose last read failed: what was known stays
+  /** The systems read here, in the menu's order; before the registry is known, the one on screen. */
+  const systems = computed(() =>
+    codes.value.includes(systemCode.value) ? codes.value : [systemCode.value, ...codes.value],
+  )
+  const problems = computed(() => problemsFor(systemCode.value) ?? [])
+  /** Whether every system's list has been read, or could not be: only then can the total be shown. */
+  const problemsReady = computed(() =>
+    systems.value.every((c) => c in problemsOf.value || problemsUnread.value.includes(c)),
+  )
   // The station's network lines (FR-DSH-010, FR-NET): signed-in users only, and the same whichever system is on screen.
   const network = ref<Problem[]>([])
   let runs = 0
@@ -32,16 +43,13 @@ export const useLiveStore = defineStore('live', () => {
 
   /**
    * Move the live state to another system (the one on screen). The previous system's status and problems never
-   * stay on screen under the new one: its status already read for its menu shows at once, its problems once read.
+   * stay on screen under the new one: what was already read for its menu and the Problems button shows at once.
    */
   function show(code: string) {
     if (code === systemCode.value) return
     if (status.value) others.value = { ...others.value, [systemCode.value]: status.value }
-    if (problemsReady.value) problemsOf[systemCode.value] = problems.value
     systemCode.value = code
     status.value = others.value[code] ?? null
-    problems.value = problemsOf[code] ?? []
-    problemsReady.value = code in problemsOf
     error.value = false
     void refresh()
   }
@@ -53,23 +61,39 @@ export const useLiveStore = defineStore('live', () => {
     const code = systemCode.value
     const rest = codes.value.filter((c) => c !== code)
     void refreshNetwork()
-    const elsewhere = Promise.all(rest.map((c) => api.status(c).catch(() => null)))
+    const elsewhere = Promise.all(
+      rest.map((c) => Promise.all([api.status(c).catch(() => null), api.problems(c).catch(() => null)])),
+    )
     try {
       const [s, p] = await Promise.all([api.status(code), api.problems(code)])
       if (run !== runs) return
       status.value = s
-      problems.value = p.problems
-      problemsReady.value = true
+      keepProblems(code, p.problems)
       error.value = false
       updatedAt.value = new Date()
     } catch {
       if (run !== runs) return
       error.value = true
+      keepProblems(code, null)
     }
     const got = await elsewhere
     if (run !== runs) return
-    others.value = Object.fromEntries(rest.flatMap((c, i) => (got[i] ? [[c, got[i] as StatusResponse]] : [])))
-    unread.value = rest.filter((_c, i) => !got[i])
+    others.value = Object.fromEntries(rest.flatMap((c, i) => (got[i]![0] ? [[c, got[i]![0]]] : [])))
+    unread.value = rest.filter((_c, i) => !got[i]![0])
+    rest.forEach((c, i) => keepProblems(c, got[i]![1]?.problems ?? null))
+  }
+
+  /** What was read of a system's problems; null when it could not be read, which keeps what was known. */
+  function keepProblems(code: string, list: Problem[] | null) {
+    if (list) problemsOf.value = { ...problemsOf.value, [code]: list }
+    problemsUnread.value = [...problemsUnread.value.filter((c) => c !== code), ...(list ? [] : [code])]
+  }
+
+  /** On signing out: nothing that only signed-in users may see stays, not even while the next read is on its way. */
+  function forget() {
+    problemsOf.value = {}
+    problemsUnread.value = []
+    network.value = []
   }
 
   async function refreshNetwork() {
@@ -82,12 +106,17 @@ export const useLiveStore = defineStore('live', () => {
     if (got) network.value = useAuthStore().canView ? got.problems : []
   }
 
-  /** What the Problems panel lists: the network's and the system's own, the most severe first. */
-  const allProblems = computed(() =>
-    [...network.value, ...problems.value].sort(
-      (a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity),
-    ),
+  /** What the Problems panel lists: the network's and every system's, the most severe first. */
+  const allProblems = computed<ListedProblem[]>(() =>
+    [
+      ...network.value.map((p) => ({ ...p, system: null })),
+      ...systems.value.flatMap((c) => (problemsOf.value[c] ?? []).map((p) => ({ ...p, system: c }))),
+    ].sort((a, b) => SEVERITY_ORDER.indexOf(a.severity) - SEVERITY_ORDER.indexOf(b.severity)),
   )
+  /** One system's problems, or null before they have been read. */
+  function problemsFor(code: string): Problem[] | null {
+    return problemsOf.value[code] ?? null
+  }
   const componentsValid = computed(() => componentCount(status.value).valid)
   const componentsTotal = computed(() => componentCount(status.value).total)
   const worst = computed(() => allProblems.value[0]?.severity ?? null)
@@ -124,6 +153,9 @@ export const useLiveStore = defineStore('live', () => {
     problems,
     allProblems,
     problemsReady,
+    problemsUnread,
+    problemsFor,
+    forget,
     error,
     updatedAt,
     refresh,

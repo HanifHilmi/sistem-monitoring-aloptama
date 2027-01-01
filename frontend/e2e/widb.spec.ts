@@ -44,6 +44,26 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await expectNoPageScroll(page)
   })
 
+  test('no connection: counted and named on every page, the Dashboard too', async ({ page, t }) => {
+    await page.addInitScript(offline)
+    for (const where of ['/', '/systems/WIDN-CAT3', '/systems/DIGI-AWS']) {
+      await page.goto(where)
+      const button = page.getByRole('button', { name: t('problems.open') })
+      await expect(button).toContainText('2') // WIDN's missing field and WIDB's connection
+      await button.click()
+      const first = page.getByRole('dialog').getByTestId('problem').first() // the most severe first
+      await expect(first.getByTestId('problem-system')).toHaveText('AWOS CAT.I')
+      await expect(first).toContainText(t('problems.code.no_connection').replace('{system}', 'WIDB'))
+      await expect(page.getByRole('dialog').getByTestId('problem-system')).toHaveText([
+        'AWOS CAT.I',
+        'AWOS CAT.III',
+      ])
+      await page.keyboard.press('Escape')
+    }
+    await page.goto('/') // the Dashboard's panels and the button agree
+    await expect(page.getByTestId('system-state').nth(1)).toContainText('1')
+  })
+
   test('each system’s menu shows its own state, wherever you are', async ({ page, isMobile }) => {
     test.skip(isMobile, 'the system menus are in the top bar on wider screens')
     await page.addInitScript(offline)

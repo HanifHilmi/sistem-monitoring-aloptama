@@ -50,7 +50,10 @@ usePolling(() => live.refresh(), 30_000)
 // Signing in or out changes what the Problems list holds (AWOS alarms, pending suspects): refresh it at once.
 watch(
   () => auth.role,
-  () => void live.refresh(),
+  (role) => {
+    if (!role) live.forget()
+    void live.refresh()
+  },
 )
 
 const wall = computed(() => route.meta.wall === true)

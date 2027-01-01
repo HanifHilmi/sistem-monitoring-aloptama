@@ -217,6 +217,8 @@
     "open": "Tampilkan masalah",
     "count": "{n} masalah | {n} masalah",
     "none": "Semua normal",
+    "notRead": "Belum terbaca",
+    "unread": "Belum terbaca saat ini, jadi masalah di sana mungkin belum tampil: {systems}",
     "noneLong": "Tidak ada masalah saat ini.",
     "since": "sejak {time}",
     "severity": {
@@ -236,6 +238,7 @@
       "backup_overdue": "Cadangan terlambat",
       "suspects_pending": "{n} deteksi suspek menunggu tinjauan",
       "calibration_overdue": "{site} · {component}: kalibrasi lewat jatuh tempo sejak {due}",
+      "calibrations_overdue": "{n} kalibrasi lewat jatuh tempo sejak {due} | {n} kalibrasi lewat jatuh tempo, paling awal sejak {due}",
       "alarms_active": "{n} alarm AWOS aktif | {n} alarm AWOS aktif",
       "aftn_not_sent": "{n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir | {n} laporan tidak terkirim lewat AFTN dalam 24 jam terakhir",
       "aftn_stopped": "Laporan tidak terkirim lewat AFTN",

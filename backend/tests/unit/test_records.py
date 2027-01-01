@@ -10,6 +10,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from simola import records
 from simola.records import (
     LAIK_STATES,
     MAIN_PART,
@@ -32,7 +33,7 @@ from simola.records import (
     same_part_name,
 )
 from simola.records_import import ImportDoc
-from simola.registry import Component
+from simola.registry import Component, Site, System
 
 TODAY = date(2026, 11, 5)
 
@@ -370,3 +371,64 @@ def test_the_public_only_learns_whether_a_component_is_calibrated() -> None:
         "replaced": False,
         "none": None,
     }
+
+
+# ---------------------------------------------------------------- overdue calibrations among the problems (v2.42)
+def _component(id_: int, type_code: str, to: datetime | None = None) -> Component:
+    return Component(id_, 1, type_code, type_code == "DCP", type_code, type_code, id_, (), (), None, to)
+
+
+async def test_overdue_calibrations_are_one_problem_per_system(monkeypatch: pytest.MonkeyPatch) -> None:
+    today = date(2027, 1, 1)
+    first = Site(
+        1, "RWY04", "WIDN", "04", "Runway 04", "Runway 04", 1, (_component(1, "DCP"), _component(2, "ATRH"))
+    )
+    retired = _component(4, "RAIN", to=datetime(2026, 1, 1, tzinfo=UTC))
+    second = Site(2, "RWY22", "WIDN", "22", "Runway 22", "Runway 22", 2, (_component(3, "CEL"), retired))
+    system = System(
+        1,
+        "TEST",
+        "AWOS",
+        "widn",
+        "Test",
+        "Test",
+        "WIDN",
+        datetime(2026, 1, 1, tzinfo=UTC),
+        (),
+        (first, second),
+    )
+    due: dict[int, date] = {}
+
+    async def summaries(_conn: Any, ids: list[int], _today: date, _soon: int) -> dict[int, dict[str, Any]]:
+        return {i: {"status": "overdue" if i in due else "ok", "next_due": due.get(i)} for i in ids}
+
+    async def soon(_conn: Any) -> int:
+        return 30
+
+    monkeypatch.setattr(records, "summaries", summaries)
+    monkeypatch.setattr(records, "due_soon_days", soon)
+
+    async def found() -> list[dict[str, Any]]:
+        return await records.overdue_problems(None, system, today)  # type: ignore[arg-type]
+
+    assert await found() == []
+    due[4] = date(2026, 2, 1)  # out of service: not counted
+    assert await found() == []
+    due[2] = date(2026, 6, 1)  # one: named
+    assert await found() == [
+        {
+            "code": "calibration_overdue",
+            "severity": "minor",
+            "link": "/systems/TEST/sites/04",
+            "params": {"site": "RWY04", "component": "ATRH", "due": "2026-06-01"},
+        }
+    ]
+    due[3] = date(2026, 3, 1)  # several: their number, the earliest date, and that one's site
+    assert await found() == [
+        {
+            "code": "calibrations_overdue",
+            "severity": "minor",
+            "link": "/systems/TEST/sites/22",
+            "params": {"n": 2, "due": "2026-03-01"},
+        }
+    ]

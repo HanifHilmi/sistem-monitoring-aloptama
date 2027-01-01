@@ -83,7 +83,7 @@ async def _asset(b: Browser, key: str) -> dict[str, Any]:
 
 async def _overdue(b: Browser) -> list[dict[str, Any]]:
     problems = (await b.get(f"{SYS}/problems")).json()["problems"]
-    return [p for p in problems if p["code"] == "calibration_overdue"]
+    return [p for p in problems if p["code"] in ("calibration_overdue", "calibrations_overdue")]
 
 
 async def test_u5_calibration_status_problems_and_hidden_serials(engine: AsyncEngine, recorder: str) -> None:

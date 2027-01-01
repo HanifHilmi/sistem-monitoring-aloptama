@@ -604,19 +604,26 @@ async def laik_on(conn: AsyncConnection, system: System, day: date) -> dict[str,
 
 
 async def overdue_problems(conn: AsyncConnection, system: System, today: date) -> list[dict[str, Any]]:
-    """Problems panel, signed-in users only: one minor item per component whose calibration is overdue
-    (FR-DSH-010, D:LAIK)."""
+    """Problems panel, signed-in users only: the components whose calibration is overdue, in one minor item per
+    system (FR-DSH-010, D:LAIK), so that a new fault stands out. One component is named; of several, their number and
+    the earliest due date, with a link to that component's site."""
     comps = [(s, c) for s in system.sites for c in s.components]
     cal = await summaries(conn, [c.id for _, c in comps], today, await due_soon_days(conn))
+    overdue = [(s, c) for s, c in comps if cal[c.id]["status"] == "overdue" and in_service_on(c, today)]
+    if not overdue:
+        return []
+    site, comp = min(overdue, key=lambda x: cal[x[1].id]["next_due"])
+    due = cal[comp.id]["next_due"].isoformat()
+    one = len(overdue) == 1
     return [
         {
-            "code": "calibration_overdue",
+            "code": "calibration_overdue" if one else "calibrations_overdue",
             "severity": "minor",
-            "link": f"/systems/{system.code}/sites/{s.slug}",
-            "params": {"site": s.code, "component": c.type_code, "due": cal[c.id]["next_due"].isoformat()},
+            "link": f"/systems/{system.code}/sites/{site.slug}",
+            "params": {"site": site.code, "component": comp.type_code, "due": due}
+            if one
+            else {"n": len(overdue), "due": due},
         }
-        for s, c in comps
-        if cal[c.id]["status"] == "overdue" and in_service_on(c, today)
     ]
 
 

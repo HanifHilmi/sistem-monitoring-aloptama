@@ -370,7 +370,7 @@ def leaks_in(doc: Any) -> list[str]:
             if (
                 k in CALIBRATION_KEYS
                 or "calibration" in k
-                or (k == "code" and value == "calibration_overdue")
+                or (k == "code" and value in ("calibration_overdue", "calibrations_overdue"))
                 or (k == "calibrated" and value not in (True, False, None))
             ):
                 found.append(f"calibration information in {where}")

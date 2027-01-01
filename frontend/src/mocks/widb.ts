@@ -567,11 +567,21 @@ export function status(now: number): StatusResponse {
 }
 
 /** No connection (D:WIDB-T9): shown on WIDB's screens after 15 min; a Problems item after 1 h, Critical after 24 h. */
-export function problems(now: number): Problem[] {
-  if (!offline()) return []
+export function problems(now: number, signedIn = false): Problem[] {
+  // its six components were due on 2 February 2026: one item, for signed-in users (D:LAIK)
+  const calibration: Problem[] = signedIn
+    ? [
+        {
+          code: 'calibrations_overdue',
+          severity: 'minor',
+          link: `/systems/${CODE}/sites/${SITE}`,
+          params: { n: 6, due: '2026-02-02' },
+        },
+      ]
+    : []
   const since = lastFetch(now)
   const age = now - since
-  if (age < 60 * MIN) return []
+  if (!offline() || age < 60 * MIN) return calibration
   return [
     {
       code: 'no_connection',
@@ -579,6 +589,7 @@ export function problems(now: number): Problem[] {
       link: `/systems/${CODE}`,
       params: { system: 'WIDB', since: new Date(since).toISOString() },
     },
+    ...calibration,
   ]
 }
 

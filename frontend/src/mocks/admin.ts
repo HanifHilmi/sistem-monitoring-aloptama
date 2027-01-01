@@ -635,21 +635,27 @@ export function assets(full: boolean, now: number): Assets {
   }
 }
 
-/** Problems: one minor item per component whose calibration is overdue, for signed-in users (FR-DSH-010, D:LAIK). */
+/** Problems: the components whose calibration is overdue in one minor item, for signed-in users (FR-DSH-010, D:LAIK):
+ * one component is named; of several, their number and the earliest due date. */
 export function calibrationProblems(now: number, signedIn: boolean): Problem[] {
   if (!signedIn) return []
   const window = calibrationWindow(now)
-  return SYSTEM.sites.flatMap((x) =>
-    x.components
-      .map((c) => ({ x, c, cal: rec.summary(x.slug, c.type, now, window) }))
-      .filter(({ cal }) => cal.status === 'overdue')
-      .map(({ x, c, cal }) => ({
-        code: 'calibration_overdue',
-        severity: 'minor' as const,
-        link: `/systems/${SYSTEM.code}/sites/${x.slug}`,
-        params: { site: x.code, component: c.type, due: cal.next_due },
-      })),
-  )
+  const overdue = SYSTEM.sites
+    .flatMap((x) => x.components.map((c) => ({ x, c, cal: rec.summary(x.slug, c.type, now, window) })))
+    .filter(({ cal }) => cal.status === 'overdue')
+    .sort((a, b) => String(a.cal.next_due).localeCompare(String(b.cal.next_due)))
+  const first = overdue[0]
+  if (!first) return []
+  const due = first.cal.next_due
+  const one = overdue.length === 1
+  return [
+    {
+      code: one ? 'calibration_overdue' : 'calibrations_overdue',
+      severity: 'minor',
+      link: `/systems/${SYSTEM.code}/sites/${first.x.slug}`,
+      params: one ? { site: first.x.code, component: first.c.type, due } : { n: overdue.length, due },
+    },
+  ]
 }
 
 /**
