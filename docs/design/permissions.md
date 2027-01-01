@@ -23,9 +23,9 @@ calibrations are for signed-in users too since PRD v2.15 (D:LAIK, 2026-12-23): t
 each component is calibrated (`calibrated` in *assets*: true, false, or null without a record; v2.16). The security
 check fails if a public answer holds more.
 
-METAR, MET REPORT and TAF are for signed-in users since PRD v2.17 (D:RPT, 2026-12-23). *reports/latest* also answers
-the internet addresses in `SIMOLA_REPORTS_OPEN_TO`, without the AFTN status: applications that read the reports before
-v2.17 and have no key of their own yet. Since v2.18 a key for the reports opens it too, and since v2.39 (D:RPTAPP,
+METAR, MET REPORT and TAF are for signed-in users since PRD v2.17 (D:RPT, 2026-12-23). *reports/latest* can also answer
+the internet addresses in `SIMOLA_REPORTS_OPEN_TO`, without the AFTN status: it let in the one application that read the
+reports before v2.17 until it had its own key, and is empty since 2027-01-01, so nobody is let in that way. Since v2.18 a key for the reports opens it too, and since v2.39 (D:RPTAPP,
 2027-01-01) also a day, the search, the AFTN status of each report and *aftn/status* (FR-INT-006), but not a day's
 AFTN messages. A request with a SIMOLA key is judged by the key alone. Only Cloudflare's own header names the caller; empty, nobody is let in.
 

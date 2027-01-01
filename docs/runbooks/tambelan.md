@@ -28,7 +28,7 @@ In the admin console of the tailnet the Tambelan CDP is in:
 2. **Keys.** Settings → Keys → Generate auth key, one for staging and one for production: not reusable, not
    ephemeral, pre-approved, tag `tag:simola`. A tagged device's key does not expire.
 3. **Coolify.** In each SIMOLA application's variables:
-   - `SIMOLA_TS_AUTHKEY`: that environment's key, as a secret (used once: the device is kept in its state folder);
+   - `SIMOLA_TS_AUTHKEY`: that environment's key, as a secret and not available at buildtime (used once: the device is kept in its state folder);
    - `SIMOLA_FETCH_URLS`: `{"WIDB-CAT1:CDP1": "http://<the CDP's Tailscale address>"}`;
    - optional: `SIMOLA_TS_STATE_DIR` (default: inside Coolify's folder for the application), e.g.
      `/var/lib/simola/<environment>/tailscale`. The fetched copies are in the named volume `fetch-copies`, which

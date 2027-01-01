@@ -423,10 +423,9 @@ itself (FR-ING-010): after the R3.2 deploy, start one reprocess job with only *r
 - **Never decoded** (FR-RPT-004): the text is shown and copied exactly as issued. The AWOS's notes after the `=`
   (runway in use, why a SPECI or SPECIAL was sent) are shown as labels beside it.
 - **For signed-in users only** (PRD v2.17, D:RPT): the latest of each type, a UTC day's archive, and a search over at
-  most 31 days. The public sees no report, on the site or through the API. `SIMOLA_REPORTS_OPEN_TO` in Coolify lets
-  in an application that read the latest reports before v2.17, by its internet address, until it uses its own key
-  ([applications.md](applications.md)); if
-  that address changes, the application gets "sign in first" (401) until the setting is changed and redeployed.
+  most 31 days. The public sees no report, on the site or through the API. Another
+  application reads them with its own key ([applications.md](applications.md)). The temporary access by internet address
+  (`SIMOLA_REPORTS_OPEN_TO`) is closed since 2027-01-01.
 - A line still being written (no line end yet), or a TAF without its `=` at the end of the log, is read on the next
   cycle. Lines that cannot be read are counted as parse warnings on the health page.
 

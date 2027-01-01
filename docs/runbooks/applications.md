@@ -72,6 +72,9 @@ The application's address for SIMOLA is `http://<SIMOLA_APPS_HOST>`. It must rea
 
 ## Closing the temporary access by address
 
-`SIMOLA_REPORTS_OPEN_TO` lets in an application by its internet address until it uses its key. Once the page shows its key
-in use, and on the day agreed with its owner: empty the variable in Coolify and redeploy. The yellow note on the page goes
-away, and `tools/security_check.py --public` no longer needs `--reports-open-here`.
+**Closed in production on 2027-01-01**: every request of the one application that used it came with its key.
+
+`SIMOLA_REPORTS_OPEN_TO` lets in an application by its internet address until it uses its key. Should it ever be needed
+again, close it once the page shows the key in use and every request comes with it: empty the variable in Coolify and
+redeploy. The yellow note on the page goes away, and `tools/security_check.py --public` no longer needs
+`--reports-open-here`.
