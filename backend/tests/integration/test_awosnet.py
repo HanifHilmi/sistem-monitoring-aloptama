@@ -3,6 +3,7 @@ the computer inside hands in with its key, what the page shows, and the Problems
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -43,10 +44,10 @@ async def _user(engine: AsyncEngine, name: str, role: str) -> None:
 
 @pytest_asyncio.fixture
 async def admin(engine: AsyncEngine) -> AsyncIterator[Admin]:
-    await _user(engine, "net-admin", "admin")
+    await _user(engine, "awos-admin", "admin")
     b = Admin()
     async with b:
-        assert (await b.login("net-admin")).status_code == 200
+        assert (await b.login("awos-admin")).status_code == 200
         for i, name in enumerate(THINGS, 1):
             r = await b.send("POST", "/api/v1/admin/equipment", TOP | {"code": f"NET-{i}", "name": name})
             assert r.status_code == 201, r.text
@@ -83,6 +84,13 @@ TICKS = {
 }
 
 
+async def _early_in_a_minute() -> None:
+    """So that all of a test falls into one minute."""
+    second = datetime.now(UTC).second
+    if second > 45:
+        await asyncio.sleep(61 - second)
+
+
 def _round(ids: dict[str, int], ago: int, sent: int, *silent: str) -> dict[str, Any]:
     """One round of the program, ``ago`` minutes before it is sent."""
     return {
@@ -99,6 +107,7 @@ async def test_the_computer_inside_hands_in_and_the_page_shows_it(admin: Admin, 
     assert saved.status_code == 200, saved.text
     _, secret = await _make(admin, "Inside", "awos-network")
     assert (await admin.get(PAGE)).json()["systems"][0]["computer"]["state"] == "none"
+    await _early_in_a_minute()
     sent = int((datetime.now(UTC) + timedelta(minutes=5)).timestamp() * 1000)  # its clock is wrong
     async with Browser() as program:
         r = await program.c.post(ROUTE, json={"version": "1", "sent": sent}, **_auth(secret))
@@ -111,9 +120,10 @@ async def test_the_computer_inside_hands_in_and_the_page_shows_it(admin: Admin, 
             "Radio far": ["192.0.2.4"],
             "Camera": ["192.0.2.5"],
         }
-        # 20 minutes: the far radio silent for the last six, a computer switched off for the last nine, two not measured
+        # 20 minutes up to the last full one, two of them not measured: the far radio silent for the last five, a
+        # computer switched off for the last eight. The minute that is running now would not be in the figures yet
         rounds = []
-        for ago in range(20, -1, -1):
+        for ago in range(20, 0, -1):
             silent = ("Radio far", "Camera") if ago < 6 else ()
             if ago not in (12, 13):
                 rounds.append(_round(ids, ago, sent, *silent, *(("Office PC",) if ago < 9 else ())))
@@ -123,7 +133,7 @@ async def test_the_computer_inside_hands_in_and_the_page_shows_it(admin: Admin, 
         again = _round(ids, 3, sent)  # a stored minute stays as it is
         await program.c.post(ROUTE, json={"sent": sent, "rounds": [again]}, **_auth(secret))
     async with engine.connect() as conn:
-        assert await conn.scalar(text("SELECT count(*) FROM awos_minute")) == 19 * 4
+        assert await conn.scalar(text("SELECT count(*) FROM awos_minute")) == 18 * 4
 
     page = (await admin.get(PAGE)).json()
     [system] = page["systems"]
@@ -141,12 +151,12 @@ async def test_the_computer_inside_hands_in_and_the_page_shows_it(admin: Admin, 
         "Camera": "before",
     }
     assert (of["Radio here"]["measured"], of["Radio here"]["up"], of["Radio here"]["delay_ms"]) == (
-        19,
-        19,
+        18,
+        18,
         1.5,
     )
     assert (of["Camera"]["measured"], of["Camera"]["up"], of["Camera"]["cut_by"]) == (
-        19,
+        18,
         13,
         ids["Radio far"],
     )
@@ -157,7 +167,7 @@ async def test_the_computer_inside_hands_in_and_the_page_shows_it(admin: Admin, 
     assert timedelta(minutes=4) < datetime.now(UTC) - began < timedelta(minutes=8)
     for period in ("7d", "30d"):
         longer = (await admin.get(f"{PAGE}?period={period}")).json()["systems"][0]["devices"][1]
-        assert (longer["measured"], longer["up"]) == (19, 19), period
+        assert (longer["measured"], longer["up"]) == (18, 18), period
     assert len(longer["days"]) == 30
     assert "192.0.2." not in (await admin.get(PAGE)).text  # no address on the page, not even for an Admin
 
@@ -243,9 +253,9 @@ async def test_what_tailscale_says_is_kept_by_the_minute(
         systems = await load_systems(conn)
     reader = tailnet.TailnetReader(engine, None)  # type: ignore[arg-type]
     now = datetime.now(UTC)
-    assert await reader.cycle(systems, now - timedelta(minutes=1)) == 1
+    assert await reader.cycle(systems, now - timedelta(minutes=2)) == 1
     state["online"] = False
-    assert await reader.cycle(systems, now) == 1
+    assert await reader.cycle(systems, now - timedelta(minutes=1)) == 1
     [system] = (await admin.get(PAGE)).json()["systems"]
     [device] = system["devices"]
     assert system["computer"] is None and system["cdps"] == []

@@ -63,6 +63,15 @@ def check(ok: bool, what: str) -> None:
     print(("ok    " if ok else "WRONG ") + what, flush=True)
     if not ok:
         failed.append(what)
+        show(what)
+
+
+def show(what: str) -> None:
+    """An error on the run's page, where it can be read without the whole log."""
+    print(
+        "::error title=awos-network.ps1::" + what.replace("%", "%25").replace("\r", "").replace("\n", "%0A"),
+        flush=True,
+    )
 
 
 def powershell(*args: str, key: str = KEY, file: bool = True) -> tuple[int, str]:
@@ -127,8 +136,9 @@ def main() -> int:
     check(wait_for(1), "the first round arrived")
     log = DATA / "log.txt"
     if failed:
-        print(log.read_text("utf-8") if log.exists() else "no log", flush=True)
-        print(powershell(f"Get-ScheduledTaskInfo '{TASK}' | Format-List", file=False)[1], flush=True)
+        show(said)
+        show(log.read_text("utf-8") if log.exists() else "no log")
+        show(powershell(f"Get-ScheduledTaskInfo '{TASK}' | Format-List", file=False)[1])
         return 1
     first = rounds()[0]
     check(set(first["results"]) == {1, 2, 4}, "a device outside the network is never in the results")
