@@ -2317,11 +2317,14 @@
       "none": "{pc} belum pernah melapor"
     },
     "silent": "{name} tidak menjawab sejak {time} ({long}).",
+    "silentInside": "{name} tidak menjawab {pc} sejak {time} ({long}).",
     "along": "{names} ada di belakangnya, jadi ikut tidak terjangkau. | {names} ada di belakangnya, jadi ikut tidak terjangkau.",
     "where": {
       "radio": "{near} masih menjawab, jadi gangguannya di {name}, listriknya, atau sambungan radio di antaranya.",
       "cable": "{near} masih menjawab, jadi gangguannya di {name}, listriknya, atau kabel di antaranya.",
-      "own": "Gangguannya di {name}, listriknya, atau jalur ke sana."
+      "own": "Gangguannya di {name}, listriknya, atau jalur ke sana.",
+      "inside": "SIMOLA masih terhubung ke {name}, jadi komputernya hidup. Periksa kabelnya di sisi jaringan AWOS.",
+      "nobody": "SIMOLA juga tidak bisa menghubunginya: komputernya mati, atau sambungan jaringannya putus."
     },
     "allSilent": "Tidak ada satu pun yang menjawab {pc} sejak {time}.",
     "allSilentText": "Kemungkinan kabel jaringan komputer itu lepas, atau hub tempatnya tersambung mati.",

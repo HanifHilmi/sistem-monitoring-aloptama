@@ -12,7 +12,7 @@ import {
   takenAlong,
   whereText,
 } from './awosNet'
-import { deadLines, onTailscale } from './topology'
+import { deadLines, onTailscale, ownLines } from './topology'
 
 const device = (id: number, more: Partial<AwosDevice> = {}): AwosDevice => ({
   ...{ id, name: `D${id}`, icon: 'box', cdp: null, via: 'computer', alert: true, area: null, group: null },
@@ -114,9 +114,18 @@ describe('the drawing', () => {
     ],
   }
   it('shows every line that leads nowhere because of a silent device', () => {
-    expect([...deadLines(drawing, 1, [3])].sort()).toEqual(['a', 'b', 'c', 'd'])
-    expect([...deadLines(drawing, 1, [4])]).toEqual(['d'])
+    // the way to it, and darker what was only cut off with it
+    expect(Object.fromEntries(deadLines(drawing, 1, [3]))).toEqual({
+      a: 'silent',
+      b: 'behind',
+      c: 'behind',
+      d: 'behind',
+    })
+    expect(Object.fromEntries(deadLines(drawing, 1, [4]))).toEqual({ d: 'silent' })
     expect(deadLines(drawing, 1, []).size).toBe(0)
+  })
+  it('looks at the computer itself when nothing answers it', () => {
+    expect(ownLines(drawing, 1)).toEqual(['a', 'e'])
   })
   it('knows an address of Tailscale', () => {
     expect(onTailscale('192.0.2.1, 100.64.0.9')).toBe(true)

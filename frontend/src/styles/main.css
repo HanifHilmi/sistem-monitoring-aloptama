@@ -329,6 +329,10 @@ path.line.cloud {
   stroke-dasharray: 14 6;
   stroke-width: 2.5;
 }
+/* cut off with something else: the fault itself stays the brightest (FR-NET-006) */
+path.line.behind {
+  stroke: color-mix(in srgb, var(--s-bad) 50%, var(--s-surface));
+}
 path.line.silent {
   stroke: var(--s-bad);
 }

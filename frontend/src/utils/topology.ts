@@ -139,12 +139,15 @@ export function silentLines(d: Drawing, sites: string[], known: Set<string>): Se
   return out
 }
 
+export type DeadLine = 'silent' | 'behind'
+
 /**
  * The lines that lead nowhere because of devices that don't answer (FR-NET-006): every network line at such a device,
  * and at everything that the computer that checks can only reach through it. Two boxes of one piece of equipment are
- * one place. The same rule as the server's (simola.awosnet).
+ * one place. The same rule as the server's (simola.awosnet). `silent`: the last piece of the way to the fault; `behind`:
+ * what was cut off with it.
  */
-export function deadLines(d: Drawing, computer: number, silent: number[]): Set<string> {
+export function deadLines(d: Drawing, computer: number, silent: number[]): Map<string, DeadLine> {
   const places = new Map(d.nodes.map((n) => [n.id, n.equipment ? `e${n.equipment.id}` : n.id]))
   const lines = d.links
     .filter((l) => l.type === 'cable' || l.type === 'wireless')
@@ -164,7 +167,19 @@ export function deadLines(d: Drawing, computer: number, silent: number[]): Set<s
   }
   const still = reach(dead)
   const lost = new Set([...reach(new Set())].filter((p) => !still.has(p)))
-  return new Set(lines.filter((l) => lost.has(l.a) || lost.has(l.b)).map((l) => l.id))
+  return new Map(
+    lines
+      .filter((l) => lost.has(l.a) || lost.has(l.b))
+      .map((l) => [l.id, lost.has(l.a) && lost.has(l.b) ? 'behind' : 'silent']),
+  )
+}
+
+/** The network lines at the computer that checks: nothing answers it, so the fault is likely there. */
+export function ownLines(d: Drawing, computer: number): string[] {
+  const boxes = new Set(d.nodes.filter((n) => n.equipment?.id === computer).map((n) => n.id))
+  return d.links
+    .filter((l) => (l.type === 'cable' || l.type === 'wireless') && (boxes.has(l.a) || boxes.has(l.b)))
+    .map((l) => l.id)
 }
 
 /** An address in the range Tailscale gives its devices: SIMOLA knows such a device from its own Tailscale. */

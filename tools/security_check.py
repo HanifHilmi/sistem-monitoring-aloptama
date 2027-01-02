@@ -417,7 +417,7 @@ def check_headers(web: str) -> None:
 def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None:
     status, _, body = http("GET", web + "/api/v1/openapi.json")
     covered = {t for t, _, _ in routes}.union(
-        INTERNAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES, VIEWER_POSTS, KEY_ROUTES
+        INTERNAL_ROUTES, ADMIN_ROUTES, AUTH_ROUTES, VIEWER_POSTS, KEY_ROUTES, (HAND_IN_ROUTE,)
     )
     if status == 200:
         spec = json.loads(body)

@@ -69,9 +69,9 @@ const head = computed((): { mark: string; tone: string; text: string; note: stri
         mark: '✓',
         tone: 'text-ok',
         text: t('awosNet.head.fine'),
-        note: t('awosNet.head.away', { names: names(away) }),
+        note: `· ${t('awosNet.head.away', { names: names(away) })}`,
       }
-    : { mark: '✓', tone: 'text-ok', text: t('awosNet.head.up'), note: t('awosNet.devices', { n }, n) }
+    : { mark: '✓', tone: 'text-ok', text: t('awosNet.head.up'), note: `· ${t('awosNet.devices', { n }, n)}` }
 })
 
 /** One fault in words: what, since when, what it took along, and where to look. */
@@ -83,15 +83,22 @@ const notes = computed(() => {
     const along = takenAlong(props.net, d)
     const near = lastAnswering(props.net, d)
     const side = props.net.cdps.find((c) => c.id === d.id)
+    // a CDP is seen from two sides: whether its computer runs is the first thing to know
+    const says = side ? bothSides(side.simola, d.state) : null
     const where =
-      side && bothSides(side.simola, d.state)
-        ? '' // said below, at "the CDPs from two sides"
+      says === 'inside' || says === 'nobody'
+        ? t(`awosNet.where.${says}`, { name: d.name })
         : near
           ? t(`awosNet.where.${whereText(d)}`, { near: near.name, name: d.name })
           : t('awosNet.where.own', { name: d.name })
     return {
       id: d.id,
-      title: t('awosNet.silent', { name: d.name, time: at(since), long: formatDuration(minutes, t) }),
+      title: t(says === 'inside' ? 'awosNet.silentInside' : 'awosNet.silent', {
+        name: d.name,
+        pc: pc.value.name,
+        time: at(since),
+        long: formatDuration(minutes, t),
+      }),
       text: [along.length ? t('awosNet.along', { names: names(along) }, along.length) : '', where].join(' '),
     }
   })
@@ -171,6 +178,7 @@ const cdps = computed(() =>
     const silent = d.state === 'self' || d.state === 'before'
     return [
       {
+        id: c.id,
         code: c.code,
         left: { class: LEFT[simola][0], text: `${LEFT[simola][1]} ${t(`awosNet.simola.${simola}`)}` },
         right:
@@ -184,9 +192,12 @@ const cdps = computed(() =>
     ]
   }),
 )
+// What the sentences at the top haven't said already
 const sides = computed(() =>
   (['way', 'nobody', 'inside'] as const).flatMap((says) => {
-    const about = cdps.value.filter((c) => c.says === says).map((c) => ({ name: c.code }))
+    const about = cdps.value
+      .filter((c) => c.says === says && !notes.value.some((n) => n.id === c.id))
+      .map((c) => ({ name: c.code }))
     return about.length ? [{ says, names: names(about), n: about.length }] : []
   }),
 )
@@ -427,6 +438,9 @@ const sides = computed(() =>
   font-size: 0.75rem;
   font-style: normal;
   white-space: nowrap;
+}
+.wire.no em {
+  color: var(--s-bad-text);
 }
 .yes {
   --c: var(--s-full);

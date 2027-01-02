@@ -1338,7 +1338,7 @@ SIMOLA reads the files of the CDPs and sees nothing else of the network they sta
 
 **FR-NET-007 · Where it is shown** — `Must · v2.43 · BO-2 · [D:AWOSNET]`
 For Viewers and Admins only; the public's topology stays as it is.
-1. In the system's topology, a dot on each checked device, with its figures of the last 24 hours in its details.
+1. In the system's topology, a dot on each checked device, with its figures of the last 24 hours in its details. The line that leads to a fault is red, and what was only cut off with it is a fainter red. When nothing answers, the computer's own line is red. A CDP's dot keeps showing what SIMOLA itself sees, so a red cable at a green CDP means that only the side of the AWOS's network is out.
 2. Under that drawing a section *Jaringan AWOS*, for the last 24 hours, 7 days or 30 days: what is wrong now in one sentence, each device in the order of the drawing with its strip of minutes, the share of the measured time it answered, its response time beside what is usual, and the CDPs from two sides. No address is in it or in its answer. It isn't shown while the drawing is being arranged, and the page *Jaringan* has nothing of it: that page is about the station's own lines (Product Owner, 2027-01-02).
 3. In the Problems panel (FR-DSH-010).
 

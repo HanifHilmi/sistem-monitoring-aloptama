@@ -99,6 +99,29 @@ test.describe('the AWOS network', () => {
     await expect(page.getByTestId('problem').filter({ hasText: 'Computer 1' })).toContainText('CDP1')
   })
 
+  test('a CDP that only the computer inside misses is running: the cable is red, not the CDP', async ({
+    page,
+    t,
+    isMobile,
+  }) => {
+    await show(page, 'cdp-silent')
+    await open(page, t)
+    await expect(device(page, 1)).toHaveAttribute('data-state', 'down')
+    const note = page.getByTestId('awos-net-note')
+    await expect(note).toContainText(t('awosNet.where.inside').replace('{name}', 'Server 1'))
+    await expect(page.getByTestId('awos-net-sides')).toHaveCount(0) // said once, at the top
+    if (!isMobile) {
+      const cdp = page
+        .getByTestId('topology-node')
+        .filter({ has: page.getByText('Server 1', { exact: true }) })
+      await expect(cdp.locator('.dot')).toHaveAttribute('data-tone', 'ok')
+      await expect(page.locator('path.line.silent')).not.toHaveCount(0)
+    }
+    await page.goto(BOARD)
+    await page.getByRole('button', { name: t('problems.open') }).click()
+    await expect(page.getByTestId('problem').filter({ hasText: 'Computer 1' })).toContainText('Server 1')
+  })
+
   test('a computer that stopped reporting leaves the devices unknown, never down', async ({ page, t }) => {
     await show(page, 'pc-silent')
     await open(page, t)
@@ -107,11 +130,13 @@ test.describe('the AWOS network', () => {
     for (const id of [1, 5, 8, 9]) await expect(device(page, id)).toHaveAttribute('data-state', 'off')
   })
 
-  test('nothing answering at all is said once', async ({ page, t }) => {
+  test('nothing answering at all is said once', async ({ page, t, isMobile }) => {
     await show(page, 'all-silent')
     await open(page, t)
     await expect(page.getByTestId('awos-net-note')).toContainText(t('awosNet.allSilentText'))
     await expect(page.getByTestId('awos-net-count')).toContainText('0/4')
+    // in the drawing: the computer's own cable
+    if (!isMobile) await expect(page.locator('path.line.silent')).toHaveCount(1)
   })
 })
 

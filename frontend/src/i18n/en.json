@@ -2317,11 +2317,14 @@
       "none": "{pc} has never reported"
     },
     "silent": "{name} hasn't answered since {time} ({long}).",
+    "silentInside": "{name} hasn't answered {pc} since {time} ({long}).",
     "along": "{names} is behind it, so it can't be reached either. | {names} are behind it, so they can't be reached either.",
     "where": {
       "radio": "{near} still answers, so the fault is at {name}, its power, or the radio link between them.",
       "cable": "{near} still answers, so the fault is at {name}, its power, or the cable between them.",
-      "own": "The fault is at {name}, its power, or the way to it."
+      "own": "The fault is at {name}, its power, or the way to it.",
+      "inside": "SIMOLA is still connected to {name}, so its computer is running. Check its cable on the side of the AWOS network.",
+      "nobody": "SIMOLA can't reach it either: the computer is off, or its network connection is broken."
     },
     "allSilent": "Nothing has answered {pc} since {time}.",
     "allSilentText": "That computer's network cable may be unplugged, or the hub it is connected to may be off.",

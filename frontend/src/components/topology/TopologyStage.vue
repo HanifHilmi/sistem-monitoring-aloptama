@@ -15,6 +15,7 @@ import {
   snap,
   underName,
   zoomView,
+  type DeadLine,
   type Point,
   type View,
 } from '@/utils/topology'
@@ -28,8 +29,8 @@ import TopoLinePath from './TopoLinePath.vue'
 const props = defineProps<{
   board: TopologyBoard
   statuses: Record<string, TopoStatus>
-  /** the lines a site's data no longer comes over */
-  silent: Set<string>
+  /** the lines a site's data no longer comes over, or that lead to a device that doesn't answer */
+  dead: Map<string, DeadLine>
   /** the addresses under the name, where nothing is wrong */
   addresses: boolean
   /** signed in: things open and have a status */
@@ -412,7 +413,7 @@ watch(
           <TopoLinePath
             :kind="l.type"
             :d="l.d"
-            :silent="silent.has(l.id)"
+            :dead="dead.get(l.id)"
             :chosen="chosen('link', l.id)"
             :data-line="l.id"
           />

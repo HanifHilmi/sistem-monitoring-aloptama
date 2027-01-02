@@ -1,7 +1,7 @@
 // Sample answers for the AWOS's own network (FR-NET-006), made up around the present minute from the ticks in the
 // sample topology. The browser's store `simola-sample-awos` can hold a state to show: 'link-down' (a radio link, and
-// the camera behind it), 'way-down' (SIMOLA doesn't reach the CDP, the computer inside does), 'pc-silent', 'all-silent'
-// or 'never'. Without it everything answers, but for a computer that somebody switched off in the night.
+// the camera behind it), 'way-down' (SIMOLA doesn't reach the CDP, the computer inside does), 'cdp-silent' (the other way
+// round), 'pc-silent', 'all-silent' or 'never'. Without it everything answers, but for a computer that somebody switched off in the night.
 import type { AwosDevice, AwosNet, AwosNetResponse, AwosRun, NetPeriod, Problem } from '@/api/types'
 import { SYSTEM } from './data'
 import * as equipment from './equipment'
@@ -33,6 +33,7 @@ function faultsOf(id: number): Fault[] {
     if (scene === 'link-down') out.push({ ago: 37, long: 37, kind: own('self') })
   }
   if (id === 9) out.push({ ago: 905, long: 380, kind: 'self' })
+  if (id === 1 && scene === 'cdp-silent') out.push({ ago: 9, long: 9, kind: 'self' })
   if (scene === 'pc-silent') out.push({ ago: 26, long: 26, kind: 'off' })
   if (scene === 'all-silent') out.push({ ago: 12, long: 12, kind: 'all' })
   return out.sort((a, b) => b.ago - a.ago)
@@ -129,14 +130,14 @@ export function awosNetworks(period: NetPeriod, now: number): AwosNetResponse {
 }
 
 /** What they add to a system's problems, for signed-in users (FR-NET-007). */
-export function awosProblems(code: string, now: number): Problem[] {
-  const net = awosNetworks('24h', now).systems.find((s) => s.system === code)
+export function awosProblems(system: string, now: number): Problem[] {
+  const net = awosNetworks('24h', now).systems.find((s) => s.system === system)
   if (!net?.computer) return []
   const pc = net.computer.name
   const item = (c: string, severity: Problem['severity'], params: Problem['params']): Problem => ({
     code: c,
     severity,
-    link: `/systems/${code}/topology#awos-net`,
+    link: `/systems/${system}/topology#awos-net`,
     params,
   })
   const scene = shown()
@@ -148,11 +149,12 @@ export function awosProblems(code: string, now: number): Problem[] {
     .filter((d) => d.state === 'self' && d.alert)
     .map((d) => {
       const names = net.devices.filter((x) => x.cut_by === d.id).map((x) => x.name)
-      return item(names.length ? 'awos_cut_off' : 'awos_device_silent', 'major', {
+      const code = d.cdp ? 'awos_cdp_silent' : names.length ? 'awos_cut_off' : 'awos_device_silent'
+      return item(code, 'major', {
         since: d.since,
         device: d.name,
         pc,
-        ...(names.length && { names: names.join(', ') }),
+        ...(names.length && !d.cdp && { names: names.join(', ') }),
       })
     })
 }

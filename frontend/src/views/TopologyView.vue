@@ -29,10 +29,10 @@ import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { useLiveStore } from '@/stores/live'
-import { faults } from '@/utils/awosNet'
+import { allSilentSince, faults } from '@/utils/awosNet'
 import { shortName } from '@/utils/systems'
 import { formatUtc } from '@/utils/time'
-import { deadLines, draftOf, silentLines } from '@/utils/topology'
+import { deadLines, draftOf, ownLines, silentLines, type DeadLine } from '@/utils/topology'
 import { statusesOf } from '@/utils/topologyStatus'
 
 // The topology of a system (FR-REG-010): a drawing an Admin arranges by dragging, and everybody can look at. The public
@@ -129,17 +129,20 @@ const statuses = computed(() =>
       )
     : {},
 )
-const silent = computed(() => {
+const dead = computed(() => {
   const sites = state.value.nodes.filter((n) => n.kind === 'site' && statuses.value[n.id]?.tone === 'bad')
-  const out = silentLines(
+  const without = silentLines(
     state.value,
     sites.map((n) => n.id),
     new Set(Object.keys(statuses.value)),
   )
-  // and the way to a device inside that doesn't answer; a CDP's own status says whether its data comes, and a site
-  // whose data comes isn't cut off, whatever the drawing says
+  const out = new Map<string, DeadLine>([...without].map((id) => [id, 'silent']))
+  // and the way to a device inside that doesn't answer. A CDP's own dot says whether its data comes, so a red cable at a
+  // green CDP means that only the way inside is out. A site whose data comes isn't cut off, whatever the drawing says
   const a = awos.value
-  const faulty = a ? faults(a).filter((d) => !d.cdp) : []
+  if (a?.computer?.state === 'reporting' && allSilentSince(a))
+    for (const id of ownLines(state.value, a.computer.id)) out.set(id, 'silent')
+  const faulty = a ? faults(a) : []
   if (a?.computer && faulty.length) {
     const ids = faulty.map((d) => d.id)
     const alive = new Set(
@@ -147,8 +150,11 @@ const silent = computed(() => {
         .filter((n) => n.kind === 'site' && ['ok', 'warn'].includes(statuses.value[n.id]?.tone ?? ''))
         .map((n) => n.id),
     )
-    const dead = deadLines(state.value, a.computer.id, ids)
-    for (const l of state.value.links) if (dead.has(l.id) && !alive.has(l.a) && !alive.has(l.b)) out.add(l.id)
+    const inside = deadLines(state.value, a.computer.id, ids)
+    for (const l of state.value.links) {
+      const how = inside.get(l.id)
+      if (how && !out.has(l.id) && !alive.has(l.a) && !alive.has(l.b)) out.set(l.id, how)
+    }
   }
   return out
 })
@@ -406,7 +412,7 @@ const lastSaved = computed(() =>
             :key="data.version ?? 0"
             :board="board"
             :statuses="statuses"
-            :silent="silent"
+            :dead="dead"
             :addresses="addresses && hasAddresses"
             :details="auth.canView"
             :label="t('topology.stage', { system: name })"
