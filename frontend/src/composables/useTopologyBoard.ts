@@ -1,5 +1,14 @@
 import { computed, ref } from 'vue'
-import type { TopoArea, TopoIcon, TopoLine, TopoLink, TopoNode, Topology, TopoWaiting } from '@/api/types'
+import type {
+  TopoArea,
+  TopoCheck,
+  TopoIcon,
+  TopoLine,
+  TopoLink,
+  TopoNode,
+  Topology,
+  TopoWaiting,
+} from '@/api/types'
 import { inside, snap, type Drawing, type Point } from '@/utils/topology'
 
 export type Selection = { kind: 'node' | 'link' | 'area'; id: string }
@@ -179,6 +188,13 @@ export function useTopologyBoard() {
     remember()
     for (const x of n.kind === 'equipment' ? boxesOf(n) : [n]) x.name = name
   }
+  /** Whether a piece of equipment is checked on the AWOS's network, and how: every box of it says the same. */
+  function check(id: string, how: TopoCheck | null) {
+    const n = byId(id)
+    if (!n || n.kind !== 'equipment' || (n.check ?? null) === how) return
+    remember()
+    for (const x of boxesOf(n)) x.check = how
+  }
   function changeLink(id: string, type: TopoLine) {
     const l = state.value.links.find((x) => x.id === id)
     if (!l || l.type === type) return
@@ -221,6 +237,7 @@ export function useTopologyBoard() {
     boxesOf,
     rename,
     change,
+    check,
     changeLink,
     changeArea,
     membersOf,

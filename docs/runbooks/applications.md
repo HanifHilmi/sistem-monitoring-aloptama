@@ -1,6 +1,6 @@
-# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, v2.24, v2.28, v2.31, v2.39, FR-INT)
+# Runbook: other applications that read SIMOLA (PRD v2.18, v2.21, v2.24, v2.28, v2.31, v2.39, v2.43, FR-INT)
 
-An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). A key reads one thing:
+An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). A key is for one thing:
 
 | A key for | Reads | Way in |
 |---|---|---|
@@ -12,8 +12,9 @@ An application reads SIMOLA with a key of its own (Admin → *Kunci aplikasi*). 
 | (the same key) a day's reports of one type (v2.39) | `GET /api/v1/systems/<system>/reports?day=<UTC day>&type=<metar, metreport or taf>` | the same |
 | (the same key) a search (v2.39) | `GET /api/v1/systems/<system>/reports/search?from=<UTC day>&to=<UTC day>&type=<type>&q=<text>`, at most 31 days; `limit` up to 200, `offset` for the next ones | the same |
 | (the same key) whether AFTN sends (v2.39) | `GET /api/v1/systems/<system>/aftn/status`, only for a system that uses AFTN | the same |
+| **Checking the AWOS network** (v2.43): the one kind that hands something in | `POST /api/v1/systems/<system>/awos-network`, answered with the devices to check | the same. Only for SIMOLA's own program on the computer there: `awos-network.md` |
 
-Both send the key as `Authorization: Bearer <key>`.
+All send the key as `Authorization: Bearer <key>`.
 
 An application may link to the page of one sensor or one piece of equipment (FR-REG-009); whoever opens it signs in to
 SIMOLA with their own account:

@@ -108,7 +108,7 @@ export function neighbours(d: Drawing, id: string): TopoNode[] {
 }
 
 /** Their names in one line; things of the same name are counted. */
-export function namesOf(nodes: TopoNode[]): string {
+export function namesOf(nodes: { name: string }[]): string {
   const count = new Map<string, number>()
   for (const n of nodes) count.set(n.name, (count.get(n.name) ?? 0) + 1)
   return [...count].map(([name, n]) => (n > 1 ? `${name} ×${n}` : name)).join(', ')
@@ -139,6 +139,41 @@ export function silentLines(d: Drawing, sites: string[], known: Set<string>): Se
   return out
 }
 
+/**
+ * The lines that lead nowhere because of devices that don't answer (FR-NET-006): every network line at such a device,
+ * and at everything that the computer that checks can only reach through it. Two boxes of one piece of equipment are
+ * one place. The same rule as the server's (simola.awosnet).
+ */
+export function deadLines(d: Drawing, computer: number, silent: number[]): Set<string> {
+  const places = new Map(d.nodes.map((n) => [n.id, n.equipment ? `e${n.equipment.id}` : n.id]))
+  const lines = d.links
+    .filter((l) => l.type === 'cable' || l.type === 'wireless')
+    .map((l) => ({ id: l.id, a: places.get(l.a) ?? l.a, b: places.get(l.b) ?? l.b }))
+  const dead = new Set(silent.map((id) => `e${id}`))
+  const reach = (without: Set<string>) => {
+    const seen = new Set([`e${computer}`])
+    const todo = [...seen]
+    for (let at = todo.pop(); at !== undefined; at = todo.pop())
+      for (const l of lines) {
+        const to = l.a === at ? l.b : l.b === at ? l.a : null
+        if (to === null || seen.has(to) || without.has(to)) continue
+        seen.add(to)
+        todo.push(to)
+      }
+    return seen
+  }
+  const still = reach(dead)
+  const lost = new Set([...reach(new Set())].filter((p) => !still.has(p)))
+  return new Set(lines.filter((l) => lost.has(l.a) || lost.has(l.b)).map((l) => l.id))
+}
+
+/** An address in the range Tailscale gives its devices: SIMOLA knows such a device from its own Tailscale. */
+export const onTailscale = (address: string | null | undefined): boolean =>
+  addressesOf(address).some((a) => {
+    const m = a.match(/^100\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/)
+    return !!m && Number(m[1]) >= 64 && Number(m[1]) <= 127
+  })
+
 /** The things by the area they stand in, in the order of the page; those in no area come last. */
 export function byArea(d: Drawing): { area: TopoArea | null; nodes: TopoNode[] }[] {
   const order = (a: Point, b: Point) => a.y - b.y || a.x - b.x
@@ -164,6 +199,7 @@ export function draftOf(d: Drawing, version: number): TopologyDraft {
       x: n.x,
       y: n.y,
       address: n.address ?? null,
+      check: n.check ?? null,
     })),
     links: d.links,
   }

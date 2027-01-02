@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import aftn, alarms, contact, records
+from simola import aftn, alarms, awosnet, contact, records
 from simola.api.deps import ApiError, parse_period, registry, system_or_404, systems
 from simola.api.security import principal
 from simola.core.db import connection
@@ -212,6 +212,9 @@ async def get_problems(
     # Reports not sent over AFTN, and AFTN not sending at all: signed-in users only, like the alarms (R3.12).
     if signed_in and system.aftn:
         problems += await aftn.problems(conn, system, now)
+    # Devices of the AWOS's own network, and whether a CDP that SIMOLA doesn't reach answers inside it (FR-NET-007).
+    if signed_in:
+        await awosnet.add_problems(conn, system, problems, now)
     # A sensor drifting away from the other sites: signed-in users only, like the suspects (FR-DQ-009).
     if signed_in:
         problems += await drift.problems(conn, system)

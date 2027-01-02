@@ -71,6 +71,7 @@ audit log itself stays Admin-only.
 |  | `GET /api/v1/systems/{code}/aftn/status` | Viewer |
 | View the station's networks: internet, intranet and AFTN | `GET /api/v1/network` | Viewer |
 |  | `GET /api/v1/network/problems` | Viewer |
+|  | `GET /api/v1/network/awos` | Viewer |
 | View pictures of the systems' own web pages, and download them | `GET /api/v1/systems/{code}/pictures` | Viewer |
 |  | `GET /api/v1/systems/{code}/pictures/latest.jpg` | Viewer |
 |  | `GET /api/v1/systems/{code}/pictures/days/{day}.jpg` | Viewer |
@@ -150,4 +151,5 @@ audit log itself stays Admin-only.
 | Components' lost minutes and alarms, for another application (inside the server only) | `GET /api/integration/v1/events` | Key |
 | The figures of a shift, for another application (inside the server only) | `GET /api/integration/v1/figures` | Key |
 | The station's networks over a period, for another application (inside the server only) | `GET /api/integration/v1/network` | Key |
+| What a computer inside the AWOS's network found there | `POST /api/v1/systems/{code}/awos-network` | Key |
 | View audit log | `GET /api/v1/admin/audit` | Admin |

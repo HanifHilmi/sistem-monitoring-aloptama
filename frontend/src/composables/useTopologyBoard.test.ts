@@ -24,6 +24,7 @@ const node = (id: string, e: TopoEquipment, x: number) => ({
   site: null,
   equipment: e,
   address: null,
+  check: null,
 })
 const drawing = (): Topology => ({
   system: 'X',
@@ -95,5 +96,15 @@ describe('arranging a topology', () => {
     board.undo()
     expect(board.canUndo.value).toBe(false)
     expect(board.byId('n1')?.icon).toBe('box')
+  })
+
+  it('ticks a piece of equipment in every box of it, and keeps the tick when it is saved', () => {
+    board.again('n1')
+    board.check('n1', 'alert')
+    const boxes = board.state.value.nodes.filter((n) => n.equipment?.id === 1)
+    expect(boxes.map((n) => n.check)).toEqual(['alert', 'alert'])
+    expect(draftOf(board.state.value, 1).nodes.map((n) => n.check)).toEqual(['alert', null, null, 'alert'])
+    board.undo()
+    expect(board.byId('n1')!.check).toBeNull()
   })
 })

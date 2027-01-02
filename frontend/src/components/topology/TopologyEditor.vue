@@ -3,7 +3,7 @@ import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { TOPO_ICONS, TOPO_LINES } from '@/api/types'
 import type { TopologyBoard } from '@/composables/useTopologyBoard'
-import { ADDRESS_FIELD, addressesOf, looksLikeAddress, MAX_ADDRESSES } from '@/utils/topology'
+import { ADDRESS_FIELD, addressesOf, looksLikeAddress, MAX_ADDRESSES, onTailscale } from '@/utils/topology'
 import TopoIcon from './TopoIcon.vue'
 
 // What an Admin changes about the chosen thing, line or area (FR-REG-010). Each change shows in the drawing at once and
@@ -70,6 +70,24 @@ function dropAddress(i: number) {
   form.addresses.splice(i, 1)
   saveAddress()
 }
+// ---- checked on the AWOS's own network (FR-NET-005)
+/** The computer that checks, once one is chosen. */
+const checker = computed(() => state.value.nodes.find((n) => n.check === 'from') ?? null)
+const isChecker = computed(() => node.value?.check === 'from')
+const tailscale = computed(() => onTailscale(node.value?.address))
+/** Every box of it counts: a radio link may have its address at one end only. */
+const hasAddress = computed(
+  () => !!node.value && props.board.boxesOf(node.value).some((n) => addressesOf(n.address).length > 0),
+)
+/** A computer may be switched off by its user: its silence is no problem unless an Admin says so. */
+const setCheck = (on: boolean) =>
+  node.value &&
+  props.board.check(
+    node.value.id,
+    on ? (tailscale.value || node.value.icon === 'pc' ? 'quiet' : 'alert') : null,
+  )
+const ticked = (ev: Event) => (ev.target as HTMLInputElement).checked
+
 function saveArea() {
   const a = area.value
   if (!a || labelWrong.value) return
@@ -184,6 +202,49 @@ const mine = computed(() =>
           {{ t('topology.addressAdd') }}
         </button>
       </div>
+      <fieldset
+        v-if="recorded"
+        class="flex flex-col gap-1.5 rounded-md border border-line bg-sunken p-2.5"
+        data-testid="topology-check"
+      >
+        <legend class="label float-left w-full">{{ t('topology.check.title') }}</legend>
+        <label v-if="!isChecker && (checker || tailscale)" class="flex items-start gap-2">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            :checked="!!node.check"
+            :disabled="!hasAddress && !node.check"
+            @change="setCheck(ticked($event))"
+          />
+          <span>{{
+            tailscale ? t('topology.check.tailscale') : t('topology.check.each', { pc: checker?.name ?? '' })
+          }}</span>
+        </label>
+        <label v-if="node.check && !isChecker && !tailscale" class="flex items-start gap-2">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            :checked="node.check === 'alert'"
+            @change="board.check(node.id, ticked($event) ? 'alert' : 'quiet')"
+          />
+          <span>{{ t('topology.check.alert') }}</span>
+        </label>
+        <label v-if="isChecker || (!checker && !tailscale)" class="flex items-start gap-2">
+          <input
+            type="checkbox"
+            class="mt-0.5"
+            :checked="isChecker"
+            @change="board.check(node.id, ticked($event) ? 'from' : null)"
+          />
+          <span>{{ t('topology.check.from') }}</span>
+        </label>
+        <span v-if="!hasAddress && !isChecker && checker" class="text-xs text-ink-3">{{
+          t('topology.check.noAddress')
+        }}</span>
+        <span v-else-if="!checker && !tailscale" class="text-xs text-ink-3">{{
+          t('topology.check.first')
+        }}</span>
+      </fieldset>
       <div class="flex flex-col gap-1">
         <span class="label">{{ t('topology.picture') }}</span>
         <div class="flex flex-wrap gap-1" role="group" :aria-label="t('topology.picture')">

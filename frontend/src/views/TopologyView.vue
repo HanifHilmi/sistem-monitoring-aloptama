@@ -1,9 +1,17 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { api, ApiProblem } from '@/api/client'
-import { TOPO_LINES, type Equipment, type NetworkResponse, type Topology } from '@/api/types'
+import {
+  TOPO_LINES,
+  type AwosNetResponse,
+  type Equipment,
+  type NetPeriod,
+  type NetworkResponse,
+  type Topology,
+} from '@/api/types'
+import AwosNetwork from '@/components/network/AwosNetwork.vue'
 import EquipmentForm from '@/components/records/EquipmentForm.vue'
 import SidePanel from '@/components/SidePanel.vue'
 import TopoIcon from '@/components/topology/TopoIcon.vue'
@@ -21,9 +29,10 @@ import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
 import { useLiveStore } from '@/stores/live'
+import { faults } from '@/utils/awosNet'
 import { shortName } from '@/utils/systems'
 import { formatUtc } from '@/utils/time'
-import { draftOf, silentLines } from '@/utils/topology'
+import { deadLines, draftOf, silentLines } from '@/utils/topology'
 import { statusesOf } from '@/utils/topologyStatus'
 
 // The topology of a system (FR-REG-010): a drawing an Admin arranges by dragging, and everybody can look at. The public
@@ -65,26 +74,83 @@ const showAs = (view: 'list' | null) => void router.replace({ query: view ? { vi
 
 // ---------------------------------------------------------------------------------------------- what SIMOLA knows
 const net = ref<NetworkResponse | null>(null)
+/** the devices that are checked inside this system's own network: of today for the dots, and of the period on screen */
+const today = ref<AwosNetResponse | null>(null)
+const longer = ref<AwosNetResponse | null>(null)
+const period = ref<NetPeriod>('24h')
+const ofThis = (all: AwosNetResponse | null) => all?.systems.find((s) => s.system === props.code) ?? null
+const awos = computed(() => ofThis(today.value))
+async function readInside() {
+  if (!auth.canView || !state.value.nodes.some((n) => n.check)) return
+  const p = period.value
+  const [day, more] = await Promise.all([
+    api.awosNetworks('24h').catch(() => null),
+    p === '24h' ? null : api.awosNetworks(p).catch(() => null),
+  ])
+  today.value = day ?? today.value
+  if (more && p === period.value) longer.value = more
+}
+watch(period, () => void readInside())
+/** What stands under the drawing: the last period that was read, until the chosen one is there. What is only known from
+ *  Tailscale has no computer that checks, and stands in the drawing alone. */
+const under = computed(() => {
+  const all = period.value === '24h' ? today.value : (longer.value ?? today.value)
+  const one = ofThis(all)
+  return all && one?.computer ? { net: one, period: all.period, asOf: all.as_of } : null
+})
+const INSIDE = '#awos-net'
+/** An item of the Problems panel leads here. */
+watch([() => !!under.value, () => route.hash], async ([there, hash]) => {
+  if (!there || hash !== INSIDE) return
+  await nextTick()
+  document.querySelector(INSIDE)?.scrollIntoView({ block: 'start' })
+})
+usePolling(readInside, 60_000)
 usePolling(async () => {
   if (!auth.canView || !state.value.nodes.some((n) => n.kind === 'aftn' || n.kind === 'intranet')) return
   net.value = await api.network('24h').catch(() => net.value)
 }, 60_000)
+watch(data, () => {
+  today.value = longer.value = null // another system's, or from before the ticks were changed
+  void readInside()
+})
 watch(data, async () => {
   if (auth.canView && !net.value && state.value.nodes.some((n) => n.kind === 'aftn' || n.kind === 'intranet'))
     net.value = await api.network('24h').catch(() => null)
 })
 const statuses = computed(() =>
   auth.canView
-    ? statusesOf(state.value.nodes, live.systemCode === props.code ? live.status : null, net.value, t)
+    ? statusesOf(
+        state.value.nodes,
+        live.systemCode === props.code ? live.status : null,
+        net.value,
+        t,
+        awos.value,
+      )
     : {},
 )
 const silent = computed(() => {
   const sites = state.value.nodes.filter((n) => n.kind === 'site' && statuses.value[n.id]?.tone === 'bad')
-  return silentLines(
+  const out = silentLines(
     state.value,
     sites.map((n) => n.id),
     new Set(Object.keys(statuses.value)),
   )
+  // and the way to a device inside that doesn't answer; a CDP's own status says whether its data comes, and a site
+  // whose data comes isn't cut off, whatever the drawing says
+  const a = awos.value
+  const faulty = a ? faults(a).filter((d) => !d.cdp) : []
+  if (a?.computer && faulty.length) {
+    const ids = faulty.map((d) => d.id)
+    const alive = new Set(
+      state.value.nodes
+        .filter((n) => n.kind === 'site' && ['ok', 'warn'].includes(statuses.value[n.id]?.tone ?? ''))
+        .map((n) => n.id),
+    )
+    const dead = deadLines(state.value, a.computer.id, ids)
+    for (const l of state.value.links) if (dead.has(l.id) && !alive.has(l.a) && !alive.has(l.b)) out.add(l.id)
+  }
+  return out
 })
 
 // ---------------------------------------------------------------------------------------------- addresses
@@ -357,6 +423,7 @@ const lastSaved = computed(() =>
                 :system="code"
                 :board="board"
                 :status="statuses[board.node.value?.id ?? ''] ?? null"
+                :awos="awos"
                 @close="board.selected.value = null"
               />
             </template>
@@ -382,6 +449,13 @@ const lastSaved = computed(() =>
           </div>
         </div>
       </div>
+      <AwosNetwork
+        v-if="under && !editing"
+        id="awos-net"
+        class="mt-2 scroll-mt-20"
+        v-bind="under"
+        @period="period = $event"
+      />
     </template>
 
     <div

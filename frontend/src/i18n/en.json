@@ -249,7 +249,22 @@
       "sensor_drifting": "{site} · {field} drifting: {offset} against the other sites",
       "net_lan_down": "No internet over the LAN, at {cause}",
       "net_wlan_down": "No internet over the WLAN, at {cause}",
-      "net_intranet_down": "The BMKG intranet is down, at {cause}"
+      "net_intranet_down": "The BMKG intranet is down, at {cause}",
+      "awos_device_silent": "{device} doesn't answer",
+      "awos_cut_off": "{device} doesn't answer. Cut off with it: {names}",
+      "awos_cdp_silent": "{device} doesn't answer {pc} on the AWOS network",
+      "awos_all_silent": "No AWOS device answers {pc}: check that computer's network connection",
+      "awos_pc_silent": "{pc} isn't reporting, so the state of the AWOS network is unknown"
+    },
+    "inside": {
+      "cdp_unreachable": {
+        "answers": ", but it answers {pc}: its computer is running, the way to it is broken",
+        "silent": ", and it doesn't answer {pc} either: its computer is off or its connection is broken"
+      },
+      "source_unavailable": {
+        "answers": ", but its computer answers {pc}",
+        "silent": ", and its computer doesn't answer {pc}"
+      }
     }
   },
   "status": {
@@ -634,7 +649,7 @@
     "days": "{n} days"
   },
   "keys": {
-    "subtitle": "Other applications read SIMOLA with a key of their own. A key can only read, and can be turned off at any time.",
+    "subtitle": "Other applications use SIMOLA with a key of their own. A key is for one purpose, and can be turned off at any time.",
     "new": "Make a key",
     "environment": {
       "production": "production",
@@ -653,11 +668,11 @@
     },
     "empty": {
       "title": "No keys yet.",
-      "text": "Other applications need a key to read component data or the reports."
+      "text": "Other applications need a key to use SIMOLA."
     },
     "lastUsed": "Last used",
     "never": "Never",
-    "waiting": "waiting for the application to read",
+    "waiting": "waiting for its first use",
     "made": "Made",
     "by": "by {name}",
     "way": "Way in",
@@ -679,6 +694,15 @@
         "from": "Through SIMOLA's public address.",
         "way": "SIMOLA's public address",
         "wayNote": "over the internet"
+      },
+      "awos-network": {
+        "title": "Results of the AWOS network check",
+        "short": "handing in the results of the AWOS network check",
+        "flow": "results of the AWOS network check",
+        "text": "For the computer that checks the AWOS's network: it gets the list of devices ticked in the Topology, with their addresses, and hands in the results. It opens no weather data, reports or pages.",
+        "from": "Through SIMOLA's public address.",
+        "way": "SIMOLA's public address",
+        "wayNote": "over the internet"
       }
     },
     "history": {
@@ -689,20 +713,20 @@
     "spanOff": "{from} to {to} · turned off by {name}",
     "name": "Name",
     "nameHint": "The application that will use it. This name appears in the audit log.",
-    "mayRead": "May read",
+    "mayRead": "For",
     "fixed": "This can’t be changed once the key is made. For the other choice, make a new key.",
-    "cannot": "A key can't change anything, open SIMOLA's pages, or read what is not chosen.",
+    "cannot": "A key can't change what is stored, open SIMOLA's pages, or be used for anything else.",
     "issued": {
       "title": "Key for {name}",
-      "reads": "May read: {what}",
+      "reads": "For: {what}",
       "once": "Shown only now. SIMOLA doesn't keep it. Paste it straight into that application's settings; don't send it by chat or email. If it gets lost, make a new key.",
       "others": "If someone else runs the application, hand it to them in person.",
-      "after": "Once closed, the key shows as “{state}” until the application reads for the first time."
+      "after": "Once closed, the key shows as “{state}” until it is used for the first time."
     },
     "off": {
       "open": "Turn off…",
       "title": "Turn off the key {name}?",
-      "text": "The application can't read SIMOLA from that moment. A key that was turned off can't be turned on again. To replace a key, make the new one first, put it in place, then turn this one off.",
+      "text": "The application can't use SIMOLA from that moment. A key that was turned off can't be turned on again. To replace a key, make the new one first, put it in place, then turn this one off.",
       "yes": "Turn off"
     },
     "error": {
@@ -1566,7 +1590,10 @@
       "equipment_not_found": "This equipment does not exist.",
       "part_of_a_sensor": "A sensor’s part cannot be deleted: its calibrations count by the parts it had.",
       "name_is_address": "A name must not contain a network address: names in the diagram are public.",
-      "invalid_drawing": "This diagram cannot be saved: a line or area does not fit. Reload the page and try again."
+      "invalid_drawing": "This diagram cannot be saved: a line or area does not fit. Reload the page and try again.",
+      "check_needs_address": "A device that is checked needs a network address.",
+      "check_needs_from": "First choose one computer that checks the AWOS network.",
+      "check_one_from": "Only one computer can check the AWOS network."
     },
     "pn": "P/N {pn}",
     "openPage": "Open this sensor's page",
@@ -2274,6 +2301,73 @@
       "bad": "below 95%"
     }
   },
+  "awosNet": {
+    "title": "AWOS network",
+    "from": "{system}, checked from {pc}",
+    "answering": "answering now",
+    "devices": "{n} device | {n} devices",
+    "present": "there",
+    "head": {
+      "up": "All answer",
+      "fine": "No faults",
+      "away": "{names} not answering",
+      "down": "{n} device doesn't answer | {n} devices don't answer",
+      "all": "No device answers",
+      "silent": "{pc} isn't reporting",
+      "none": "{pc} has never reported"
+    },
+    "silent": "{name} hasn't answered since {time} ({long}).",
+    "along": "{names} is behind it, so it can't be reached either. | {names} are behind it, so they can't be reached either.",
+    "where": {
+      "radio": "{near} still answers, so the fault is at {name}, its power, or the radio link between them.",
+      "cable": "{near} still answers, so the fault is at {name}, its power, or the cable between them.",
+      "own": "The fault is at {name}, its power, or the way to it."
+    },
+    "allSilent": "Nothing has answered {pc} since {time}.",
+    "allSilentText": "That computer's network cable may be unplugged, or the hub it is connected to may be off.",
+    "unknown": "The state of the devices is unknown.",
+    "silentText": "{pc} is off, not connected, or its program has stopped. If it only can't send, its results will follow by themselves.",
+    "noneText": "The checking program on {pc} isn't installed yet, or has never connected.",
+    "now": {
+      "self": "no answer",
+      "before": "cut off",
+      "all": "unknown"
+    },
+    "group": {
+      "cable": "Over cable",
+      "radio": "Over {name}",
+      "area": "{area}, over {name}"
+    },
+    "sides": {
+      "title": "The CDPs from two sides",
+      "how": "SIMOLA over the station LAN, the PC over the AWOS network",
+      "way": "{names}'s computer is running. | The computers of {names} are running.",
+      "wayText": "What is broken is the way between SIMOLA and the AWOS network. Data that the AWOS goes on recording comes in by itself once the way is back.",
+      "nobody": "{names} doesn't answer from either side. | {names} don't answer from either side.",
+      "nobodyText": "The computer is off, or its network connection is broken.",
+      "inside": "{names} is still connected to SIMOLA. | {names} are still connected to SIMOLA.",
+      "insideText": "Only {pc} gets no answer: check the cable on the side of the AWOS network."
+    },
+    "simola": {
+      "data": "data",
+      "answers": "connected",
+      "lost": "broken",
+      "unknown": "unknown"
+    },
+    "read": {
+      "all": "nothing answered: the checking computer lost its connection",
+      "before": "cut off with {name}",
+      "lost": "no answer for {time}",
+      "always": "always answered"
+    },
+    "legend": {
+      "up": "answers",
+      "down": "doesn't answer",
+      "behind": "cut off with another device",
+      "quiet": "doesn't answer, no problem (the computer may be off)"
+    },
+    "footnote": "Checked every minute. Devices without an address can't be checked."
+  },
   "pictures": {
     "title": "System display",
     "open": "Enlarge the picture of the system's display",
@@ -2382,7 +2476,17 @@
       "noData": "No data",
       "data": "Data received",
       "unknown": "Unknown",
-      "lost": "Not connected"
+      "lost": "Not connected",
+      "answers": "Answers, {ms} ms",
+      "present": "Answers",
+      "silent": "Doesn't answer",
+      "cutOff": "Cut off",
+      "neverMeasured": "Never checked yet",
+      "online": "Online",
+      "offline": "Offline",
+      "pc_reporting": "Reporting",
+      "pc_silent": "Not reporting",
+      "pc_none": "Has never reported"
     },
     "since": "since {time}",
     "notMonitored": "Not monitored by SIMOLA",
@@ -2483,6 +2587,23 @@
       "sensor": "Sensor",
       "aftn": "AFTN",
       "box": "Other"
+    },
+    "inside": {
+      "title": "Checked",
+      "from": "every minute, from {pc}",
+      "tailscale": "every minute, through Tailscale",
+      "share": "{share} answered",
+      "online": "{share} online",
+      "behind": "Behind it"
+    },
+    "check": {
+      "title": "Checks",
+      "each": "Check every minute from {pc}",
+      "tailscale": "Check every minute through Tailscale: online or offline",
+      "alert": "Show under Problems when it hasn't answered for 5 minutes",
+      "from": "This computer checks the AWOS network",
+      "noAddress": "Fill in its address first.",
+      "first": "Other devices can be checked once one computer is chosen to do the checking."
     }
   }
 }

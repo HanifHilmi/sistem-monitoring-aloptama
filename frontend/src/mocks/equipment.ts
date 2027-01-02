@@ -14,7 +14,7 @@ type Stored = Omit<Equipment, 'place_name' | 'in_service' | 'parts'> & {
   /** the codes it had before: links with one of them still open it */
   former: string[]
 }
-const KEY = 'simola.mock.equipment.v2'
+const KEY = 'simola.mock.equipment.v3'
 const SYSTEMS = [SYSTEM, widb.SYSTEM, digi.SYSTEM]
 
 const item = (id: number, code: string, name: string, more: Partial<Stored> = {}): Stored => ({
@@ -37,6 +37,8 @@ const seed = (): Stored[] => [
   item(4, 'PC-OLD', 'Computer 2', { in_service_to: '2026-03-01T00:00:00Z' }),
   item(5, 'RADIO', 'Radio link', { place: 'middle' }),
   item(6, 'SERVER-1', 'Server 1', { system: widb.SYSTEM.code, cdp: 'CDP1' }),
+  item(8, 'CAM-1', 'Camera 1', { place: 'middle' }),
+  item(9, 'PC-3', 'Computer 3'),
   item(7, 'SOLAR', 'Solar power', { system: widb.SYSTEM.code, place: widb.SYSTEM.sites[0]!.slug }),
 ]
 

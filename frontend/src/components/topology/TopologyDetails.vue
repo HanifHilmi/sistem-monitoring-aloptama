@@ -2,8 +2,12 @@
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
-import { SERVER_PLACE } from '@/api/types'
+import { SERVER_PLACE, type AwosNet } from '@/api/types'
 import type { TopologyBoard } from '@/composables/useTopologyBoard'
+import type { Locale } from '@/i18n'
+import { whole } from '@/utils/awosNet'
+import { pct } from '@/utils/format'
+import { share, usual } from '@/utils/network'
 import { equipmentPath, sitePath } from '@/utils/paths'
 import { addressesOf, namesOf, neighbours } from '@/utils/topology'
 import type { TopoStatus } from '@/utils/topologyStatus'
@@ -11,9 +15,14 @@ import { formatUtc } from '@/utils/time'
 
 // One thing of the drawing, as a signed-in user reads it (FR-REG-010). An address is there for an Admin only: the server
 // sends none to anybody else.
-const props = defineProps<{ system: string; board: TopologyBoard; status: TopoStatus | null }>()
+const props = defineProps<{
+  system: string
+  board: TopologyBoard
+  status: TopoStatus | null
+  awos: AwosNet | null
+}>()
 const emit = defineEmits<{ close: [] }>()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const node = computed(() => props.board.node.value)
 const TEXT = { ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', off: 'text-ink-2' } as const
 const near = computed(() => (node.value ? neighbours(props.board.state.value, node.value.id) : []))
@@ -29,6 +38,29 @@ const open = computed(() => {
     return { to: sitePath(props.system, n.site), label: t('topology.open.site') }
   if (n.kind === 'aftn' || n.kind === 'intranet') return { to: '/network', label: t('topology.open.network') }
   return null
+})
+/** What is known of it from inside the AWOS's own network (FR-NET-006). */
+const inside = computed(() => {
+  const d = props.awos?.devices.find((x) => x.id === e.value?.id)
+  if (!d || !props.awos) return null
+  const lc = locale.value as Locale
+  const part = share(d.up, d.measured)
+  return {
+    how:
+      d.via === 'tailscale'
+        ? t('topology.inside.tailscale')
+        : t('topology.inside.from', { pc: props.awos.computer?.name ?? '' }),
+    // a CDP's status above says whether its data comes; here whether its computer answers
+    now: d.cdp
+      ? d.state === 'up'
+        ? t('topology.status.answers', { ms: whole(d.delay_ms ?? 1) })
+        : t(d.state === 'self' ? 'topology.status.silent' : 'topology.status.unknown')
+      : null,
+    online: d.via === 'tailscale',
+    share: part === null ? null : `${pct(part, lc)}%`,
+    usual: d.usual_ms && t('network.usually', { range: usual(d.usual_ms, lc) }),
+    behind: props.awos.devices.filter((x) => x.before.includes(d.id)),
+  }
 })
 const heading = ref<HTMLElement | null>(null)
 watch(heading, (h) => h?.focus({ preventScroll: true }))
@@ -64,6 +96,26 @@ watch(heading, (h) => h?.focus({ preventScroll: true }))
         <dd class="num break-all" data-testid="topology-address">
           <span v-for="a in addressesOf(node.address)" :key="a" class="block">{{ a }}</span>
         </dd>
+      </template>
+      <template v-if="inside">
+        <dt class="text-ink-3">{{ t('topology.inside.title') }}</dt>
+        <dd data-testid="topology-inside">
+          {{ inside.how }}<template v-if="inside.now">: {{ inside.now }}</template>
+        </dd>
+        <template v-if="inside.share">
+          <dt class="text-ink-3">{{ t('network.period.24h') }}</dt>
+          <dd>
+            {{
+              t(inside.online ? 'topology.inside.online' : 'topology.inside.share', {
+                share: inside.share,
+              })
+            }}<template v-if="inside.usual">, {{ inside.usual }}</template>
+          </dd>
+        </template>
+        <template v-if="inside.behind.length">
+          <dt class="text-ink-3">{{ t('topology.inside.behind') }}</dt>
+          <dd>{{ namesOf(inside.behind) }}</dd>
+        </template>
       </template>
       <template v-if="e">
         <dt class="text-ink-3">{{ t('equipment.place') }}</dt>

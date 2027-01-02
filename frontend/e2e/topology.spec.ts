@@ -34,8 +34,8 @@ async function drag(page: Page, from: Locator, to: { x: number; y: number }) {
 test.describe('Topology', () => {
   test('the public sees names, areas and lines, and nothing else', async ({ page, t }) => {
     await page.goto(PAGE)
-    await expect(page.getByTestId('topology-node')).toHaveCount(13)
-    await expect(lines(page)).toHaveCount(12)
+    await expect(page.getByTestId('topology-node')).toHaveCount(15)
+    await expect(lines(page)).toHaveCount(14)
     const stage = page.getByTestId('topology-stage')
     await expect(stage.locator('path.line.cloud')).toHaveCount(1)
     await expect(stage).toContainText('Server & Client')
@@ -141,12 +141,12 @@ test.describe('Arranging a topology', () => {
     await bar.getByRole('button', { name: t('topology.line.power') }).click()
     await node(page, 'UPS').hover()
     await drag(page, node(page, 'UPS').locator('.port'), await middle(node(page, 'Server 1')))
-    await expect(lines(page)).toHaveCount(13)
+    await expect(lines(page)).toHaveCount(15)
     await expect(page.getByTestId('topology-stage').locator('path.line.power')).toHaveCount(1)
 
     // Ctrl+Z takes back the line, and only the line
     await page.keyboard.press('Control+z')
-    await expect(lines(page)).toHaveCount(12)
+    await expect(lines(page)).toHaveCount(14)
     await expect(node(page, 'UPS')).toBeVisible()
 
     // the same without a pointer: the item's own list, arrows and Delete
@@ -155,7 +155,7 @@ test.describe('Arranging a topology', () => {
     await popup(page)
       .getByRole('button', { name: t('topology.connect'), exact: true })
       .click()
-    await expect(lines(page)).toHaveCount(13)
+    await expect(lines(page)).toHaveCount(15)
     const x = (await middle(node(page, 'Radio A'))).x
     await node(page, 'Radio A').press('ArrowRight')
     await expect.poll(async () => (await middle(node(page, 'Radio A'))).x).toBeGreaterThan(x)
@@ -213,7 +213,7 @@ test.describe('Arranging a topology', () => {
     )
     await kinds.getByRole('button', { name: t('topology.line.serial') }).click()
     await expect(page.getByTestId('topology-stage').locator('path.line.serial')).toHaveCount(1)
-    await expect(lines(page)).toHaveCount(12)
+    await expect(lines(page)).toHaveCount(14)
   })
 
   test('addresses are for Admins, and never part of a name', async ({ page, t }) => {

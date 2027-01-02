@@ -43,6 +43,8 @@ routes from the tailnet, so a subnet another device advertises can never reach S
 - `ip route` on the host is unchanged;
 - the tailscale container has joined: its log shows the login, and the device appears in the admin console as
   `simola-<environment>` with `tag:simola` (the key is not needed again);
+- its socket file stands in the named volume `tailnet-socket` (PRD v2.43), where the worker reads, without the right to
+  change anything, which devices Tailscale calls online (`awos-network.md` §8);
 - the worker's log shows "fetch cycle" lines, and Health (signed in) shows the AWOS web page row: last successful
   fetch under 2 minutes old;
 - WIDB's board shows today's minutes, 2–4 minutes old.

@@ -11,6 +11,7 @@ import type {
   Assets,
   AuditFilter,
   AuditPage,
+  AwosNetResponse,
   CalendarResponse,
   Calibration,
   CalibrationDraft,
@@ -169,6 +170,8 @@ export const api = {
   /** The station's networks (FR-NET), for signed-in users. */
   network: (period: NetPeriod) => get<NetworkResponse>('/network', { period }),
   networkProblems: () => get<ProblemsResponse>('/network/problems'),
+  /** The devices inside the AWOS's own networks (FR-NET-006), for signed-in users. */
+  awosNetworks: (period: NetPeriod) => get<AwosNetResponse>('/network/awos', { period }),
   /** Pictures of the system's own web page (FR-PIC), for signed-in users: the newest, and the days that have one. */
   pictures: (code: string, from: string, to: string) =>
     get<Pictures>(`/systems/${encodeURIComponent(code)}/pictures`, { from, to }),

@@ -18,6 +18,7 @@ from simola.api.routers import (
     admin_ops,
     alarms,
     auth,
+    awosnet,
     dq,
     equipment,
     exports,
@@ -129,6 +130,7 @@ def create_app() -> FastAPI:
     app.include_router(alarms.admin_router)
     app.include_router(reports.router)
     app.include_router(network.router)
+    app.include_router(awosnet.router)
     app.include_router(pictures.router)
     app.include_router(exports.router)
     app.include_router(integration.router)

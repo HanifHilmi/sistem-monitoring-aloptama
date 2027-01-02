@@ -525,8 +525,9 @@ export interface TemporaryPassword {
   temporary_password: string
 }
 
-/** What a key of another application may read (FR-INT-001); a key has one of them, chosen when it is made. */
-export const KEY_SCOPES = ['components', 'reports'] as const
+/** What a key is for (FR-INT-001); it has one of them, chosen when it is made. `awos-network` is for the computer that
+ *  checks the AWOS's network (FR-NET-005). */
+export const KEY_SCOPES = ['components', 'reports', 'awos-network'] as const
 export type KeyScope = (typeof KEY_SCOPES)[number]
 export interface ApplicationKey {
   id: number
@@ -835,6 +836,9 @@ export interface TopoEquipment {
   /** how many parts are installed */
   parts: number
 }
+/** Of equipment: the computer that checks the AWOS's network, or a device it checks, with or without a problem raised
+ *  when it doesn't answer (FR-NET-005) */
+export type TopoCheck = 'from' | 'alert' | 'quiet'
 export interface TopoNode {
   id: string
   name: string
@@ -849,6 +853,7 @@ export interface TopoNode {
   equipment?: TopoEquipment | null
   /** one, or several with commas between them; for an Admin only */
   address?: string | null
+  check?: TopoCheck | null
 }
 export interface TopoLink {
   id: string
@@ -889,6 +894,7 @@ export interface TopologyDraft {
     x: number
     y: number
     address: string | null
+    check: TopoCheck | null
   }[]
   links: TopoLink[]
 }
@@ -1687,6 +1693,63 @@ export interface NetworkResponse {
   aftn: NetAftn | null
   events: NetEvent[]
   events_total: number
+}
+
+// ---- the AWOS's own network, seen from inside it (FR-NET-006) ---------------------------------------
+/** self: it didn't answer; before: cut off with a device on the way to it; all: nothing answered, so the computer that
+ *  checks lost its own connection */
+export type AwosCause = 'self' | 'before' | 'all'
+export interface AwosRun {
+  kind: AwosCause | 'off'
+  from: string
+  to: string
+  /** the device that took it along */
+  before: number | null
+}
+export interface AwosDevice {
+  /** the equipment's */
+  id: number
+  name: string
+  icon: TopoIcon
+  cdp: string | null
+  /** pinged by the computer inside, or known from SIMOLA's own Tailscale */
+  via: 'computer' | 'tailscale'
+  /** false: it may be switched off, and raises no problem */
+  alert: boolean
+  /** where the drawing puts it */
+  area: string | null
+  /** the device that receives the last radio link on the way to it */
+  group: number | null
+  /** how the last piece of the way goes */
+  over: 'cable' | 'wireless'
+  /** checked devices on every way to it, the nearest to the computer first */
+  before: number[]
+  /** unknown: no check in the last minutes; none: never measured */
+  state: 'up' | AwosCause | 'unknown' | 'none'
+  since: string | null
+  cut_by: number | null
+  delay_ms: number | null
+  usual_ms: [number, number] | null
+  measured: number
+  up: number
+  runs: AwosRun[]
+  days?: { day: string; measured: number; up: number }[]
+}
+export interface AwosNet {
+  system: string
+  from: string
+  to: string
+  measuring_since: string | null
+  /** null: nothing here is checked from inside */
+  computer: { id: number; name: string; state: 'none' | 'reporting' | 'silent'; since: string | null } | null
+  devices: AwosDevice[]
+  /** how SIMOLA itself sees the CDPs that are checked from inside as well */
+  cdps: { id: number; code: string; simola: 'data' | 'answers' | 'lost' | 'unknown' | null }[]
+}
+export interface AwosNetResponse {
+  as_of: string
+  period: NetPeriod
+  systems: AwosNet[]
 }
 
 /** Pictures of a system's own web page (FR-PIC), for signed-in users. */

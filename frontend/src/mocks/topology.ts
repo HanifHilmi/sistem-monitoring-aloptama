@@ -3,6 +3,7 @@
 // The browser's store `simola-sample-topology` can hold drawings to show instead ({system: Saved}).
 import type {
   TopoArea,
+  TopoCheck,
   TopoEquipment,
   TopoIcon,
   TopoKind,
@@ -16,7 +17,7 @@ import type {
   Role,
   SystemInfo,
 } from '@/api/types'
-import { looksLikeAddress } from '@/utils/topology'
+import { addressesOf, looksLikeAddress, onTailscale } from '@/utils/topology'
 import { SYSTEM } from './data'
 import * as digi from './digi'
 import * as equipment from './equipment'
@@ -37,6 +38,7 @@ const at = (
   y: number,
   name: string | null = null,
   address: string | null = null,
+  check: TopoCheck | null = null,
 ): Stored['nodes'][number] => ({
   id,
   kind,
@@ -47,6 +49,7 @@ const at = (
   x,
   y,
   address,
+  check,
 })
 const box = (id: string, label: string, x: number, y: number, w: number, h: number): TopoArea => ({
   id,
@@ -76,15 +79,17 @@ const seed = (): Record<string, Stored> => ({
       at('n2', 'site', 'middle', 'site', 580, 180),
       at('n3', 'site', '04', 'site', 980, 180),
       at('n4', 'free', null, 'radio', 180, 300, 'Radio A'),
-      at('n5', 'equipment', 5, 'ap', 580, 300, null, '192.0.2.21'),
+      at('n5', 'equipment', 5, 'ap', 580, 300, null, '192.0.2.21', 'alert'),
       at('n6', 'free', null, 'radio', 980, 300, 'Radio B'),
       at('n7', 'free', null, 'radio', 180, 480, 'Radio main'),
       at('n8', 'free', null, 'hub', 390, 600, 'Hub', null),
-      at('n9', 'equipment', 1, 'server', 160, 600, null, '192.0.2.10, 198.51.100.10'),
-      at('n10', 'equipment', 3, 'pc', 620, 600, null, '192.0.2.31'),
-      at('n11', 'equipment', 5, 'ap', 580, 480, null, '192.0.2.22'),
+      at('n9', 'equipment', 1, 'server', 160, 600, null, '192.0.2.10, 198.51.100.10', 'alert'),
+      at('n10', 'equipment', 3, 'pc', 620, 600, null, '192.0.2.31', 'from'),
+      at('n11', 'equipment', 5, 'ap', 580, 480, null, '192.0.2.22', 'alert'),
       at('n12', 'aftn', null, 'aftn', 960, 480),
       at('n13', 'intranet', null, 'server', 960, 600),
+      at('n14', 'equipment', 8, 'camera', 790, 300, null, '192.0.2.40', 'alert'),
+      at('n15', 'equipment', 9, 'pc', 390, 480, null, '192.0.2.32', 'quiet'),
     ],
     links: [
       line('l1', 'n1', 'n4'),
@@ -99,6 +104,8 @@ const seed = (): Record<string, Stored> => ({
       line('l10', 'n8', 'n10'),
       line('l11', 'n10', 'n13', 'cloud'),
       line('l12', 'n13', 'n12'),
+      line('l13', 'n5', 'n14'),
+      line('l14', 'n15', 'n8'),
     ],
   },
 })
@@ -121,6 +128,14 @@ function store() {
   } catch {
     /* ignore */
   }
+}
+/** What is ticked to be checked, and the computer that checks (simola.topology.take_checks). */
+export const ticked = (system: string) => {
+  const out = new Map<number, { id: number; icon: TopoIcon; check: TopoCheck }>()
+  for (const n of current()[system]?.nodes ?? [])
+    if (n.equipment !== null && n.check)
+      out.set(n.equipment, { id: n.equipment, icon: n.icon, check: n.check })
+  return [...out.values()]
 }
 export const has = (system: string) => !!current()[system]?.nodes.length
 
@@ -172,6 +187,7 @@ export function view(code: string, role: Role | null, now: number): Topology | n
       own_name: own(n),
       site: n.site,
       equipment: n.equipment === null ? null : byId.get(n.equipment)!,
+      check: n.check ?? null,
     }),
     ...(role === 'admin' && { address: n.address }),
   }))
@@ -222,6 +238,12 @@ export function save(code: string, d: TopologyDraft, by: string, now: number): s
   const names = [...d.nodes.map((n) => n.name), ...d.areas.map((a) => a.label)]
   if (names.some((n) => n && looksLikeAddress(n))) return 'name_is_address'
   if (d.nodes.some((n) => n.kind === 'free' && !n.name?.trim())) return 'name_required'
+  const checks = d.nodes.filter((n) => n.kind === 'equipment' && n.check)
+  const from = new Set(checks.filter((n) => n.check === 'from').map((n) => n.equipment))
+  if (from.size > 1) return 'check_one_from'
+  if (checks.some((n) => n.check !== 'from' && !addressesOf(n.address).length)) return 'check_needs_address'
+  if (checks.some((n) => n.check !== 'from' && !onTailscale(n.address)) && !from.size)
+    return 'check_needs_from'
   // a piece of equipment has one name: a new one goes to its record, and the drawing keeps none
   const renamed = new Map<number, string>()
   for (const n of d.nodes)

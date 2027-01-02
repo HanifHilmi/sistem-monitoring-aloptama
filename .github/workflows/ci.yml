@@ -112,6 +112,15 @@ jobs:
           path: frontend/playwright-report/
           retention-days: 7
 
+  awos-network:
+    # The program for the computer inside the AWOS's network (FR-NET-005), as Windows itself runs it: installed, run as
+    # Local Service against a stand-in for SIMOLA, interrupted, and removed again.
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: python tools/awos-network/test_on_windows.py
+
   zap:
     # OWASP ZAP baseline (passive) scan, PRD §15.4, then a backup and restore check (NFR-BAK). The whole stack
     # runs on GitHub's runner with throwaway passwords: this job never reaches staging or production. It fails
@@ -180,7 +189,7 @@ jobs:
 
   images:
     runs-on: ubuntu-latest
-    needs: [backend, frontend, security, e2e, zap]
+    needs: [backend, frontend, security, e2e, zap, awos-network]
     steps:
       - uses: actions/checkout@v7
       - run: docker build -t simola-backend:ci backend

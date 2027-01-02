@@ -86,6 +86,9 @@ services:
       WEB_CONCURRENCY: ${SIMOLA_API_WORKERS:-2}
       # Addresses that may read the latest AWOS reports without a sign-in, until their application has a key (D:RPT).
       SIMOLA_REPORTS_OPEN_TO: ${SIMOLA_REPORTS_OPEN_TO:-}
+      # Address ranges that are off limits: none of them is ever given to the computer in the AWOS's network to check
+      # (FR-NET-005). The same variable as netcheck's.
+      SIMOLA_FORBIDDEN_NETS: ${SIMOLA_FORBIDDEN_NETS:-}
     # What other applications on this server read with their key (/api/integration/, PRD §11.7): Coolify's proxy
     # passes it straight to the API, only under a name that exists inside the server and only for callers from
     # Docker's own networks. The public web server refuses the path (frontend/nginx.conf). The names differ per
@@ -134,6 +137,10 @@ services:
       SIMOLA_NET_DIR: /data/net
       # Where the drawing service listens (FR-PIC-001). The worker reads the systems' pages for it.
       SIMOLA_PICTURES_SOCKET: /data/pictures/draw.sock
+      # SIMOLA's own Tailscale answers here which devices are online (FR-NET-005). The worker isn't root, so it can
+      # only read.
+      SIMOLA_TAILNET_SOCKET: /run/tailnet/tailscaled.sock
+      SIMOLA_FORBIDDEN_NETS: ${SIMOLA_FORBIDDEN_NETS:-}
     volumes:
       # The host folder that holds the two CDP share mounts (SIMOLA_CDP1_DIR, SIMOLA_CDP2_DIR). The shares
       # must be read-only on the host (SIMOLA never writes to AWOS shares, NFR-SEC-006/009). Binding the folder
@@ -153,6 +160,7 @@ services:
       - fetch-copies:/data/fetch
       - net-checks:/data/net:ro
       - pictures-socket:/data/pictures:ro
+      - tailnet-socket:/run/tailnet:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -248,7 +256,11 @@ services:
       TS_ACCEPT_DNS: "false"
       TS_OUTBOUND_HTTP_PROXY_LISTEN: 0.0.0.0:1055
       TS_EXTRA_ARGS: --accept-routes=false
+      # Its socket file stands in a folder the worker sees, for the list of devices (FR-NET-005). Nothing is opened on
+      # the network for it.
+      TS_SOCKET: /run/tailnet/tailscaled.sock
     volumes:
+      - tailnet-socket:/run/tailnet
       - type: bind
         source: ${SIMOLA_TS_STATE_DIR:-./data/tailscale}
         target: /var/lib/tailscale
@@ -302,3 +314,5 @@ volumes:
   net-checks:
   # Only the socket file between the worker and the drawing service.
   pictures-socket:
+  # Only the socket file of SIMOLA's own Tailscale.
+  tailnet-socket:

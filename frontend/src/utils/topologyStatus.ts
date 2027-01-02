@@ -1,6 +1,8 @@
-// What SIMOLA knows of the things in a topology (FR-REG-010): only from what it already reads. Nothing is asked for the
-// drawing, so most things have no status, which means "not monitored" and never "all is well".
-import type { NetworkResponse, StatusResponse, TopoNode } from '@/api/types'
+// What SIMOLA knows of the things in a topology (FR-REG-010): from what it already reads, and from the computer that
+// checks the ticked devices on the AWOS's own network (FR-NET-006). Anything else has no status, which means "not
+// monitored" and never "all is well".
+import type { AwosNet, NetworkResponse, StatusResponse, TopoNode } from '@/api/types'
+import { whole } from './awosNet'
 
 export type TopoTone = 'ok' | 'warn' | 'bad' | 'off'
 export interface TopoStatus {
@@ -52,12 +54,36 @@ function lineStatus(kind: 'aftn' | 'intranet', net: NetworkResponse, t: Translat
   return { tone, text: t(`network.state.${line.state}`), since: tone === 'bad' ? line.since : null }
 }
 
+/** A device of the AWOS's own network, or the computer in it that checks (FR-NET-006). */
+function insideStatus(id: number, awos: AwosNet, t: Translate): TopoStatus | null {
+  if (awos.computer?.id === id) {
+    const { state, since } = awos.computer
+    const tone = state === 'reporting' ? 'ok' : state === 'silent' ? 'warn' : 'off'
+    return { tone, text: t(`topology.status.pc_${state}`), since }
+  }
+  const d = awos.devices.find((x) => x.id === id)
+  if (!d) return null
+  const said = (tone: TopoTone, key: string, since: string | null = null) => ({
+    tone,
+    text: t(`topology.status.${key}`, { ms: d.delay_ms === null ? 0 : whole(d.delay_ms) }),
+    since,
+  })
+  if (d.via === 'tailscale' && d.state === 'up') return said('ok', 'online')
+  if (d.via === 'tailscale' && d.state === 'self') return said('off', 'offline', d.since)
+  if (d.state === 'up') return said('ok', d.delay_ms === null ? 'present' : 'answers')
+  // a computer that somebody may have switched off is no fault
+  if (d.state === 'self') return said(d.alert ? 'bad' : 'off', 'silent', d.since)
+  if (d.state === 'before') return said('off', 'cutOff')
+  return said('off', d.state === 'none' ? 'neverMeasured' : 'unknown')
+}
+
 /** The status of every thing SIMOLA knows something about, by its id in the drawing. */
 export function statusesOf(
   nodes: TopoNode[],
   live: StatusResponse | null,
   net: NetworkResponse | null,
   t: Translate,
+  awos: AwosNet | null = null,
 ): Record<string, TopoStatus> {
   const out: Record<string, TopoStatus> = {}
   for (const n of nodes) {
@@ -65,6 +91,8 @@ export function statusesOf(
     if (n.kind === 'site' && n.site && live) found = siteStatus(n.site, live, t)
     else if (n.kind === 'equipment' && n.equipment?.cdp && live) found = cdpStatus(n.equipment.cdp, live, t)
     else if ((n.kind === 'aftn' || n.kind === 'intranet') && net) found = lineStatus(n.kind, net, t)
+    // a CDP says whether its data comes; whether it answers inside is among its details
+    if (!found && n.kind === 'equipment' && n.equipment && awos) found = insideStatus(n.equipment.id, awos, t)
     if (found) out[n.id] = found
   }
   return out

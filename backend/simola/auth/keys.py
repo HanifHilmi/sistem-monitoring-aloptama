@@ -1,7 +1,7 @@
 """Keys of other applications that read SIMOLA (FR-INT-001, D:KEY).
 
 An Admin makes a key; it is shown once and only its SHA-256 is stored, like a session's token. It is random and long,
-so a plain hash is enough. Each key reads one thing (``SCOPES``) and can change nothing. It is sent as
+so a plain hash is enough. Each key is for one thing (``Scope``) and can change nothing. It is sent as
 ``Authorization: Bearer simola_...``; a key that was turned off is refused at once.
 """
 
@@ -17,8 +17,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from simola.auth.sessions import token_hash
 
-# What a key may read: every component's calibration and records, or the AWOS reports and whether AFTN sends them
-Scope = Literal["components", "reports"]
+# What a key is for: reading every component's calibration and records; reading the AWOS reports and whether AFTN sends
+# them; or handing in what a computer inside the AWOS's network found there (FR-NET-005)
+Scope = Literal["components", "reports", "awos-network"]
 PREFIX = "simola_"
 MAX_LENGTH = 200
 TOUCH_EVERY = timedelta(minutes=1)  # last_used_at is refreshed at most this often

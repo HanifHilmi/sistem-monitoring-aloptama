@@ -249,7 +249,22 @@
       "sensor_drifting": "{site} · {field} bergeser: {offset} terhadap lokasi lain",
       "net_lan_down": "Internet lewat LAN terputus, di {cause}",
       "net_wlan_down": "Internet lewat WLAN terputus, di {cause}",
-      "net_intranet_down": "Intranet BMKG terputus, di {cause}"
+      "net_intranet_down": "Intranet BMKG terputus, di {cause}",
+      "awos_device_silent": "{device} tidak menjawab",
+      "awos_cut_off": "{device} tidak menjawab. {names} ikut putus",
+      "awos_cdp_silent": "{device} tidak menjawab {pc} di jaringan AWOS",
+      "awos_all_silent": "Tidak ada perangkat AWOS yang menjawab {pc}: periksa sambungan jaringan komputer itu",
+      "awos_pc_silent": "{pc} tidak melapor, jadi keadaan jaringan AWOS tidak diketahui"
+    },
+    "inside": {
+      "cdp_unreachable": {
+        "answers": ", tetapi menjawab {pc}: komputernya hidup, jalurnya yang putus",
+        "silent": ", dan juga tidak menjawab {pc}: komputernya mati atau sambungannya putus"
+      },
+      "source_unavailable": {
+        "answers": ", tetapi komputernya menjawab {pc}",
+        "silent": ", dan komputernya tidak menjawab {pc}"
+      }
     }
   },
   "status": {
@@ -634,7 +649,7 @@
     "days": "{n} hari"
   },
   "keys": {
-    "subtitle": "Aplikasi lain membaca SIMOLA dengan kuncinya sendiri. Kunci hanya bisa membaca, dan bisa dimatikan kapan saja.",
+    "subtitle": "Aplikasi lain memakai SIMOLA dengan kuncinya sendiri. Satu kunci untuk satu keperluan, dan bisa dimatikan kapan saja.",
     "new": "Buat kunci",
     "environment": {
       "production": "produksi",
@@ -653,11 +668,11 @@
     },
     "empty": {
       "title": "Belum ada kunci.",
-      "text": "Aplikasi lain butuh kunci untuk membaca data komponen atau laporan."
+      "text": "Aplikasi lain butuh kunci untuk memakai SIMOLA."
     },
     "lastUsed": "Terakhir dipakai",
     "never": "Belum pernah",
-    "waiting": "menunggu aplikasi itu membaca",
+    "waiting": "menunggu dipakai pertama kali",
     "made": "Dibuat",
     "by": "oleh {name}",
     "way": "Jalur",
@@ -679,6 +694,15 @@
         "from": "Lewat alamat publik SIMOLA.",
         "way": "Alamat publik SIMOLA",
         "wayNote": "lewat internet"
+      },
+      "awos-network": {
+        "title": "Hasil periksa jaringan AWOS",
+        "short": "mengirim hasil periksa jaringan AWOS",
+        "flow": "hasil periksa jaringan AWOS",
+        "text": "Untuk komputer yang memeriksa jaringan AWOS: mengambil daftar perangkat yang dicentang di Topologi, termasuk alamatnya, dan mengirim hasilnya. Tidak membuka data cuaca, laporan, atau halaman apa pun.",
+        "from": "Lewat alamat publik SIMOLA.",
+        "way": "Alamat publik SIMOLA",
+        "wayNote": "lewat internet"
       }
     },
     "history": {
@@ -689,20 +713,20 @@
     "spanOff": "{from} sampai {to} · dimatikan oleh {name}",
     "name": "Nama",
     "nameHint": "Aplikasi yang akan memakainya. Nama ini muncul di log audit.",
-    "mayRead": "Boleh membaca",
+    "mayRead": "Untuk",
     "fixed": "Tidak bisa diubah setelah kunci dibuat. Untuk pilihan lain, buat kunci baru.",
-    "cannot": "Kunci tidak bisa mengubah apa pun, membuka halaman SIMOLA, atau membaca yang tidak dipilih.",
+    "cannot": "Kunci tidak bisa mengubah yang sudah tersimpan, membuka halaman SIMOLA, atau dipakai untuk keperluan lain.",
     "issued": {
       "title": "Kunci untuk {name}",
-      "reads": "Boleh membaca: {what}",
+      "reads": "Untuk: {what}",
       "once": "Hanya ditampilkan sekarang. SIMOLA tidak menyimpannya. Tempelkan langsung di pengaturan aplikasi itu, jangan kirim lewat chat atau email. Kalau hilang, buat kunci baru.",
       "others": "Kalau aplikasinya dikelola orang lain, serahkan langsung ke orangnya.",
-      "after": "Setelah ditutup, kunci tampil sebagai “{state}” sampai aplikasi itu membaca untuk pertama kali."
+      "after": "Setelah ditutup, kunci tampil sebagai “{state}” sampai dipakai untuk pertama kali."
     },
     "off": {
       "open": "Matikan…",
       "title": "Matikan kunci {name}?",
-      "text": "Aplikasi itu langsung tidak bisa membaca SIMOLA. Kunci yang dimatikan tidak bisa dihidupkan lagi. Untuk mengganti kunci, buat yang baru dulu, pasang, lalu matikan yang ini.",
+      "text": "Aplikasi itu langsung tidak bisa memakai SIMOLA. Kunci yang dimatikan tidak bisa dihidupkan lagi. Untuk mengganti kunci, buat yang baru dulu, pasang, lalu matikan yang ini.",
       "yes": "Matikan"
     },
     "error": {
@@ -1566,7 +1590,10 @@
       "equipment_not_found": "Peralatan ini tidak ada.",
       "part_of_a_sensor": "Part sensor tidak bisa dihapus: kalibrasinya dihitung menurut part yang terpasang.",
       "name_is_address": "Nama tidak boleh berisi alamat jaringan: nama di diagram dapat dilihat publik.",
-      "invalid_drawing": "Diagram ini tidak dapat disimpan: ada garis atau area yang tidak cocok. Muat ulang halaman dan coba lagi."
+      "invalid_drawing": "Diagram ini tidak dapat disimpan: ada garis atau area yang tidak cocok. Muat ulang halaman dan coba lagi.",
+      "check_needs_address": "Perangkat yang diperiksa harus punya alamat jaringan.",
+      "check_needs_from": "Pilih dulu satu komputer yang memeriksa jaringan AWOS.",
+      "check_one_from": "Hanya satu komputer yang bisa memeriksa jaringan AWOS."
     },
     "pn": "P/N {pn}",
     "openPage": "Buka halaman sensor ini",
@@ -2274,6 +2301,73 @@
       "bad": "di bawah 95%"
     }
   },
+  "awosNet": {
+    "title": "Jaringan AWOS",
+    "from": "{system}, diperiksa dari {pc}",
+    "answering": "menjawab sekarang",
+    "devices": "{n} perangkat | {n} perangkat",
+    "present": "ada",
+    "head": {
+      "up": "Semua menjawab",
+      "fine": "Tidak ada gangguan",
+      "away": "{names} tidak menjawab",
+      "down": "{n} perangkat tidak menjawab | {n} perangkat tidak menjawab",
+      "all": "Tidak ada perangkat yang menjawab",
+      "silent": "{pc} tidak melapor",
+      "none": "{pc} belum pernah melapor"
+    },
+    "silent": "{name} tidak menjawab sejak {time} ({long}).",
+    "along": "{names} ada di belakangnya, jadi ikut tidak terjangkau. | {names} ada di belakangnya, jadi ikut tidak terjangkau.",
+    "where": {
+      "radio": "{near} masih menjawab, jadi gangguannya di {name}, listriknya, atau sambungan radio di antaranya.",
+      "cable": "{near} masih menjawab, jadi gangguannya di {name}, listriknya, atau kabel di antaranya.",
+      "own": "Gangguannya di {name}, listriknya, atau jalur ke sana."
+    },
+    "allSilent": "Tidak ada satu pun yang menjawab {pc} sejak {time}.",
+    "allSilentText": "Kemungkinan kabel jaringan komputer itu lepas, atau hub tempatnya tersambung mati.",
+    "unknown": "Keadaan perangkat tidak diketahui.",
+    "silentText": "{pc} mati, tidak terhubung, atau programnya berhenti. Kalau hanya tidak bisa mengirim, hasil pemeriksaannya menyusul sendiri.",
+    "noneText": "Program pemeriksa di {pc} belum dipasang, atau belum pernah terhubung.",
+    "now": {
+      "self": "tidak menjawab",
+      "before": "ikut putus",
+      "all": "tidak diketahui"
+    },
+    "group": {
+      "cable": "Lewat kabel",
+      "radio": "Lewat {name}",
+      "area": "{area}, lewat {name}"
+    },
+    "sides": {
+      "title": "CDP dari dua sisi",
+      "how": "SIMOLA lewat LAN stasiun, PC lewat jaringan AWOS",
+      "way": "Komputer {names} hidup. | Komputer {names} hidup.",
+      "wayText": "Yang putus jalur antara SIMOLA dan jaringan AWOS. Data yang tetap dicatat AWOS masuk sendiri setelah jalur pulih.",
+      "nobody": "{names} tidak menjawab dari kedua sisi. | {names} tidak menjawab dari kedua sisi.",
+      "nobodyText": "Komputernya mati, atau sambungan jaringannya putus.",
+      "inside": "{names} masih terhubung ke SIMOLA. | {names} masih terhubung ke SIMOLA.",
+      "insideText": "Hanya {pc} yang tidak mendapat jawaban: periksa kabel di sisi jaringan AWOS."
+    },
+    "simola": {
+      "data": "data",
+      "answers": "terhubung",
+      "lost": "putus",
+      "unknown": "tidak diketahui"
+    },
+    "read": {
+      "all": "tidak ada yang menjawab: sambungan komputer pemeriksa putus",
+      "before": "ikut putus dengan {name}",
+      "lost": "tidak menjawab {time}",
+      "always": "selalu menjawab"
+    },
+    "legend": {
+      "up": "menjawab",
+      "down": "tidak menjawab",
+      "behind": "ikut putus",
+      "quiet": "tidak menjawab, bukan masalah (komputer boleh mati)"
+    },
+    "footnote": "Diperiksa setiap menit. Perangkat tanpa alamat tidak bisa diperiksa."
+  },
   "pictures": {
     "title": "Tampilan sistem",
     "open": "Perbesar gambar tampilan sistem",
@@ -2382,7 +2476,17 @@
       "noData": "Tidak ada data",
       "data": "Ada data",
       "unknown": "Tidak diketahui",
-      "lost": "Tidak terhubung"
+      "lost": "Tidak terhubung",
+      "answers": "Menjawab, {ms} ms",
+      "present": "Menjawab",
+      "silent": "Tidak menjawab",
+      "cutOff": "Ikut putus",
+      "neverMeasured": "Belum pernah diperiksa",
+      "online": "Online",
+      "offline": "Offline",
+      "pc_reporting": "Melapor",
+      "pc_silent": "Tidak melapor",
+      "pc_none": "Belum pernah melapor"
     },
     "since": "sejak {time}",
     "notMonitored": "Tidak dipantau SIMOLA",
@@ -2483,6 +2587,23 @@
       "sensor": "Sensor",
       "aftn": "AFTN",
       "box": "Lainnya"
+    },
+    "inside": {
+      "title": "Diperiksa",
+      "from": "setiap menit, dari {pc}",
+      "tailscale": "setiap menit, lewat Tailscale",
+      "share": "{share} menjawab",
+      "online": "{share} online",
+      "behind": "Di belakangnya"
+    },
+    "check": {
+      "title": "Pemeriksaan",
+      "each": "Periksa setiap menit dari {pc}",
+      "tailscale": "Periksa setiap menit lewat Tailscale: online atau offline",
+      "alert": "Tampilkan di Masalah bila tidak menjawab 5 menit",
+      "from": "Komputer ini yang memeriksa jaringan AWOS",
+      "noAddress": "Isi alamatnya dulu.",
+      "first": "Perangkat lain bisa diperiksa setelah satu komputer dipilih untuk memeriksa."
     }
   }
 }

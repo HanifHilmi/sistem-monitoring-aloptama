@@ -11,6 +11,7 @@ import { dqRoute, isAdmin, pendingSuspects, pendingSuspectsIn, publicDetections 
 import { driftProblems, siteDrift } from './drift'
 import * as equipment from './equipment'
 import { flagsRoute, publicFlags } from './flags'
+import { awosNetworks, awosProblems } from './awosnet'
 import { network, networkProblems } from './network'
 import { picture, pictures } from './pictures'
 import * as topology from './topology'
@@ -106,9 +107,11 @@ function route(url: URL, method: string, body: unknown): Response {
   const p = url.pathname.replace(/^\/api\/v1/, '')
   const accounts = accountsRoute(p, url, method, body)
   if (accounts) return accounts
-  if (p === '/network' || p === '/network/problems') {
+  if (p === '/network' || p === '/network/problems' || p === '/network/awos') {
     if (!signedIn()) return json({ code: 'not_authenticated', title: 'Sign in first', status: 401 }, 401)
     if (p === '/network') return json(network((url.searchParams.get('period') ?? '24h') as never, now))
+    if (p === '/network/awos')
+      return json(awosNetworks((url.searchParams.get('period') ?? '24h') as never, now))
     return json({ generated_at: new Date(now).toISOString(), problems: networkProblems(now) })
   }
   // Supporting equipment and one sensor's own page (FR-REG-008), for signed-in users
@@ -283,6 +286,7 @@ function route(url: URL, method: string, body: unknown): Response {
         },
         ...reports.aftnProblems(now, signedIn()),
         ...alarms.alarmProblems(now, signedIn()),
+        ...(signedIn() ? awosProblems(data.SYSTEM.code, now) : []),
         ...driftProblems(now),
         ...calibrationProblems(now, signedIn()),
         // Pending suspect detections are for signed-in users only (PRD FR-DSH-010, OPEN-13).

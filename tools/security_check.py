@@ -75,6 +75,8 @@ REPORT_KEY_ROUTES = (
     "/api/v1/systems/{code}/reports/search",
     "/api/v1/systems/{code}/aftn/status",
 )
+# Where the computer inside the AWOS's network hands in what it found (FR-NET-005): a key of that kind only.
+HAND_IN_ROUTE = "/api/v1/systems/{code}/awos-network"
 # Fills in {day} in an address: any day will do, nothing may be answered before the sign-in.
 A_DAY = "2026-12-30"
 # Viewer and Admin. Alarm messages can name the station's equipment and network: never for the public (OPEN-13).
@@ -93,6 +95,7 @@ INTERNAL_ROUTES = (
     # The station's network lines (FR-NET-004)
     "/api/v1/network",
     "/api/v1/network/problems",
+    "/api/v1/network/awos",
     # The station's supporting equipment, and one sensor's own page with its numbers and calibrations (FR-REG-008)
     "/api/v1/systems/{code}/equipment",
     "/api/v1/systems/{code}/equipment/{item}",
@@ -168,6 +171,7 @@ KEY_ROUTES = (
 AUTH_ROUTES = ("/api/v1/auth/me", "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/password")
 # Every state-changing route the API may publish; a new one fails the check until it is reviewed here.
 KNOWN_WRITES = {
+    f"POST {HAND_IN_ROUTE}",
     "POST /api/v1/auth/login",
     "POST /api/v1/auth/logout",
     "POST /api/v1/auth/password",
@@ -442,7 +446,7 @@ def check_routes_and_writes(web: str, routes: list[tuple[str, str, dict[str, Any
         )
 
     extra = []
-    for p in (*INTERNAL_ROUTES, *ADMIN_ROUTES, *AUTH_ROUTES, *VIEWER_POSTS, *KEY_ROUTES):
+    for p in (*INTERNAL_ROUTES, *ADMIN_ROUTES, *AUTH_ROUTES, *VIEWER_POSTS, *KEY_ROUTES, HAND_IN_ROUTE):
         extra.append(filled(p))
     paths = sorted({p for _, p, _ in routes} | set(extra))
     bad = []
@@ -516,6 +520,8 @@ def check_keys(base: str) -> None:
         path = path.replace("{code}", "WIDN-CAT3")
         status, h, _ = http("GET", f"{base}{path}?day={day}&from={day}&to={day}", wrong)
         report(status == 401 or by_access(status, h), "keys", f"GET {path} with a wrong key -> {status}")
+    status, h, _ = http("POST", base + HAND_IN_ROUTE.replace("{code}", "WIDN-CAT3"), wrong)
+    report(status == 401 or by_access(status, h), "keys", f"POST {HAND_IN_ROUTE} with a wrong key -> {status}")
 
 
 def check_leaks(web: str, routes: list[tuple[str, str, dict[str, Any]]]) -> None:

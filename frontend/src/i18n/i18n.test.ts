@@ -40,6 +40,10 @@ const SAME_IN_BOTH = new Set([
   'problems.severity.minor',
   'problems.severity.info',
   'status.valid',
+  'topology.status.online', // as Tailscale says it, in both languages
+  'topology.status.offline',
+  'topology.inside.online',
+  'awosNet.simola.data',
   'sensor.min',
   'health.database',
   'overview.normal',

@@ -30,6 +30,7 @@ from simola.ingestion.cat3 import Cat3Ingestor
 from simola.ingestion.digi import DigiIngestor
 from simola.ingestion.net_files import NetReader
 from simola.ingestion.probe import Prober
+from simola.ingestion.tailnet import TailnetReader
 from simola.kpi.engine import recompute_days
 from simola.pictures.taker import PictureTaker
 from simola.registry import System, get_setting, load_systems
@@ -91,6 +92,7 @@ class Worker:
         self.systems: list[System] = []
         self.ingestors: dict[str, Cat3Ingestor] = {}
         self.network = NetReader(engine, settings.net_dir) if settings.net_dir else None
+        self.tailnet = TailnetReader(engine, settings.tailnet_socket) if settings.tailnet_socket else None
         # AWS Digi (FR-ING-018): its server's history files, fetched every minute; the server is not probed (P6).
         self.digi: dict[str, DigiIngestor] = {}
         self.probers: dict[str, Prober] = {}
@@ -295,6 +297,11 @@ class Worker:
         if self.network is not None:
             await self.network.cycle(datetime.now(UTC))
 
+    async def read_tailnet(self) -> None:
+        """Which ticked devices SIMOLA's own Tailscale calls online (FR-NET-005)."""
+        if self.tailnet is not None:
+            await self.tailnet.cycle(self.systems, datetime.now(UTC))
+
     async def take_pictures(self) -> None:
         """The systems' own web pages, as they look now (FR-PIC-001). Its own task: a page may take its time."""
         await self.pictures.cycle()
@@ -336,6 +343,7 @@ class Worker:
                         ),
                         asyncio.create_task(_each_minute(10, self.fetch_digi, "fetch-digi")),
                         asyncio.create_task(_every(15, self.read_network, "network")),
+                        asyncio.create_task(_each_minute(20, self.read_tailnet, "tailnet")),
                         asyncio.create_task(_every(5, self.take_pictures, "pictures")),
                         asyncio.create_task(_every(30, self.rollups, "rollups")),
                         asyncio.create_task(_every(5, self.run_jobs, "jobs")),

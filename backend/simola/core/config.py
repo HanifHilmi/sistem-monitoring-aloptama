@@ -66,6 +66,11 @@ class Settings(BaseSettings):
     # pages aren't asked twice as often (D:PIC-S2).
     pictures_interval_s: int | None = Field(default=None, ge=60)
 
+    # The AWOS's own network (FR-NET-005). The socket file of SIMOLA's own Tailscale, read for which devices are online.
+    # None: not read. And the address ranges, separated by commas, that are off limits: never given out to be checked.
+    tailnet_socket: Path | None = None
+    forbidden_nets: str = ""
+
     # The latest AWOS reports without a sign-in (D:RPT, PRD §11.7): the internet addresses, separated by commas, of
     # the applications that read them until they have a key of their own. Deployment configuration only. Empty: none.
     reports_open_to: str = ""
@@ -88,6 +93,11 @@ class Settings(BaseSettings):
     @classmethod
     def _addresses(cls, v: str) -> str:
         return ",".join(str(ipaddress.ip_address(a.strip())) for a in v.split(",") if a.strip())
+
+    @field_validator("forbidden_nets")
+    @classmethod
+    def _ranges(cls, v: str) -> str:
+        return ",".join(str(ipaddress.IPv4Network(n.strip())) for n in v.split(",") if n.strip())
 
     @property
     def pictures_every_s(self) -> int:

@@ -8,7 +8,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from simola import network
+from simola import awosnet, network
 from simola.api.deps import systems
 from simola.api.security import require_viewer
 from simola.core.db import connection
@@ -21,6 +21,14 @@ async def get_network(
     period: network.Period = Query(default="24h"), conn: AsyncConnection = Depends(connection)
 ) -> dict[str, Any]:
     return await network.view(conn, await systems(conn), period, datetime.now(UTC))
+
+
+@router.get("/awos")
+async def get_awos_networks(
+    period: network.Period = Query(default="24h"), conn: AsyncConnection = Depends(connection)
+) -> dict[str, Any]:
+    """The devices inside the AWOS's own networks (FR-NET-006)."""
+    return await awosnet.view(conn, await systems(conn), period, datetime.now(UTC))
 
 
 @router.get("/problems")

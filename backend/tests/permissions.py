@@ -45,6 +45,11 @@ MATRIX: dict[tuple[str, str], Need] = {
     ("GET", "/api/v1/systems/{code}/aftn/status"): "viewer",  # whether AFTN sends (FR-INT-006)
     ("GET", "/api/v1/network"): "viewer",  # the station's network lines and AFTN (FR-NET-004)
     ("GET", "/api/v1/network/problems"): "viewer",
+    ("GET", "/api/v1/network/awos"): "viewer",  # the devices inside the AWOS's own networks (FR-NET-006)
+    (
+        "POST",
+        "/api/v1/systems/{code}/awos-network",
+    ): "key",  # a computer in there hands its results in (FR-NET-005)
     # Pictures of the systems' own web pages: an AWOS's shows the METAR (FR-PIC-003, D:RPT)
     ("GET", "/api/v1/systems/{code}/pictures"): "viewer",
     ("GET", "/api/v1/systems/{code}/pictures/latest.jpg"): "viewer",

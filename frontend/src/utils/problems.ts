@@ -14,11 +14,17 @@ export function problemMessage(p: Problem, t: T, lc: Locale): string {
     if (v !== null && v !== undefined) params[k === 'lag_min' ? 'lag' : k] = v
   // where a network line is broken (FR-NET-001)
   if (p.code.startsWith('net_')) params.cause = t(`network.at.${params.cause}`)
+  // the devices that are cut off with another (FR-NET-007)
+  if (typeof params.names === 'string')
+    params.names = new Intl.ListFormat(lc === 'id' ? 'id-ID' : 'en-GB').format(params.names.split(', '))
   if (typeof params.offset === 'number')
     params.offset = offsetText(params.offset, String(params.field), String(params.unit ?? '') || null, lc)
-  return typeof params.n === 'number'
-    ? t(`problems.code.${p.code}`, params, params.n)
-    : t(`problems.code.${p.code}`, params)
+  const said =
+    typeof params.n === 'number'
+      ? t(`problems.code.${p.code}`, params, params.n)
+      : t(`problems.code.${p.code}`, params)
+  // a CDP that SIMOLA doesn't reach: whether it answers the computer inside the AWOS's own network
+  return params.inside ? said + t(`problems.inside.${p.code}.${params.inside}`, params) : said
 }
 
 /** Severity label colours, the same in the panel and on the dashboard. */

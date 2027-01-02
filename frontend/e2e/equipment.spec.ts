@@ -14,9 +14,9 @@ test.describe('Supporting equipment', () => {
     await expect(page.getByTestId('component-row')).toHaveCount(21)
     await page.getByRole('button', { name: new RegExp(`^${t('equipment.title')}`) }).click()
     await expect(page.getByTestId('component-row')).toHaveCount(0)
-    await expect(page.getByTestId('equipment-row')).toHaveCount(5)
+    await expect(page.getByTestId('equipment-row')).toHaveCount(7)
     const room = page.getByRole('region', { name: t('equipment.server') })
-    await expect(room.getByTestId('equipment-row')).toHaveCount(4)
+    await expect(room.getByTestId('equipment-row')).toHaveCount(5)
     await expectNoPageScroll(page)
     // the calibration board still counts the 21 sensors only
     await page.goto('/admin/calibration')
@@ -112,7 +112,7 @@ test.describe('Supporting equipment', () => {
     await remove.click()
     await ask.getByRole('button', { name: t('records.deleteYes') }).click()
     await expect(page).toHaveURL(/\/admin\/components\?.*list=equipment/)
-    await expect(page.getByTestId('equipment-row')).toHaveCount(4)
+    await expect(page.getByTestId('equipment-row')).toHaveCount(6)
     await page.goto(UPS)
     await expect(page.getByRole('alert')).toHaveText(t('records.error.equipment_not_found'))
 

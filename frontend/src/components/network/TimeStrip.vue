@@ -14,6 +14,8 @@ const props = defineProps<{
   read: (at: number) => string
   /** the bar has nothing to show: never measured */
   empty?: boolean
+  /** a lower bar, for one of many; an empty axis leaves its times to the page */
+  thin?: boolean
 }>()
 const tip = ref<{ at: number; text: string } | null>(null)
 
@@ -29,7 +31,7 @@ function leave(e: PointerEvent) {
 </script>
 
 <template>
-  <div class="relative">
+  <div class="relative" :class="{ thin }">
     <div
       class="bar"
       :class="boxes ? 'boxes' : empty ? 'off' : 'full'"
@@ -51,16 +53,22 @@ function leave(e: PointerEvent) {
       </template>
     </div>
     <p v-if="tip" class="tip num" data-testid="net-tip" :style="{ '--at': tip.at }">{{ tip.text }}</p>
-    <div class="axis num" aria-hidden="true">
+    <div v-if="axis.length" class="axis num" aria-hidden="true">
       <span v-for="(a, i) in axis" :key="i" :style="{ left: `${a.at}%` }">{{ a.label }}</span>
     </div>
   </div>
 </template>
 
 <style scoped>
+.relative {
+  --h: 1.75rem;
+}
+.thin {
+  --h: 1.1rem;
+}
 .bar {
   position: relative;
-  height: 1.75rem;
+  height: var(--h);
   overflow: hidden;
   border-radius: 0.25rem;
   touch-action: pan-y;
@@ -85,6 +93,13 @@ function leave(e: PointerEvent) {
 }
 .down {
   background: var(--s-bad);
+}
+/* cut off with something else, and switched off by somebody (FR-NET-006) */
+.behind {
+  background: color-mix(in srgb, var(--s-bad) 38%, var(--s-surface));
+}
+.quiet {
+  background: var(--s-line-strong);
 }
 .off {
   background: repeating-linear-gradient(-45deg, var(--s-line-strong) 0 2px, var(--s-surface) 2px 4px);
@@ -111,7 +126,7 @@ function leave(e: PointerEvent) {
 .tip {
   position: absolute;
   z-index: 2;
-  top: calc(1.75rem + 2px);
+  top: calc(var(--h) + 2px);
   left: calc(var(--at) * 100%);
   max-width: 100%;
   overflow: hidden;

@@ -1,7 +1,8 @@
 """The drawing of a system's topology (FR-REG-010, D:TOPO): what stands where, and what hangs on what.
 
-It is a drawing and nothing else. It connects to nothing, no figure reads it, and no other application gets it. Three
-kinds of things stand in it: the system's supporting equipment, what SIMOLA has data of (its sites, AFTN and the
+It is a drawing and nothing else. It connects to nothing, no figure reads it, and no other application gets it. An Admin
+can tick equipment in it that is to be checked on the AWOS's own network (``simola.awosnet``). Three kinds of things
+stand in it: the system's supporting equipment, what SIMOLA has data of (its sites, AFTN and the
 intranet server of the page *Jaringan*), and things that are only drawn.
 
 - Everybody sees the names, the areas and the lines of a drawing an Admin has saved.
@@ -19,7 +20,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
@@ -33,6 +34,9 @@ from simola.equipment import Equipment, looks_like_address
 from simola.registry import Site, System
 
 Role = Literal["public", "viewer", "admin"]
+# Of equipment: the computer that checks the AWOS's network, or a device it checks, with or without a problem raised
+# when it doesn't answer (FR-NET-005)
+Check = Literal["from", "alert", "quiet"]
 Icon = Literal[
     "radio", "ap", "camera", "pc", "server", "hub", "ups", "site", "aftn", "cloud", "solar", "sensor", "box"
 ]
@@ -96,6 +100,7 @@ class Node(_Part):
     y: Place
     # one, or several with commas between them: a computer in two networks has two (v2.37)
     address: str | None = Field(None, max_length=400, pattern=r"^[0-9A-Za-z.:/, _-]+$")
+    check: Check | None = None  # kept beside the drawing (``Saved.checks``), by the equipment
 
     @field_validator("address")
     @classmethod
@@ -127,6 +132,7 @@ class Saved:
     version: int
     saved_by: str
     saved_at: datetime
+    checks: dict[int, Check] = field(default_factory=dict)  # by the equipment's id
 
 
 class TopologyChanged(Exception):
@@ -168,6 +174,31 @@ def new_names(drawing: Drawing) -> dict[int, str]:
     for n in drawing.nodes:
         if n.equipment is not None and n.name is not None and out.setdefault(n.equipment, n.name) != n.name:
             raise records.RecordError("two_names")
+    return out
+
+
+def take_checks(drawing: Drawing) -> dict[int, Check]:
+    """The ticks of a checked drawing by equipment, taken out of its boxes. RecordError when they can't work together.
+    Two boxes of one piece of equipment have the same tick; if they differ, the one that says more counts."""
+    from simola import awosnet  # it reads drawings itself
+
+    out: dict[int, Check] = {}
+    addresses: dict[int, list[str | None]] = {}
+    for n in drawing.nodes:
+        if n.equipment is not None:
+            addresses.setdefault(n.equipment, []).append(n.address)
+            ranked = [c for c in ("from", "alert", "quiet") if c in (n.check, out.get(n.equipment))]
+            if ranked:
+                out[n.equipment] = ranked[0]
+        n.check = None
+    if sum(c == "from" for c in out.values()) > 1:
+        raise records.RecordError("check_one_from")
+    for i, c in out.items():
+        asked = awosnet.asked_at(addresses[i], awosnet.off_limits())
+        if c != "from" and asked is None:
+            raise records.RecordError("check_needs_address")
+        if c != "from" and asked is not None and asked[0] == "computer" and "from" not in out.values():
+            raise records.RecordError("check_needs_from")
     return out
 
 
@@ -304,6 +335,7 @@ def view(
                 "equipment": _equipment_view(things.items[n.equipment], parts or {}, today)
                 if n.equipment is not None
                 else None,
+                "check": saved.checks.get(n.equipment) if saved and n.equipment is not None else None,
             }
             | ({"address": n.address} if role == "admin" else {})
             for n in d.nodes
@@ -326,7 +358,7 @@ async def load(conn: AsyncConnection, system: System, *, lock: bool = False) -> 
     row = (
         await conn.execute(
             text(f"""
-            SELECT drawing, version, saved_by, saved_at FROM topology WHERE system_id = :s
+            SELECT drawing, version, saved_by, saved_at, checks FROM topology WHERE system_id = :s
             {"FOR UPDATE" if lock else ""}
         """),
             {"s": system.id},
@@ -334,8 +366,14 @@ async def load(conn: AsyncConnection, system: System, *, lock: bool = False) -> 
     ).first()
     if row is None:
         return None
-    drawing = json.loads(row.drawing) if isinstance(row.drawing, str) else row.drawing
-    return Saved(Drawing.model_validate(drawing), row.version, row.saved_by, row.saved_at)
+    drawing, checks = (json.loads(v) if isinstance(v, str) else v for v in (row.drawing, row.checks))
+    return Saved(
+        Drawing.model_validate(drawing),
+        row.version,
+        row.saved_by,
+        row.saved_at,
+        {int(i): c for i, c in checks.items()},
+    )
 
 
 async def read(conn: AsyncConnection, system: System, role: Role, today: date) -> dict[str, Any]:
@@ -347,10 +385,14 @@ async def read(conn: AsyncConnection, system: System, role: Role, today: date) -
 
 
 def changes(
-    before: Drawing, after: Drawing, things: Things, then: Things | None = None
+    before: Drawing,
+    after: Drawing,
+    things: Things,
+    then: Things | None = None,
+    ticks: tuple[dict[int, Check], dict[int, Check]] = ({}, {}),
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """What the audit log keeps of a save, as (before, after): names, and how many. Never an address. ``then`` is what
-    everything was called before, when the save renamed equipment."""
+    everything was called before, when the save renamed equipment, and ``ticks`` what was checked before and is now."""
     then = then or things
     old, new = ({n.id: n for n in d.nodes} for d in (before, after))
     both = [(old[i], n) for i, n in new.items() if i in old]
@@ -369,6 +411,10 @@ def changes(
         "addresses_changed": sum(a.address != b.address for a, b in both)
         + sum(n.address is not None for i, n in new.items() if i not in old),
     }
+    for i, item in things.items.items():
+        if ticks[0].get(i) != ticks[1].get(i):
+            was[f"check {item.name}"] = ticks[0].get(i)
+            now[f"check {item.name}"] = ticks[1].get(i)
     return was, now | {k: v for k, v in more.items() if v}
 
 
@@ -386,11 +432,13 @@ async def save(
     then = things = Things(system, await equipment.load(conn, system))
     after = checked(drawing, things)
     names = new_names(after)
+    checks = take_checks(after)
     saved = await load(conn, system, lock=True)
     if (saved.version if saved else 0) != version:
         raise TopologyChanged
     before = present(saved.drawing, things) if saved else Drawing(areas=[], nodes=[], links=[])
-    if saved is not None and before == after and not names:
+    checked_before = {i: c for i, c in saved.checks.items() if i in things.items} if saved else {}
+    if saved is not None and before == after and not names and checks == checked_before:
         return
     if names:
         for item_id, name in names.items():
@@ -401,16 +449,24 @@ async def save(
                 n.name = None
     written = await conn.execute(
         text("""
-        INSERT INTO topology (system_id, drawing, version, saved_by) VALUES (:s, CAST(:d AS jsonb), 1, :by)
+        INSERT INTO topology (system_id, drawing, version, saved_by, checks)
+        VALUES (:s, CAST(:d AS jsonb), 1, :by, CAST(:checks AS jsonb))
         ON CONFLICT (system_id) DO UPDATE
-        SET drawing = excluded.drawing, version = topology.version + 1, saved_by = excluded.saved_by, saved_at = now()
+        SET drawing = excluded.drawing, version = topology.version + 1, saved_by = excluded.saved_by, saved_at = now(),
+            checks = excluded.checks
         WHERE topology.version = :v
     """),
-        {"s": system.id, "d": after.model_dump_json(exclude_none=True), "by": actor, "v": version},
+        {
+            "s": system.id,
+            "d": after.model_dump_json(exclude_none=True),
+            "by": actor,
+            "v": version,
+            "checks": json.dumps(checks),
+        },
     )
     if written.rowcount != 1:  # two first saves at the same moment
         raise TopologyChanged
-    was, now = changes(before, after, things, then)
+    was, now = changes(before, after, things, then, (checked_before, checks))
     await audit.record(
         conn,
         "topology_saved",
