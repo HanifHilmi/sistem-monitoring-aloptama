@@ -10,13 +10,16 @@ Online means that the device is on and connected. It doesn't say that its progra
 
 from __future__ import annotations
 
+import asyncio
+import http.client
+import json
 import logging
+import socket
 from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from simola import awosnet
@@ -27,14 +30,37 @@ logger = logging.getLogger("simola.ingestion.tailnet")
 TIMEOUT_S = 10.0
 
 
-async def read_status(socket: Path) -> dict[str, Any]:
+class _ThroughFile(http.client.HTTPConnection):
+    """HTTP through a socket file. Python's own tools do: nothing outside SIMOLA's package is needed for it."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__("local-tailscaled.sock", timeout=TIMEOUT_S)
+        self.path = path
+
+    def connect(self) -> None:
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.settimeout(self.timeout)
+        self.sock.connect(str(self.path))
+
+
+def _ask(path: Path) -> dict[str, Any]:
+    connection = _ThroughFile(path)
+    try:
+        connection.request("GET", "/localapi/v0/status")
+        r = connection.getresponse()
+        if r.status != 200:
+            raise http.client.HTTPException(f"answer {r.status}")
+        status = json.loads(r.read())
+    finally:
+        connection.close()
+    if not isinstance(status, dict):
+        raise ValueError("not a list of devices")
+    return status
+
+
+async def read_status(path: Path) -> dict[str, Any]:
     """Tailscale's own state and its list of devices."""
-    transport = httpx.AsyncHTTPTransport(uds=str(socket))
-    async with httpx.AsyncClient(transport=transport, timeout=TIMEOUT_S) as client:
-        r = await client.get("http://local-tailscaled.sock/localapi/v0/status")
-        r.raise_for_status()
-        status: dict[str, Any] = r.json()
-        return status
+    return await asyncio.to_thread(_ask, path)
 
 
 def online(status: Mapping[str, Any]) -> dict[str, bool]:
@@ -78,7 +104,7 @@ class TailnetReader:
             return 0
         try:
             known = online(await read_status(self.socket))
-        except (httpx.HTTPError, ValueError) as exc:
+        except (OSError, http.client.HTTPException, ValueError) as exc:
             if not self.failing:  # once, not every minute
                 logger.warning("the list of Tailscale's devices can't be read", extra={"error": repr(exc)})
             self.failing = True

@@ -444,3 +444,47 @@ async def test_the_list_is_read_from_the_socket_file(tmp_path: Path) -> None:
     async with server:
         assert await tailnet.read_status(socket) == LIST
     assert asked[0].startswith(b"GET /localapi/v0/status ") and b"Host: local-tailscaled.sock" in asked[0]
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n",
+        b"HTTP/1.1 200 OK\r\nContent-Length: 4\r\n\r\nnope",
+        b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n[]",
+        b"what?\r\n\r\n",
+        b"",
+        None,
+    ],
+)
+async def test_a_list_that_cannot_be_read_stops_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, said: bytes | None
+) -> None:
+    """Whatever Tailscale answers, or when its socket file isn't there: no minute is written, and the worker goes on."""
+    import asyncio
+
+    async def answer(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        await reader.readuntil(b"\r\n\r\n")
+        writer.write(said or b"")
+        await writer.drain()
+        writer.close()
+
+    class Engine:
+        def connect(self) -> Engine:
+            return self
+
+        async def __aenter__(self) -> None: ...
+        async def __aexit__(self, *_: object) -> None: ...
+
+    async def plan(*_: object) -> awosnet.Plan:
+        return _plan({REMOTE: "quiet"})
+
+    monkeypatch.setattr(awosnet, "plan", plan)
+    path = tmp_path / "t.sock"
+    reader = tailnet.TailnetReader(Engine(), path)  # type: ignore[arg-type]
+    if said is None:
+        assert await reader.cycle([object()], NOW) == 0  # type: ignore[list-item]
+    else:
+        async with await asyncio.start_unix_server(answer, path=str(path)):
+            assert await reader.cycle([object()], NOW) == 0  # type: ignore[list-item]
+    assert reader.failing

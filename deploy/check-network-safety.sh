@@ -11,7 +11,7 @@
 set -eu
 
 python3 - <<'EOF'
-import ipaddress, json, os, subprocess, sys, time
+import ipaddress, json, os, subprocess, sys
 
 PRIVATE = [ipaddress.ip_network("172.16.0.0/12"), ipaddress.ip_network("192.168.0.0/16")]
 never = [ipaddress.ip_network(n.strip()) for n in os.environ.get("SIMOLA_FORBIDDEN_NETS", "").split(",") if n.strip()]
@@ -45,14 +45,25 @@ for p in pools:
         if base.overlaps(bad):
             problems.append(f"address pool {base} overlaps {bad}")
 
-# 3. The pools must be in effect: dockerd started after daemon.json last changed.
-pid = subprocess.run(["pidof", "dockerd"], capture_output=True, text=True).stdout.split()
-if not pid:
-    problems.append("dockerd is not running")
-elif pools:
-    elapsed = int(subprocess.run(["ps", "-o", "etimes=", "-p", pid[0]], capture_output=True, text=True).stdout)
-    if os.path.getmtime(path) > time.time() - elapsed:
-        problems.append(f"{path} changed after dockerd started: restart Docker for the pools to apply")
+# 3. The pools must be in effect: the running daemon itself says which ones it hands out. It may have been started before
+# daemon.json last changed: a reload takes over some settings, but not the pools.
+def spans(found):
+    return sorted((str(ipaddress.ip_network(p.get("base") or p["Base"])), int(p.get("size") or p["Size"])) for p in found)
+
+info = subprocess.run(["docker", "info", "--format", "{{json .DefaultAddressPools}}"], capture_output=True, text=True)
+try:
+    running = json.loads(info.stdout) or []
+except json.JSONDecodeError:
+    running = None
+if info.returncode or running is None:
+    problems.append("the running Docker does not say which address pools it uses")
+elif pools and spans(running) != spans(pools):
+    problems.append(f"the running Docker uses {spans(running) or 'its built-in pools'}, {path} says {spans(pools)}: restart Docker")
+for p in running or []:
+    base = ipaddress.ip_network(p["Base"])
+    for bad in PRIVATE + never:
+        if base.overlaps(bad):
+            problems.append(f"the running Docker hands out {base}, which overlaps {bad}")
 
 if problems:
     print("NETWORK SAFETY CHECK FAILED - do not deploy:")

@@ -195,6 +195,13 @@ jobs:
       - run: docker build -t simola-backend:ci backend
       - name: The backend image can draw the monthly PDF (fonts and Pango)
         run: docker run --rm --network none simola-backend:ci python -m simola.report.render
+      - name: Every part of the backend starts with what the image holds
+        run: >-
+          docker run --rm --network none simola-backend:ci python -c
+          "import importlib, pkgutil, simola;
+          names = [m.name for m in pkgutil.walk_packages(simola.__path__, 'simola.')];
+          [importlib.import_module(n) for n in names];
+          print(len(names), 'modules')"
       - run: docker build --target pictures -t simola-pictures:ci backend
       - name: The drawing service can draw a page, as locked up as it runs (FR-PIC-001)
         run: >-
