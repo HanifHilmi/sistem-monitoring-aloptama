@@ -1,7 +1,7 @@
 // Records and calibration (R2.5, screens approved 2026-11-05). Sample data only: these tests record calibrations
 // and change records, which a deployed site must never get from a test run.
 import type { Page } from '@playwright/test'
-import { BOARD, expect, expectNoPageScroll, openRow, signIn, site, test } from './fixtures'
+import { AWOS, BOARD, expect, expectNoPageScroll, openRow, signIn, site, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: never changes records on a deployed site')
 
@@ -241,7 +241,7 @@ test.describe('Records and calibration', () => {
     await expect(cel.getByTestId('sensor-parts')).toContainText(sn)
   })
 
-  test('an overdue calibration is a Problems item for signed-in users', async ({ page, t }) => {
+  test('an overdue calibration is a Problems item for signed-in users', async ({ page, t, lang }) => {
     await page.goto(`/login?next=${encodeURIComponent(BOARD)}`)
     await signIn(page, t, 'siti')
     await page
@@ -252,7 +252,7 @@ test.describe('Records and calibration', () => {
     // the overdue calibrations of each system in one line, under its name, so a new fault stands out (v2.42)
     const words = t('problems.code.calibrations_overdue').split('|')[1]!.split('{n}')[1]!.split('{due}')[0]!
     const lines = panel.getByTestId('problem').filter({ hasText: words.trim() })
-    await expect(lines.getByTestId('problem-system')).toHaveText(['AWOS CAT.III', 'AWOS CAT.I'])
+    await expect(lines.getByTestId('problem-system')).toHaveText([AWOS[lang].cat3, AWOS[lang].cat1])
     const line = lines.nth(1)
     await expect(line).toContainText(`6${words.trimEnd()}`) // Tambelan's six
     await line.getByRole('link').click()

@@ -56,17 +56,9 @@ watch(
   },
 )
 
-// The wall screens: one system's board keeps a slim top bar, the screen of all systems has a head of its own.
-const wall = computed(() => route.meta.wall === 'board')
-const wallAll = computed(() => route.meta.wall === 'all')
-watch(
-  [wall, wallAll],
-  ([board, all]) => {
-    document.documentElement.classList.toggle('wall', board)
-    document.documentElement.classList.toggle('wall-all', all)
-  },
-  { immediate: true },
-)
+// The wall screens (FR-DSH-015) have a head of their own, and nothing on them to operate.
+const wall = computed(() => route.meta.wall === true)
+watch(wall, (on) => document.documentElement.classList.toggle('wall', on), { immediate: true })
 
 const theme = ref<ThemeChoice>(savedTheme())
 applyTheme(theme.value)
@@ -114,20 +106,13 @@ const upcoming = computed(() =>
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-2">{{
       t('nav.skip')
     }}</a>
-    <header v-if="!wallAll" class="sticky top-0 z-30 border-b border-line bg-surface">
-      <div
-        class="mx-auto flex h-12 items-center gap-3 px-3 sm:px-5"
-        :class="wall ? 'max-w-none' : 'max-w-[100rem]'"
-      >
+    <header v-if="!wall" class="sticky top-0 z-30 border-b border-line bg-surface">
+      <div class="mx-auto flex h-12 max-w-[100rem] items-center gap-3 px-3 sm:px-5">
         <RouterLink to="/" class="flex shrink-0 items-center gap-2 max-sm:min-h-10" @click="menuOpen = false">
           <SimolaMark class="h-5 w-auto text-accent" data-testid="brand-mark" />
           <span class="text-sm font-semibold tracking-tight">SIMOLA</span>
         </RouterLink>
-        <nav
-          v-if="!wall"
-          class="ml-3 hidden items-center gap-1 whitespace-nowrap xl:flex"
-          :aria-label="t('nav.menu')"
-        >
+        <nav class="ml-3 hidden items-center gap-1 whitespace-nowrap xl:flex" :aria-label="t('nav.menu')">
           <RouterLink
             to="/"
             class="rounded-md px-2.5 py-1.5 text-sm text-ink-2 hover:bg-sunken hover:text-ink"
@@ -170,41 +155,39 @@ const upcoming = computed(() =>
         </nav>
 
         <div class="ml-auto flex items-center gap-2">
-          <LiveStrip :compact="wall" @problems="problemsOpen = true" />
-          <template v-if="!wall">
-            <UserMenu />
-            <button
-              type="button"
-              class="icon-btn max-sm:hidden"
-              :aria-label="`${t('nav.theme')}: ${t(`nav.themeName.${theme}`)}`"
-              :title="t(`nav.themeName.${theme}`)"
-              @click="cycleTheme"
-            >
-              <span aria-hidden="true">{{ theme === 'dark' ? '☾' : theme === 'light' ? '☀' : '◐' }}</span>
-            </button>
-            <button
-              type="button"
-              class="icon-btn num max-sm:hidden"
-              :aria-label="`${t('nav.language')}: ${t('nav.switchTo')}`"
-              @click="setLocale(otherLocale)"
-            >
-              {{ otherLocale.toUpperCase() }}
-            </button>
-            <button
-              type="button"
-              class="icon-btn xl:hidden"
-              :aria-expanded="menuOpen"
-              aria-controls="mobile-nav"
-              :aria-label="t('nav.menu')"
-              @click="menuOpen = !menuOpen"
-            >
-              ☰
-            </button>
-          </template>
+          <LiveStrip @problems="problemsOpen = true" />
+          <UserMenu />
+          <button
+            type="button"
+            class="icon-btn max-sm:hidden"
+            :aria-label="`${t('nav.theme')}: ${t(`nav.themeName.${theme}`)}`"
+            :title="t(`nav.themeName.${theme}`)"
+            @click="cycleTheme"
+          >
+            <span aria-hidden="true">{{ theme === 'dark' ? '☾' : theme === 'light' ? '☀' : '◐' }}</span>
+          </button>
+          <button
+            type="button"
+            class="icon-btn num max-sm:hidden"
+            :aria-label="`${t('nav.language')}: ${t('nav.switchTo')}`"
+            @click="setLocale(otherLocale)"
+          >
+            {{ otherLocale.toUpperCase() }}
+          </button>
+          <button
+            type="button"
+            class="icon-btn xl:hidden"
+            :aria-expanded="menuOpen"
+            aria-controls="mobile-nav"
+            :aria-label="t('nav.menu')"
+            @click="menuOpen = !menuOpen"
+          >
+            ☰
+          </button>
         </div>
       </div>
       <nav
-        v-if="menuOpen && !wall"
+        v-if="menuOpen"
         id="mobile-nav"
         class="border-t border-line px-3 pb-2 pt-1 xl:hidden"
         :aria-label="t('nav.menu')"
@@ -271,19 +254,16 @@ const upcoming = computed(() =>
     <main
       id="main"
       class="mx-auto w-full flex-1"
-      :class="wallAll ? '' : ['px-3 sm:px-5', wall ? 'max-w-none py-3' : 'max-w-[100rem] py-4 sm:py-5']"
+      :class="wall ? '' : 'max-w-[100rem] px-3 py-4 sm:px-5 sm:py-5'"
     >
       <RouterView :key="pageKey" />
     </main>
-    <footer
-      v-if="!wall && !wallAll"
-      class="border-t border-line px-5 py-2.5 text-center text-[0.6875rem] text-ink-3"
-    >
+    <footer v-if="!wall" class="border-t border-line px-5 py-2.5 text-center text-[0.6875rem] text-ink-3">
       {{ t('app.footer') }} ·
       <RouterLink to="/definitions" class="tap hover:text-accent hover:underline">{{
         t('app.definitions')
       }}</RouterLink>
     </footer>
-    <ProblemsDrawer v-if="!wallAll" :open="problemsOpen" @close="problemsOpen = false" />
+    <ProblemsDrawer v-if="!wall" :open="problemsOpen" @close="problemsOpen = false" />
   </div>
 </template>

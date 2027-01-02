@@ -80,7 +80,7 @@ export const SYSTEM: SystemInfo = {
   code: CODE,
   type: 'AWOS_CAT1',
   kpi_profile: 'sla_ola',
-  name: n('AWOS CAT.I WIDB', 'AWOS CAT.I WIDB'),
+  name: n('AWOS CAT.I WIDB', 'AWOS Kat. I WIDB'),
   icao: 'WIDB',
   coverage_start: new Date(COVERAGE).toISOString(),
   cdps: [{ code: 'CDP1', preference: 1 }],

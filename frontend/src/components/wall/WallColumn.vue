@@ -16,7 +16,16 @@ import { useDisplayStore } from '@/stores/display'
 import { LEVEL_BG, pct } from '@/utils/format'
 import { when } from '@/utils/network'
 import { dayCells } from '@/utils/overview'
-import { columnMessage, lasted, splitProblems, wallTone, type WallTone } from '@/utils/wall'
+import {
+  cdpState,
+  columnMessage,
+  LAMP_SIGN,
+  lasted,
+  sinceOf,
+  splitProblems,
+  wallTone,
+  type WallTone,
+} from '@/utils/wall'
 
 // One system on the wall screen (FR-DSH-015): its state in the largest type, its CDPs and sensors as lamps, and the
 // month so far. What is wrong now fills the top of the column; the rest stays calm.
@@ -48,8 +57,8 @@ const quiet = computed(() => split.value.quiet.filter((p) => p.code !== 'aftn_no
 
 const at = (v: string | number) => when(v, props.now, lc.value)
 function sinceText(p: Problem): string {
-  const from = typeof p.params.since === 'string' ? Date.parse(p.params.since) : NaN
-  return Number.isNaN(from) ? '' : t('wall.since', { time: at(from), ago: lasted(from, props.now, t) })
+  const from = sinceOf(p)
+  return from === null ? '' : t('wall.since', { time: at(from), ago: lasted(from, props.now, t) })
 }
 const lastData = computed(() => props.status?.last_data_minute ?? props.summary.last_data_minute)
 
@@ -62,23 +71,23 @@ interface Cdp {
 const cdps = computed<Cdp[]>(() =>
   (props.status?.cdps ?? []).map((c) => {
     const of = (dot: string, note = '', text = '') => ({ code: cdpName(c.code), dot, note, tone: text })
-    if (c.contact?.state === 'lost' || c.data_flow === 'unknown')
-      return of('border-[0.16em] border-ink-3', t('wall.unknown'), 'text-ink-3')
-    if (c.data_flow === 'not_producing') return of('bg-bad', t('wall.noData'), 'text-bad')
-    if (c.reachability === 'unreachable') return of('bg-warn', t('wall.unreachable'), 'text-warn')
+    const state = cdpState(c)
+    if (state === 'unknown') return of('border-[0.16em] border-ink-3', t('wall.unknown'), 'text-ink-3')
+    if (state === 'no_data') return of('bg-bad', t('wall.noData'), 'text-bad')
+    if (state === 'unreachable') return of('bg-warn', t('wall.unreachable'), 'text-warn')
     return of('bg-ok')
   }),
 )
 
 // UX-002: a sign beside the colour, never colour alone.
-const LAMP: Record<ComponentStatus, { box: string; sign: string }> = {
-  valid: { box: 'bg-sunken text-ink-2', sign: '' },
-  field_missing: { box: 'bg-warn font-bold text-on-warn', sign: '!' },
-  stale: { box: 'bg-warn font-bold text-on-warn', sign: '!' },
-  no_data: { box: 'bg-bad font-bold text-on-bad', sign: '×' },
-  not_in_service: { box: 'bg-sunken text-ink-3', sign: '–' },
-  unknown: { box: 'bg-sunken text-ink-3', sign: '' },
-  flagged: { box: 'bg-flag/20 font-semibold text-flag', sign: '⚑' },
+const LAMP: Record<ComponentStatus, string> = {
+  valid: 'bg-sunken text-ink-2',
+  field_missing: 'bg-warn font-bold text-on-warn',
+  stale: 'bg-warn font-bold text-on-warn',
+  no_data: 'bg-bad font-bold text-on-bad',
+  not_in_service: 'bg-sunken text-ink-3',
+  unknown: 'bg-sunken text-ink-3',
+  flagged: 'bg-flag/20 font-semibold text-flag',
 }
 const sites = computed(() =>
   (props.info?.sites ?? []).map((s) => {
@@ -227,7 +236,7 @@ useFit(box, body)
             v-for="c in s.comps"
             :key="c.type"
             class="flex items-center gap-[0.28em] rounded-lg py-[0.22em] leading-tight"
-            :class="[LAMP[c.status].box, sites.length === 1 ? 'px-[0.5em]' : 'px-[0.34em]']"
+            :class="[LAMP[c.status], sites.length === 1 ? 'px-[0.5em]' : 'px-[0.34em]']"
             :data-status="c.status"
           >
             <i
@@ -240,7 +249,7 @@ useFit(box, body)
               class="h-[0.55em] w-[0.55em] rounded-full border-[0.1em] border-ink-3"
               aria-hidden="true"
             />
-            <span v-else aria-hidden="true">{{ LAMP[c.status].sign }}</span>
+            <span v-else aria-hidden="true">{{ LAMP_SIGN[c.status] }}</span>
             {{ c.type }}<span v-if="c.reason" class="text-[0.82em] font-medium">{{ c.reason }}</span>
             <span v-else class="sr-only">{{ c.word }}</span>
           </li>

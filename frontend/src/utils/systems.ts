@@ -15,6 +15,6 @@ export const UPCOMING_SYSTEMS = [
 export const upcoming = (present: { type: string }[] | null) =>
   present ? UPCOMING_SYSTEMS.filter((u) => !present.some((s) => s.type === u.type)) : []
 
-/** "AWOS CAT. III WIDN" -> "AWOS CAT. III": the airport is the same for every system. */
+/** "AWOS CAT.III WIDN" -> "AWOS CAT.III": the airport is the same for every system. */
 export const shortName = (s: SystemInfo, lc: Locale): string =>
   s.name[lc].replace(new RegExp(`\\s*${s.icao ?? '$^'}\\s*$`), '')

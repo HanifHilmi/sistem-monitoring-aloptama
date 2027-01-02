@@ -77,7 +77,6 @@ const SAME_IN_BOTH = new Set([
   'exports.col.missing_min',
   // Names and aviation terms the Indonesian screens keep in English (Product Owner, 2026-11-13). Sensor, parameter,
   // site and system names come from the registry, where they also read the same in both languages.
-  'nav.upcoming.cat1',
   'sensor.windRose',
   'sky.obscured',
   'sky.obscuredShare',

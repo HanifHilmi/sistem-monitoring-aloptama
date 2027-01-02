@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import type { NetAftn, NetLine, NetworkResponse, Problem, ReportEntry, Severity } from '@/api/types'
+import type {
+  NetAftn,
+  NetLine,
+  NetworkResponse,
+  Problem,
+  ReportEntry,
+  Severity,
+  StatusResponse,
+} from '@/api/types'
 import {
+  boardSizes,
+  cdpState,
   clockOffset,
   columnMessage,
   lamps,
@@ -119,5 +129,43 @@ describe('the columns', () => {
   it('give a system with several sites more room, and take two rows from five systems on', () => {
     expect(wallColumns([3, 1, 1])).toBe('minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr)')
     expect(wallColumns([3, 1, 1, 1, 1])).toBe('repeat(3, minmax(0, 1fr))')
+  })
+})
+
+describe("one system's board", () => {
+  const SCREEN = 67.5 // rem: a 16:9 screen's height
+  const used = (lines: number, sites: number) =>
+    6.75 + 4.375 + 0.75 + 2.125 + 3 + sites * 0.8125 + lines * (boardSizes(lines, sites).row + 0.125)
+
+  it('stands on one screen, however many lines a system has', () => {
+    for (const [lines, sites] of [
+      [10, 1],
+      [13, 1],
+      [28, 3],
+      [40, 5],
+    ] as const)
+      expect(used(lines, sites)).toBeLessThanOrEqual(SCREEN)
+  })
+
+  it('has text of 22 px or more on full HD with the lines of AWOS CAT.III, and larger with fewer', () => {
+    expect(boardSizes(28, 3).text).toBeGreaterThanOrEqual(1.375)
+    expect(boardSizes(10, 1).text).toBe(2.125)
+    expect(boardSizes(40, 5).text).toBeLessThan(boardSizes(40, 5).row) // never higher than its line
+  })
+})
+
+describe("a CDP's state", () => {
+  type CdpStatus = StatusResponse['cdps'][number]
+  const cdp = (over: Partial<CdpStatus>) =>
+    cdpState({ code: 'CDP1', data_flow: 'producing', reachability: 'reachable', ...over } as CdpStatus)
+
+  it('is the worst thing known about it; without contact nothing is known', () => {
+    expect(cdp({})).toBe('ok')
+    expect(cdp({ reachability: 'unreachable' })).toBe('unreachable')
+    expect(cdp({ reachability: 'unreachable', data_flow: 'not_producing' })).toBe('no_data')
+    expect(cdp({ data_flow: 'unknown' })).toBe('unknown')
+    expect(cdp({ data_flow: 'not_producing', contact: { state: 'lost' } as CdpStatus['contact'] })).toBe(
+      'unknown',
+    )
   })
 })

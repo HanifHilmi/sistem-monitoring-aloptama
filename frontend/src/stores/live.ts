@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { api } from '@/api/client'
 import type { Problem, StatusResponse } from '@/api/types'
 import { SEVERITY_ORDER } from '@/utils/problems'
-import { componentCount, systemTone, type SystemTone } from '@/utils/systemTone'
+import { systemTone, type SystemTone } from '@/utils/systemTone'
 import { useAuthStore } from './auth'
 
 export const DEFAULT_SYSTEM = 'WIDN-CAT3'
@@ -117,8 +117,6 @@ export const useLiveStore = defineStore('live', () => {
   function problemsFor(code: string): Problem[] | null {
     return problemsOf.value[code] ?? null
   }
-  const componentsValid = computed(() => componentCount(status.value).valid)
-  const componentsTotal = computed(() => componentCount(status.value).total)
   const worst = computed(() => allProblems.value[0]?.severity ?? null)
   /** One colour for the system's menu button: a CDP not producing data, some components not valid, or all well. */
   const tone = computed<SystemTone | null>(() => {
@@ -160,8 +158,6 @@ export const useLiveStore = defineStore('live', () => {
     updatedAt,
     refresh,
     show,
-    componentsValid,
-    componentsTotal,
     worst,
     tone,
     toneFor,

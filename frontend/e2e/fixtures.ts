@@ -47,6 +47,12 @@ export const test = base.extend<Options & Fixtures>({
 
 export { expect }
 
+/** The category is the one part of a name that differs per language (FR-L10N-001). */
+export const AWOS: Record<Lang, { cat3: string; cat1: string }> = {
+  en: { cat3: 'AWOS CAT.III', cat1: 'AWOS CAT.I' },
+  id: { cat3: 'AWOS Kat. III', cat1: 'AWOS Kat. I' },
+}
+
 /** The page itself never scrolls sideways (wide tables scroll inside their own box). */
 export async function expectNoPageScroll(page: Page): Promise<void> {
   const { scroll, client } = await page.evaluate(() => ({

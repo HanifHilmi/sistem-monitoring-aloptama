@@ -2636,6 +2636,8 @@
     "lostNote": "What you see below is how things were {ago} ago and may have changed. The screen keeps trying by itself.",
     "never": "This screen hasn't received any data from SIMOLA yet",
     "neverNote": "The screen keeps trying by itself.",
+    "allSensors": "All sensors",
+    "marked": "{reason}, marked",
     "strip": "{name} this month, day by day",
     "for": {
       "dh": "{d} d {h} h",

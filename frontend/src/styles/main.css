@@ -145,25 +145,20 @@
     -webkit-font-smoothing: antialiased;
     -webkit-text-size-adjust: 100%;
   }
-  /* Wall screens: everything scales with the screen (text sizes are in rem) and the board fits one
-     screen without scrolling, limited by whichever of width or height runs out first. */
+  /* The wall screens (FR-DSH-015): drawn on 1920 × 1080, where 1rem is 16 px, and scaled with the screen. Their
+     smallest text is 1.375rem there (22 px). On a phone or an upright screen the systems of `/wall` stand one below the
+     other; only a phone scrolls. */
   html.wall {
-    font-size: clamp(12px, min(1.1vw, 1.7vh), 28px);
-  }
-  /* The wall screen of all systems (FR-DSH-015): drawn on 1920 × 1080, where 1rem is 16 px, and scaled with the
-     screen. Its smallest text is 1.375rem there (22 px). On a phone or an upright screen the systems stand one below
-     the other; only a phone scrolls. */
-  html.wall-all {
     font-size: min(0.83333vw, 1.48148vh);
   }
   @media (max-aspect-ratio: 1/1), (width < 48rem), (height < 30rem) {
-    html.wall-all {
+    html.wall {
       font-size: min(16px, 2.7vw);
     }
   }
   /* an upright TV: as large as lets all systems stand on one screen */
   @media (max-aspect-ratio: 1/1) and (width >= 48rem) {
-    html.wall-all {
+    html.wall {
       font-size: min(1.5vw, 0.64vh);
     }
   }
@@ -210,6 +205,72 @@
   .wall-body {
     font-size: calc(1rem * var(--fit, 1));
   }
+  /* one system's board: the sizes of its lines come from how many it has (boardSizes in utils/wall.ts) */
+  .board-head {
+    height: 6.75rem;
+    gap: 2.75rem;
+    padding-inline: 2.25rem;
+  }
+  .board-figures {
+    margin-left: auto;
+  }
+  .board-figure {
+    font-size: 3.375rem;
+  }
+  .board-clock {
+    padding-left: 2.75rem;
+    border-left: 1px solid var(--color-line-strong);
+  }
+  .board-time {
+    font-size: 4.5rem;
+  }
+  .board-band {
+    height: 4.375rem;
+    padding-inline: 2.25rem;
+    font-size: calc(1rem * var(--fit, 1));
+  }
+  .board-state {
+    flex: none;
+    max-width: 70%;
+  }
+  .board-band ul {
+    margin-left: auto;
+  }
+  .board-main {
+    padding: 0.75rem 2.25rem 0;
+  }
+  .board-grid {
+    --row: var(--board-row);
+    --text: var(--board-text);
+    gap: 0.125rem 0.1875rem;
+    font-size: var(--text);
+    line-height: 1;
+    grid-template-columns:
+      max-content minmax(0, 1fr) calc(var(--text) * 4.5)
+      max(10.75rem, calc(var(--text) * 5.1));
+  }
+  .board-small {
+    font-size: 1.375rem;
+  }
+  .board-days {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0.1875rem;
+  }
+  .board-day {
+    padding-block: 0.125rem;
+    border-radius: 0.3125rem;
+    text-align: center;
+  }
+  .board-day.is-now {
+    background: var(--color-ink);
+    color: var(--color-bg);
+    font-weight: 700;
+  }
+  .board-legend {
+    height: 2.875rem;
+  }
   @media (max-aspect-ratio: 1/1), (width < 48rem), (height < 30rem) {
     .wall-grid {
       grid-template-columns: minmax(0, 1fr);
@@ -227,6 +288,42 @@
     }
     .wall-date {
       display: none;
+    }
+    /* upright, a board has height to spare and little width: higher lines, and only every fifth day's number */
+    .board-head {
+      flex-wrap: wrap;
+      height: 13rem;
+      align-content: center;
+      gap: 1rem 2.75rem;
+    }
+    .board-figures {
+      order: 3;
+      width: 100%;
+      margin-left: 0;
+    }
+    .board-clock {
+      margin-left: auto;
+    }
+    .board-band {
+      height: 7rem;
+    }
+    .board-state {
+      flex: 1 1 auto;
+      max-width: none;
+    }
+    .board-grid {
+      --row: min(4.5rem, calc((100vh - 30rem) / var(--board-lines) - 0.125rem));
+      --text: min(2.125rem, calc(var(--row) * 0.62));
+    }
+    .board-day {
+      white-space: nowrap;
+      overflow: visible;
+    }
+    .board-day:not(.is-milestone, .is-now) {
+      visibility: hidden;
+    }
+    .board-day.is-now {
+      margin-inline: -0.25rem;
     }
   }
   /* a phone: each system as high as its own content needs, and the page scrolls */
@@ -246,6 +343,56 @@
     }
     .wall-time {
       font-size: 2.5rem;
+    }
+    .board-head {
+      height: auto;
+      gap: 0.75rem 1.25rem;
+      padding: 1rem;
+    }
+    .board-figure {
+      font-size: 2.5rem;
+    }
+    .board-clock {
+      margin-left: 0;
+      padding-left: 0;
+      border-left: 0;
+    }
+    .board-time {
+      font-size: 2.5rem;
+    }
+    .board-band {
+      flex-wrap: wrap;
+      height: auto;
+      gap: 0.4em 1em;
+      padding: 0.9rem 1rem;
+    }
+    .board-band ul {
+      flex-wrap: wrap;
+      margin-left: 0;
+    }
+    .board-day.is-now {
+      margin-inline: -0.65rem;
+    }
+    .board-main {
+      padding-inline: 1rem;
+    }
+    .board-grid {
+      --row: 2.625rem;
+      --text: 1.5rem;
+      grid-template-columns: max-content minmax(0, 1fr) max-content;
+      column-gap: 0.625rem;
+    }
+    .board-lost {
+      display: none;
+    }
+    .board-days {
+      gap: 0.0625rem;
+    }
+    .board-legend {
+      flex-wrap: wrap;
+      height: auto;
+      gap: 0.5rem 1.5rem;
+      padding-block: 1.25rem;
     }
   }
   .num {

@@ -47,11 +47,11 @@ test.describe('the system menus while their list loads', () => {
       await expect(nav.getByRole('link', { name: t('nav.dashboard') })).toBeVisible()
       await expect.poll(() => asked(page)).toBe(failures + 1)
       await expect(nav.getByTestId('system-soon')).toHaveCount(0)
-      await expect(nav.getByText(/AWOS CAT|AWS/)).toHaveCount(0)
+      await expect(nav.getByText(/AWOS|AWS/)).toHaveCount(0)
 
       await page.evaluate(() => window.releaseRegistry())
-      await expect(nav.getByText(/^\s*AWOS CAT\.\s?III/).first()).toBeVisible()
-      await expect(nav.getByText(/^\s*AWOS CAT\.\s?I(?!I)/).first()).toBeVisible()
+      await expect(nav.getByText(/^\s*AWOS (CAT\.|Kat\. )III/).first()).toBeVisible()
+      await expect(nav.getByText(/^\s*AWOS (CAT\.|Kat\. )I(?!I)/).first()).toBeVisible()
       await expect(nav.getByTestId('system-soon')).toHaveCount(1) // only AWS / ARG is still to come
       expect(await asked(page)).toBe(failures + 1)
     })

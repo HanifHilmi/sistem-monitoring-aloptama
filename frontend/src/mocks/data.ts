@@ -70,7 +70,7 @@ export const SYSTEM: SystemInfo = {
   code: 'WIDN-CAT3',
   type: 'AWOS_CAT3',
   kpi_profile: 'sla_ola',
-  name: n('AWOS CAT.III WIDN', 'AWOS CAT.III WIDN'),
+  name: n('AWOS CAT.III WIDN', 'AWOS Kat. III WIDN'),
   icao: 'WIDN',
   coverage_start: new Date(COVERAGE).toISOString(),
   cdps: [

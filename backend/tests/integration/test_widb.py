@@ -83,6 +83,23 @@ async def test_migration_adds_widb_as_designed(engine: AsyncEngine) -> None:
     assert widn is not None and not widn.fetched and widn.aftn  # WIDN is unchanged
 
 
+async def test_only_the_category_differs_per_language(engine: AsyncEngine) -> None:
+    """ "Kat. III" on the Indonesian screens, "CAT.III" on the English ones; every other name is the same (FR-L10N-001)."""
+    async with engine.connect() as conn:
+        for table in ("system_type", "system", "site", "component_type"):
+            rows = (
+                await conn.execute(text(f"SELECT name_en, name_id FROM {table} WHERE name_en <> name_id"))
+            ).all()
+            expected = {
+                "system_type": {("AWOS CAT.III", "AWOS Kat. III"), ("AWOS CAT.I", "AWOS Kat. I")},
+                "system": {
+                    ("AWOS CAT.III WIDN", "AWOS Kat. III WIDN"),
+                    ("AWOS CAT.I WIDB", "AWOS Kat. I WIDB"),
+                },
+            }.get(table, set())
+            assert {tuple(r) for r in rows} == expected, table
+
+
 async def test_a_fetched_copy_is_read_into_the_shared_minute_tables(
     engine: AsyncEngine, tmp_path: Path
 ) -> None:

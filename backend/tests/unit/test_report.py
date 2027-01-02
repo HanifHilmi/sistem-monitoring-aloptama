@@ -161,7 +161,7 @@ def _inputs(lang: str = "en") -> ReportInputs:
     comps = {"04": ("DCP", "ATRH"), "middle": ("DCP", "BARO")}
     system = {
         "code": "WIDN-CAT3",
-        "name": {"en": "AWOS CAT.III WIDN", "id": "AWOS CAT.III WIDN"},
+        "name": {"en": "AWOS CAT.III WIDN", "id": "AWOS Kat. III WIDN"},
         "icao": "WIDN",
         "coverage_start": "2026-11-03T00:00:00Z",
         "cdps": [{"code": "CDP1"}, {"code": "CDP2"}],

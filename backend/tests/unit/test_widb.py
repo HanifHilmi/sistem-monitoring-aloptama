@@ -43,7 +43,7 @@ def widb() -> System:
         "AWOS_CAT1",
         "sla_ola",
         "AWOS CAT.I WIDB",
-        "AWOS CAT.I WIDB",
+        "AWOS Kat. I WIDB",
         "WIDB",
         datetime(2025, 5, 1, tzinfo=UTC),
         (Cdp(9, "CDP1", 1),),

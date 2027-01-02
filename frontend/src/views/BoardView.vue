@@ -27,17 +27,9 @@ import { useDisplayStore } from '@/stores/display'
 import { DEFAULT_SYSTEM, useLiveStore } from '@/stores/live'
 import { formatDays } from '@/utils/flags'
 import { sitePath } from '@/utils/paths'
-import {
-  bucketFor,
-  encodePeriod,
-  formatUtc,
-  isOpen,
-  periodContaining,
-  shiftPeriod,
-  type Period,
-} from '@/utils/time'
+import { bucketFor, encodePeriod, formatUtc, isOpen, shiftPeriod, type Period } from '@/utils/time'
 
-const props = withDefaults(defineProps<{ code?: string; wall?: boolean }>(), { code: DEFAULT_SYSTEM })
+const props = withDefaults(defineProps<{ code?: string }>(), { code: DEFAULT_SYSTEM })
 const { t, locale } = useI18n()
 const lc = computed(() => locale.value as Locale)
 const display = useDisplayStore()
@@ -53,20 +45,15 @@ const noConnection = computed(() =>
 const waitingMinutes = computed(() => kpis.data.value?.period.waiting_minutes ?? 0)
 // OLA of a one-site system (WIDB) is that site's availability, not a mean of several
 const olaHint = computed(() => tt(info.value?.sites.length === 1 ? 'kpi.olaHintOne' : 'kpi.olaHint'))
-const urlPeriod = usePeriodQuery()
-const period = computed<Period>({
-  get: () => (props.wall ? periodContaining('month', new Date()) : urlPeriod.value),
-  set: (p) => (urlPeriod.value = p),
-})
+const period = usePeriodQuery()
 const code = computed(() => props.code)
 const info = ref<SystemInfo | null>(null)
 onMounted(async () => (info.value = await display.system(code.value)))
 // an AWS's own words: data and sensor availability, its server and logger (PRD §7.3.1 [D:DIGI-D2])
 const { aws, tt, cdpName } = useTerms(() => info.value)
 
-// phones get a row per component with its calendar (UX-006); wall screens always the whole grid
-const phone = usePhone()
-const phoneBoard = computed(() => phone.value && !props.wall)
+// phones get a row per component with its calendar (UX-006)
+const phoneBoard = usePhone()
 
 const bucket = computed(() => bucketFor(period.value))
 const previous = computed(() => shiftPeriod(period.value, -1))
@@ -348,10 +335,9 @@ const levelsLegend = computed(() => {
   <div class="flex flex-col gap-4">
     <header class="flex flex-wrap items-end justify-between gap-3">
       <div class="min-w-0">
-        <p v-if="!wall" class="eyebrow">{{ info?.name[lc] ?? '' }}</p>
+        <p class="eyebrow">{{ info?.name[lc] ?? '' }}</p>
         <h1 class="text-lg font-semibold">
-          <!-- a wall screen has no menu that says which system this is -->
-          {{ wall && info ? info.name[lc] : t('board.title') }}
+          {{ t('board.title') }}
           <span class="font-normal text-ink-2">· {{ periodName(period) }}</span>
         </h1>
         <p class="num text-[0.6875rem] text-ink-3">
@@ -364,7 +350,7 @@ const levelsLegend = computed(() => {
           >
         </p>
         <p
-          v-if="recalculating && !wall"
+          v-if="recalculating"
           class="mt-1.5 inline-flex items-center gap-2 rounded-md border border-accent/40 bg-accent-soft px-2.5 py-1 text-xs text-ink"
           role="status"
           data-testid="recalculating"
@@ -373,7 +359,7 @@ const levelsLegend = computed(() => {
           {{ t('board.recalculating', { days: recalculating }) }}
         </p>
       </div>
-      <PeriodBar v-if="!wall" v-model="period" />
+      <PeriodBar v-model="period" />
     </header>
     <p
       v-if="noConnection"
@@ -441,7 +427,7 @@ const levelsLegend = computed(() => {
 
         <!-- an AWS's daily values, worked out from its minutes (FR-DSH-014), under the grid and on its columns -->
         <AwsDailyValues
-          v-if="aws && !wall"
+          v-if="aws"
           :code="code"
           :from="period.from"
           :to="period.to"
@@ -452,23 +438,17 @@ const levelsLegend = computed(() => {
 
       <aside class="flex flex-col gap-4">
         <!-- the system's own web page, for signed-in users: an AWOS's shows the METAR (FR-PIC-003, D:RPT) -->
-        <PictureCard
-          v-if="auth.canView && info && !wall"
-          :key="code"
-          :code="code"
-          :info="info"
-          :period="period"
-        />
+        <PictureCard v-if="auth.canView && info" :key="code" :code="code" :info="info" :period="period" />
         <div class="rounded-lg border border-line bg-surface p-3">
           <LossesList
             v-if="matrix.data.value && info"
             :rows="matrix.data.value.rows"
             :info="info"
-            :limit="wall ? 6 : 8"
+            :limit="8"
             @pick="(r) => openTop({ kind: 'row', row: r })"
           />
         </div>
-        <div v-if="!wall" class="flex flex-col gap-2 px-1 text-[0.6875rem] text-ink-3">
+        <div class="flex flex-col gap-2 px-1 text-[0.6875rem] text-ink-3">
           <dl class="contents">
             <div>
               <dt class="inline font-medium text-ink-2">{{ tt('kpi.sla') }}:</dt>

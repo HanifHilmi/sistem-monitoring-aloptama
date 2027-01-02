@@ -1,7 +1,7 @@
 // The wall screen of all systems (FR-DSH-015): read from across the room, touched by nobody. It must name the system
 // that has a problem, never say "normal" on old news, and keep everything on one screen.
 import type { Page } from '@playwright/test'
-import { expect, expectNoPageScroll, signIn, test } from './fixtures'
+import { AWOS, expect, expectNoPageScroll, signIn, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'uses states of the sample')
 
@@ -35,12 +35,12 @@ const measure = (page: Page) =>
     return { over, smallest: Math.min(...sizes), scrolls: page.scrollHeight > page.clientHeight + 1 }
   })
 
-test('all systems stand side by side, and all is well', async ({ page, t }) => {
+test('all systems stand side by side, and all is well', async ({ page, t, lang }) => {
   await scene(page, 'simola-sample-wall', 'normal')
   await page.goto('/wall')
   await expect(page.getByTestId('wall-total')).toContainText(t('wall.allNormal'))
   await expect(page.getByTestId('wall-column')).toHaveCount(3)
-  for (const name of ['AWOS CAT.III WIDN', 'AWOS CAT.I WIDB', 'AWS Digi'])
+  for (const name of [`${AWOS[lang].cat3} WIDN`, `${AWOS[lang].cat1} WIDB`, 'AWS Digi'])
     await expect(column(page, name).getByTestId('wall-state')).toContainText(t('wall.normal'))
   await expect(page.getByTestId('wall-clock')).toContainText(/\d\d:\d\dUTC/)
   // a screen for everyone: no menu, and nothing that needs a sign-in
@@ -50,17 +50,17 @@ test('all systems stand side by side, and all is well', async ({ page, t }) => {
   await expectNoPageScroll(page)
 })
 
-test('a problem colours its own system only, and says since when', async ({ page, t }) => {
+test('a problem colours its own system only, and says since when', async ({ page, t, lang }) => {
   await scene(page, 'simola-sample-wall', 'cdp2')
   await offline(page)
   await page.goto('/wall')
-  const widn = column(page, 'AWOS CAT.III WIDN')
+  const widn = column(page, `${AWOS[lang].cat3} WIDN`)
   await expect(widn).toHaveAttribute('data-tone', 'major')
   await expect(widn.getByTestId('wall-problem')).toContainText('CDP2')
   await expect(widn).toContainText(t('wall.for.m').replace('{m}', '17'))
   await expect(widn).toContainText(t('wall.noData'))
   // no connection: the sensors are unknown, not broken, and the station's name isn't said twice
-  const widb = column(page, 'AWOS CAT.I WIDB')
+  const widb = column(page, `${AWOS[lang].cat1} WIDB`)
   await expect(widb).toHaveAttribute('data-tone', 'major')
   await expect(widb.getByTestId('wall-problem')).not.toContainText('WIDB')
   await expect(widb.locator('[data-status]')).toHaveCount(6)
@@ -70,17 +70,17 @@ test('a problem colours its own system only, and says since when', async ({ page
   await expectNoPageScroll(page)
 })
 
-test('more problems than fit: the worst ones by name, the rest as a number', async ({ page, t }) => {
+test('more problems than fit: the worst ones by name, the rest as a number', async ({ page, t, lang }) => {
   await scene(page, 'simola-sample-wall', 'many')
   await page.goto('/wall')
-  const widn = column(page, 'AWOS CAT.III WIDN')
+  const widn = column(page, `${AWOS[lang].cat3} WIDN`)
   await expect(widn.getByTestId('wall-problem')).toHaveCount(3)
   await expect(widn).toContainText(t('wall.more').split(' | ').at(-1)!.replace('{n}', '2'))
   await expect(widn.locator('[data-status="no_data"]')).toHaveCount(7)
   await expect(widn.locator('[data-status="field_missing"]')).toHaveCount(2)
 })
 
-test('signed in, the METARs and the network lines stand at the foot', async ({ page, t }) => {
+test('signed in, the METARs and the network lines stand at the foot', async ({ page, t, lang }) => {
   await page.clock.install({ time: '2027-01-02T10:20:00Z' })
   await scene(page, 'simola-sample-wall', 'normal')
   await scene(page, 'simola-sample-network', 'lan-down')
@@ -97,7 +97,7 @@ test('signed in, the METARs and the network lines stand at the foot', async ({ p
   )
   // it's the line that is down, not a system: the counter says so, and no column does
   await expect(page.getByTestId('wall-total')).not.toContainText(t('wall.allNormal'))
-  await expect(column(page, 'AWOS CAT.III WIDN')).toHaveAttribute('data-tone', 'ok')
+  await expect(column(page, `${AWOS[lang].cat3} WIDN`)).toHaveAttribute('data-tone', 'ok')
   await expectNoPageScroll(page)
 })
 
@@ -171,16 +171,4 @@ test('on a full HD screen nothing is smaller than 22 px while all is well', asyn
   await page.goto('/wall')
   await expect(page.getByTestId('wall-month')).toHaveCount(3)
   await expect.poll(async () => (await measure(page)).smallest).toBeGreaterThanOrEqual(21.9)
-})
-
-test("each system's own board is a wall screen too, and says which system it is", async ({ page }) => {
-  for (const [code, name] of [
-    ['WIDN-CAT3', 'AWOS CAT.III WIDN'],
-    ['WIDB-CAT1', 'AWOS CAT.I WIDB'],
-    ['DIGI-AWS', 'AWS Digi'],
-  ] as const) {
-    await page.goto(`/wall/${code}`)
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(`${name} ·`)
-    await expectNoPageScroll(page)
-  }
 })

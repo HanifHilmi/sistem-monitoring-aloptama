@@ -1,6 +1,13 @@
 // The wall screen of all systems (FR-DSH-015): what colours a column, what stays a quiet line, and when the screen has
 // to say that it is looking at old news.
-import type { NetLineCode, NetworkResponse, Problem, ReportEntry } from '@/api/types'
+import type {
+  ComponentStatus,
+  NetLineCode,
+  NetworkResponse,
+  Problem,
+  ReportEntry,
+  StatusResponse,
+} from '@/api/types'
 import type { Locale } from '@/i18n'
 import { problemMessage } from './problems'
 
@@ -55,6 +62,12 @@ export function columnMessage(p: Problem, t: T, lc: Locale): string {
   return own.charAt(0).toUpperCase() + own.slice(1)
 }
 
+/** Since when a problem exists, or null when it doesn't say. */
+export function sinceOf(p: Problem): number | null {
+  const from = typeof p.params.since === 'string' ? Date.parse(p.params.since) : NaN
+  return Number.isNaN(from) ? null : from
+}
+
 /** "2 hours 26 minutes": how long something has lasted, in words that read from a distance. */
 export function lasted(fromMs: number, now: number, t: T): string {
   const min = Math.max(0, Math.floor((now - fromMs) / 60_000))
@@ -67,6 +80,35 @@ export function lasted(fromMs: number, now: number, t: T): string {
 export const clockOffset = (generatedAt: string, receivedAt: number): number => {
   const off = Date.parse(generatedAt) - receivedAt
   return Number.isFinite(off) ? off : 0
+}
+
+/** The sign beside a component that isn't simply valid (UX-002); valid and unknown have a dot. */
+export const LAMP_SIGN: Record<ComponentStatus, string> = {
+  valid: '',
+  field_missing: '!',
+  stale: '!',
+  no_data: '×',
+  not_in_service: '–',
+  unknown: '',
+  flagged: '⚑',
+}
+
+export type CdpState = 'ok' | 'unknown' | 'no_data' | 'unreachable'
+
+/** A CDP's state in one word, the worst first; without contact nothing is known about it. */
+export function cdpState(c: StatusResponse['cdps'][number]): CdpState {
+  if (c.contact?.state === 'lost' || c.data_flow === 'unknown') return 'unknown'
+  if (c.data_flow === 'not_producing') return 'no_data'
+  return c.reachability === 'unreachable' ? 'unreachable' : 'ok'
+}
+
+/** One system's board: how high a line and how large its text (rem), so that all lines stand on one 16:9 screen, which
+ *  is 67.5 rem high. What isn't a line: the head, the band, the day numbers, the legend, and a rule before each site. */
+export function boardSizes(lines: number, sites: number): { row: number; text: number } {
+  const room = 67.5 - 6.75 - 4.375 - 0.75 - 2.125 - 3 - 0.25 - sites * 0.8125
+  const row = Math.min(4.875, room / Math.max(1, lines) - 0.125)
+  const text = Math.min(2.125, Math.max(row * 0.62, Math.min(1.375, row * 0.88)))
+  return { row: Math.floor(row * 1000) / 1000, text: Math.floor(text * 1000) / 1000 }
 }
 
 export type LampTone = 'ok' | 'warn' | 'bad' | 'unknown'

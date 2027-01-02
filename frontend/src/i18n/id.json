@@ -22,7 +22,7 @@
     "comingSoon": "Segera hadir",
     "comingSoonNote": "{system} belum dipantau di SIMOLA. Sistem ini akan ditambahkan pada rilis berikutnya.",
     "upcoming": {
-      "cat1": "AWOS CAT.I",
+      "cat1": "AWOS Kat. I",
       "awsDigi": "AWS Digi",
       "awsArg": "AWS / ARG"
     },
@@ -690,7 +690,7 @@
         "title": "Laporan dan status AFTN",
         "short": "laporan dan status AFTN",
         "flow": "METAR, MET REPORT, TAF, status AFTN",
-        "text": "METAR, MET REPORT dan TAF dari AWOS CAT.III dan AWOS CAT.I: yang terbaru, satu hari penuh, dan pencarian sampai 31 hari. Juga apakah tiap laporan terkirim ke AFTN, dan apakah sambungan AFTN sedang mengirim. Tidak termasuk daftar pesan AFTN.",
+        "text": "METAR, MET REPORT dan TAF dari AWOS Kat. III dan AWOS Kat. I: yang terbaru, satu hari penuh, dan pencarian sampai 31 hari. Juga apakah tiap laporan terkirim ke AFTN, dan apakah sambungan AFTN sedang mengirim. Tidak termasuk daftar pesan AFTN.",
         "from": "Lewat alamat publik SIMOLA.",
         "way": "Alamat publik SIMOLA",
         "wayNote": "lewat internet"
@@ -2636,6 +2636,8 @@
     "lostNote": "Yang tampil di bawah adalah keadaan {ago} lalu dan mungkin sudah berubah. Layar mencoba lagi sendiri.",
     "never": "Layar ini belum menerima data dari SIMOLA",
     "neverNote": "Layar mencoba lagi sendiri.",
+    "allSensors": "Semua sensor",
+    "marked": "{reason}, sudah ditandai",
     "strip": "{name} bulan ini, hari demi hari",
     "for": {
       "dh": "{d} hari {h} jam",

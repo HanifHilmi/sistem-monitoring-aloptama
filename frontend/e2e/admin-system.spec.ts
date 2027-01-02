@@ -2,8 +2,9 @@
 // is for all of SIMOLA; systems still to come are listed as "coming soon". Read-only, so it can run on a deployed site.
 import { expect, expectNoPageScroll, hasAccount, signIn, test } from './fixtures'
 
-const CAT3 = /AWOS CAT\.\s?III/
-const CAT1 = /AWOS CAT\.\s?I(?!I)/
+// "CAT.III" in English, "Kat. III" in Indonesian (FR-L10N-001)
+const CAT3 = /AWOS (CAT\.|Kat\. )III/
+const CAT1 = /AWOS (CAT\.|Kat\. )I(?!I)/
 
 test.describe('Admin system chooser', () => {
   test.skip(!hasAccount(), 'needs SIMOLA_E2E_USER and SIMOLA_E2E_PASSWORD on a deployed site')

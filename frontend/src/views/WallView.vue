@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink } from 'vue-router'
 import { api } from '@/api/client'
-import type { MatrixResponse, NetworkResponse, ReportEntry, StatusResponse, SystemSummary } from '@/api/types'
+import type { MatrixResponse, NetworkResponse, ReportEntry, SystemSummary } from '@/api/types'
 import SimolaMark from '@/components/SimolaMark.vue'
 import WallColumn from '@/components/wall/WallColumn.vue'
 import { useLoader } from '@/composables/useLoader'
 import { usePolling } from '@/composables/usePolling'
+import { useWallClock } from '@/composables/useWallClock'
+import { useWallReads } from '@/composables/useWallReads'
 import type { Locale } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { useDisplayStore } from '@/stores/display'
@@ -15,13 +17,10 @@ import { useLiveStore } from '@/stores/live'
 import { clock, when } from '@/utils/network'
 import { periodContaining } from '@/utils/time'
 import {
-  clockOffset,
   lamps,
   lasted,
   LINES_OLD_MS,
   metarLine,
-  OLD_MS,
-  RENEW_MS,
   splitProblems,
   wallColumns,
   wallTone,
@@ -38,36 +37,7 @@ const display = useDisplayStore()
 const live = useLiveStore()
 
 // ---- time: SIMOLA's, whatever this screen's own clock says
-const own = ref(Date.now())
-const offset = ref(0)
-const now = computed(() => own.value + offset.value)
-watch(
-  () => live.updatedAt,
-  (at) => {
-    if (at && live.status) offset.value = clockOffset(live.status.generated_at, at.getTime())
-  },
-  { immediate: true },
-)
-const started = Date.now()
-let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => (timer = setInterval(tick, 1000)))
-onUnmounted(() => clearInterval(timer))
-function tick() {
-  own.value = Date.now()
-  if (own.value - started > RENEW_MS) void renew()
-}
-let renewing = false
-/** Starts the page afresh, only once SIMOLA has answered: a screen must never end on the browser's own error page. */
-async function renew() {
-  if (renewing || lost.value) return
-  renewing = true
-  const ok = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then(
-    (r) => r.ok && !r.redirected,
-    () => false,
-  )
-  if (ok) location.reload()
-  else setTimeout(() => (renewing = false), 10 * 60_000)
-}
+const { own, now, lost } = useWallClock()
 const dayName = computed(() =>
   new Intl.DateTimeFormat(lc.value === 'id' ? 'id-ID' : 'en-GB', { weekday: 'long', timeZone: 'UTC' }).format(
     now.value,
@@ -105,40 +75,7 @@ watch(
   () => void loadMonths(),
 )
 
-// The app shell reads every system's status and problems each 30 s. A failed read leaves no status there; this screen
-// keeps the last one and says since when it's old.
-const seen = shallowRef<Record<string, StatusResponse>>({})
-watch(
-  () => list.value.map((s) => live.statusFor(s.code)),
-  (got) => {
-    const fresh = got.flatMap((st, i) => (st ? [[list.value[i]!.code, st] as const] : []))
-    if (fresh.length) seen.value = { ...seen.value, ...Object.fromEntries(fresh) }
-  },
-  { immediate: true },
-)
-// When each system's problems were last read (SIMOLA's time): every read hands over a new list.
-const problemsRead = shallowRef<Record<string, number>>({})
-watch(
-  () => list.value.map((s) => live.problemsFor(s.code)),
-  (got, was) => {
-    const fresh = got.flatMap((l, i) =>
-      l && l !== was?.[i] ? [[list.value[i]!.code, now.value] as const] : [],
-    )
-    if (fresh.length) problemsRead.value = { ...problemsRead.value, ...Object.fromEntries(fresh) }
-  },
-  { immediate: true },
-)
-const lost = computed(() => {
-  const last = live.updatedAt?.getTime() ?? null
-  if (last === null) return live.error ? { since: null } : null
-  return own.value - last > OLD_MS ? { since: last + offset.value } : null
-})
-function silentSince(code: string): number | null {
-  const st = seen.value[code]
-  if (lost.value || !st) return null // the banner says it for all of them
-  const at = Math.min(Date.parse(st.generated_at), problemsRead.value[code] ?? Infinity)
-  return now.value - at > OLD_MS ? at : null
-}
+const { seen, silentSince } = useWallReads(() => list.value.map((s) => s.code), now, lost)
 
 // ---- all of it together: the counter at the top
 const wrong = computed(() => splitProblems(live.allProblems).now)

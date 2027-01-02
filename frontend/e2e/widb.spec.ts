@@ -1,7 +1,7 @@
 // WIDB, AWOS CAT.I Tambelan (Post-MVP A, docs/design/tambelan.md), on the approved screens. The sample holds WIDB's
 // real minutes (1 Sep - 10 Dec 2026) and reports; the periods without connection are assumed (src/mocks/widb.ts):
 // 11-13 Sep the airport's electricity, 28 Oct Starlink then the electricity, 7 Dec Starlink only.
-import { expect, expectNoPageScroll, matrix, openRow, signIn, test } from './fixtures'
+import { AWOS, expect, expectNoPageScroll, matrix, openRow, signIn, test } from './fixtures'
 
 test.skip(!!process.env.SIMOLA_E2E_URL, 'sample data only: the tests rely on WIDB sample days')
 
@@ -10,12 +10,12 @@ const offline = () => sessionStorage.setItem('simola.sample.widb', 'offline')
 const before = (s: string, mark: string) => s.slice(0, s.indexOf(mark))
 
 test.describe('WIDB, AWOS CAT.I Tambelan', () => {
-  test('a second system on the Dashboard, with its only site', async ({ page, t }) => {
+  test('a second system on the Dashboard, with its only site', async ({ page, t, lang }) => {
     await page.goto('/')
     const panels = page.getByTestId('system-panel')
     await expect(panels).toHaveCount(3) // and AWS Digi (Post-MVP B)
     const widb = panels.nth(1)
-    await expect(widb).toContainText('AWOS CAT.I WIDB')
+    await expect(widb).toContainText(`${AWOS[lang].cat1} WIDB`)
     await expect(widb).toContainText('Runway 21')
     await expect(widb).toContainText(t('kpi.olaHintOne'))
     await expect(panels.first()).toContainText(t('kpi.olaHint'))
@@ -44,7 +44,7 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
     await expectNoPageScroll(page)
   })
 
-  test('no connection: counted and named on every page, the Dashboard too', async ({ page, t }) => {
+  test('no connection: counted and named on every page, the Dashboard too', async ({ page, t, lang }) => {
     await page.addInitScript(offline)
     for (const where of ['/', '/systems/WIDN-CAT3', '/systems/DIGI-AWS']) {
       await page.goto(where)
@@ -52,11 +52,11 @@ test.describe('WIDB, AWOS CAT.I Tambelan', () => {
       await expect(button).toContainText('2') // WIDN's missing field and WIDB's connection
       await button.click()
       const first = page.getByRole('dialog').getByTestId('problem').first() // the most severe first
-      await expect(first.getByTestId('problem-system')).toHaveText('AWOS CAT.I')
+      await expect(first.getByTestId('problem-system')).toHaveText(AWOS[lang].cat1)
       await expect(first).toContainText(t('problems.code.no_connection').replace('{system}', 'WIDB'))
       await expect(page.getByRole('dialog').getByTestId('problem-system')).toHaveText([
-        'AWOS CAT.I',
-        'AWOS CAT.III',
+        AWOS[lang].cat1,
+        AWOS[lang].cat3,
       ])
       await page.keyboard.press('Escape')
     }
