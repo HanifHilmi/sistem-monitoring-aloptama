@@ -146,6 +146,12 @@ const SAME_IN_BOTH = new Set([
   'network.event.wlan',
   'network.event.off',
   'network.legend.warn',
+  // The wall screen (FR-DSH-015)
+  'wall.normal',
+  'wall.lan',
+  'wall.wlan',
+  'wall.intranet',
+  'wall.aftn',
 ])
 
 /** METAR weather words and cloud amounts: kept in English as a group, like the codes they decode. */

@@ -350,7 +350,8 @@ const levelsLegend = computed(() => {
       <div class="min-w-0">
         <p v-if="!wall" class="eyebrow">{{ info?.name[lc] ?? '' }}</p>
         <h1 class="text-lg font-semibold">
-          {{ t('board.title') }}
+          <!-- a wall screen has no menu that says which system this is -->
+          {{ wall && info ? info.name[lc] : t('board.title') }}
           <span class="font-normal text-ink-2">· {{ periodName(period) }}</span>
         </h1>
         <p class="num text-[0.6875rem] text-ink-3">

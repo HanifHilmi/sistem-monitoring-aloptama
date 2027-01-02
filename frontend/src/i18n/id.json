@@ -2608,5 +2608,40 @@
       "noAddress": "Isi alamatnya dulu.",
       "first": "Perangkat lain bisa diperiksa setelah satu komputer dipilih untuk memeriksa."
     }
+  },
+  "wall": {
+    "title": "Layar dinding",
+    "normal": "Normal",
+    "allNormal": "Semua normal",
+    "problems": "{n} masalah | {n} masalah",
+    "notRead": "Belum terbaca",
+    "notReadSince": "Tidak terbaca sejak {time} UTC",
+    "lastData": "Data terakhir {time} UTC",
+    "noDataYet": "Belum ada data",
+    "since": "sejak {time} UTC · {ago}",
+    "more": "dan {n} masalah lagi | dan {n} masalah lagi",
+    "noData": "tanpa data",
+    "unknown": "tidak diketahui",
+    "unreachable": "tidak terjangkau",
+    "lan": "Internet LAN",
+    "wlan": "Internet WLAN",
+    "intranet": "Intranet",
+    "aftn": "AFTN",
+    "down": "terputus",
+    "notSent": "{n} tidak terkirim | {n} tidak terkirim",
+    "aftnStopped": "tidak terkirim",
+    "notMeasured": "tidak diukur",
+    "lateMetar": "METAR {station} terakhir {time} UTC, {ago} lalu",
+    "lost": "Layar ini tidak menerima data baru sejak {time} UTC",
+    "lostNote": "Yang tampil di bawah adalah keadaan {ago} lalu dan mungkin sudah berubah. Layar mencoba lagi sendiri.",
+    "never": "Layar ini belum menerima data dari SIMOLA",
+    "neverNote": "Layar mencoba lagi sendiri.",
+    "strip": "{name} bulan ini, hari demi hari",
+    "for": {
+      "dh": "{d} hari {h} jam",
+      "hm": "{h} jam {m} menit",
+      "m": "{m} menit"
+    },
+    "calibrations": "{n} kalibrasi lewat jatuh tempo | {n} kalibrasi lewat jatuh tempo"
   }
 }

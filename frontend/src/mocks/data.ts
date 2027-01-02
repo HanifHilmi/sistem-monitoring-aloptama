@@ -15,6 +15,7 @@ import type {
   SystemInfo,
   SystemSummary,
 } from '@/api/types'
+import { wallScene } from './wall'
 import { confirmedSpans, detectedValue, dqState, suspectSpans } from './dqStore'
 import { activeSpans, reasonOf, runningOn } from './flagStore'
 import * as sensors from './sensors'
@@ -610,7 +611,10 @@ export function outages(
 }
 
 export function status(now: number): StatusResponse {
-  const missing = (site: string, type: string) => site === '04' && type === 'PWX'
+  const scene = wallScene()
+  const silent = (site: string) => scene === 'many' && site === '22'
+  const missing = (site: string, type: string) =>
+    site === '04' && (scene === 'many' ? ['ATRH', 'BARO'].includes(type) : !scene && type === 'PWX')
   const last = new Date(Math.floor(now / 60_000) * 60_000 - 2 * 60_000).toISOString()
   return {
     generated_at: new Date(now).toISOString(),
@@ -625,7 +629,7 @@ export function status(now: number): StatusResponse {
     })),
     cdps: ['CDP1', 'CDP2'].map((code) => ({
       code,
-      data_flow: 'producing',
+      data_flow: code === 'CDP2' && (scene === 'cdp2' || scene === 'many') ? 'not_producing' : 'producing',
       last_data_minute: last,
       reachability: 'reachable',
       rtt_ms: 7.2,
@@ -635,13 +639,20 @@ export function status(now: number): StatusResponse {
       slug: s.slug,
       last_data_minute: last,
       no_data: false,
-      components_online: s.components.filter((c) => !missing(s.slug, c.type) && !runningOn(s.slug, c.type))
-        .length,
+      components_online: s.components.filter(
+        (c) => !silent(s.slug) && !missing(s.slug, c.type) && !runningOn(s.slug, c.type),
+      ).length,
       components_total: s.components.length,
       components: s.components.map((c) => ({
         type: c.type,
         is_dcp: c.is_dcp,
-        status: runningOn(s.slug, c.type) ? 'flagged' : missing(s.slug, c.type) ? 'field_missing' : 'valid',
+        status: silent(s.slug)
+          ? 'no_data'
+          : runningOn(s.slug, c.type)
+            ? 'flagged'
+            : missing(s.slug, c.type)
+              ? 'field_missing'
+              : 'valid',
         last_valid_minute: last,
         ...(runningOn(s.slug, c.type) ? { reason: runningOn(s.slug, c.type)!.reason } : {}),
       })),

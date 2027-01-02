@@ -150,6 +150,23 @@
   html.wall {
     font-size: clamp(12px, min(1.1vw, 1.7vh), 28px);
   }
+  /* The wall screen of all systems (FR-DSH-015): drawn on 1920 × 1080, where 1rem is 16 px, and scaled with the
+     screen. Its smallest text is 1.375rem there (22 px). On a phone or an upright screen the systems stand one below
+     the other; only a phone scrolls. */
+  html.wall-all {
+    font-size: min(0.83333vw, 1.48148vh);
+  }
+  @media (max-aspect-ratio: 1/1), (width < 48rem), (height < 30rem) {
+    html.wall-all {
+      font-size: min(16px, 2.7vw);
+    }
+  }
+  /* an upright TV: as large as lets all systems stand on one screen */
+  @media (max-aspect-ratio: 1/1) and (width >= 48rem) {
+    html.wall-all {
+      font-size: min(1.5vw, 0.64vh);
+    }
+  }
   body {
     min-height: 100vh;
   }
@@ -163,6 +180,74 @@
 }
 
 @layer components {
+  .wall-page {
+    height: 100vh;
+    overflow: hidden;
+  }
+  .wall-grid {
+    grid-auto-rows: minmax(0, 1fr);
+    grid-template-columns: var(--wall-columns);
+  }
+  .wall-bar {
+    gap: 1.75rem;
+    padding-inline: 2.25rem;
+  }
+  .wall-time {
+    font-size: 4.75rem;
+  }
+  .wall-foot {
+    align-items: center;
+  }
+  .wall-metars {
+    min-width: 52rem;
+  }
+  .wall-lamps {
+    justify-content: flex-end;
+  }
+  .wall-head {
+    font-size: calc(1rem * var(--fit-head, 1));
+  }
+  .wall-body {
+    font-size: calc(1rem * var(--fit, 1));
+  }
+  @media (max-aspect-ratio: 1/1), (width < 48rem), (height < 30rem) {
+    .wall-grid {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: var(--wall-columns); /* the same shares, now of the height */
+    }
+    .wall-foot {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .wall-metars {
+      min-width: 0;
+    }
+    .wall-lamps {
+      justify-content: flex-start;
+    }
+    .wall-date {
+      display: none;
+    }
+  }
+  /* a phone: each system as high as its own content needs, and the page scrolls */
+  @media (width < 48rem), (height < 30rem) {
+    .wall-page {
+      height: auto;
+      min-height: 100vh;
+      overflow: visible;
+    }
+    .wall-grid {
+      grid-template-rows: none;
+      grid-auto-rows: auto;
+    }
+    .wall-bar {
+      gap: 1rem;
+      padding-inline: 1rem;
+    }
+    .wall-time {
+      font-size: 2.5rem;
+    }
+  }
   .num {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;

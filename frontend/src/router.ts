@@ -7,7 +7,8 @@ import { boardPath, sitePath } from '@/utils/paths'
 
 declare module 'vue-router' {
   interface RouteMeta {
-    wall?: boolean
+    /** a wall screen: all systems with a head of its own, or one system's board under the app's */
+    wall?: 'all' | 'board'
     /** least role that may open the page (PRD §5.4); the server checks again on every request */
     role?: Role
   }
@@ -49,7 +50,6 @@ export const router = createRouter({
       component: () => import('@/views/TopologyView.vue'),
       props: true,
     },
-    // Wall screen / TV: current month, no controls, larger type, refreshes itself.
     {
       path: '/systems/:code/data-quality',
       name: 'quality',
@@ -90,12 +90,15 @@ export const router = createRouter({
       component: () => import('@/views/NetworkView.vue'),
       meta: { role: 'viewer' },
     },
+    // Wall screens / TVs: no controls, larger type, they refresh themselves. All systems on one screen (FR-DSH-015), and
+    // one system's board of the current month.
+    { path: '/wall', name: 'wall', component: () => import('@/views/WallView.vue'), meta: { wall: 'all' } },
     {
-      path: '/wall',
-      name: 'wall',
+      path: '/wall/:code',
+      name: 'wall-board',
       component: () => import('@/views/BoardView.vue'),
-      props: { wall: true, code: DEFAULT_SYSTEM },
-      meta: { wall: true },
+      props: (to) => ({ wall: true, code: String(to.params.code) }),
+      meta: { wall: 'board' },
     },
     {
       path: '/internal/health',

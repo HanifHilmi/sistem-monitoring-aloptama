@@ -15,6 +15,7 @@ import { awosNetworks, awosProblems } from './awosnet'
 import { network, networkProblems } from './network'
 import { picture, pictures } from './pictures'
 import * as topology from './topology'
+import { wallProblems } from './wall'
 import * as widb from './widb'
 import * as digi from './digi'
 
@@ -278,12 +279,14 @@ function route(url: URL, method: string, body: unknown): Response {
       generated_at: new Date(now).toISOString(),
       // Most severe first, as the API sorts them (simola.kpi.status.SEVERITY_ORDER).
       problems: bySeverity([
-        {
-          code: 'component_field_missing',
-          severity: 'minor',
-          link: '/systems/WIDN-CAT3/sites/04',
-          params: { site: 'RWY04', component: 'PWX', since: new Date(now - 3_600_000).toISOString() },
-        },
+        ...(wallProblems(now) ?? [
+          {
+            code: 'component_field_missing',
+            severity: 'minor',
+            link: '/systems/WIDN-CAT3/sites/04',
+            params: { site: 'RWY04', component: 'PWX', since: new Date(now - 3_600_000).toISOString() },
+          },
+        ]),
         ...reports.aftnProblems(now, signedIn()),
         ...alarms.alarmProblems(now, signedIn()),
         ...(signedIn() ? awosProblems(data.SYSTEM.code, now) : []),

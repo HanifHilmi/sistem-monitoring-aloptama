@@ -2608,5 +2608,40 @@
       "noAddress": "Fill in its address first.",
       "first": "Other devices can be checked once one computer is chosen to do the checking."
     }
+  },
+  "wall": {
+    "title": "Wall screen",
+    "normal": "Normal",
+    "allNormal": "All normal",
+    "problems": "{n} problem | {n} problems",
+    "notRead": "Not read yet",
+    "notReadSince": "Not read since {time} UTC",
+    "lastData": "Last data {time} UTC",
+    "noDataYet": "No data yet",
+    "since": "since {time} UTC · {ago}",
+    "more": "and {n} more problem | and {n} more problems",
+    "noData": "no data",
+    "unknown": "unknown",
+    "unreachable": "unreachable",
+    "lan": "Internet LAN",
+    "wlan": "Internet WLAN",
+    "intranet": "Intranet",
+    "aftn": "AFTN",
+    "down": "down",
+    "notSent": "{n} not sent | {n} not sent",
+    "aftnStopped": "not sending",
+    "notMeasured": "not measured",
+    "lateMetar": "Last METAR of {station} {time} UTC, {ago} ago",
+    "lost": "This screen has received no new data since {time} UTC",
+    "lostNote": "What you see below is how things were {ago} ago and may have changed. The screen keeps trying by itself.",
+    "never": "This screen hasn't received any data from SIMOLA yet",
+    "neverNote": "The screen keeps trying by itself.",
+    "strip": "{name} this month, day by day",
+    "for": {
+      "dh": "{d} d {h} h",
+      "hm": "{h} h {m} min",
+      "m": "{m} min"
+    },
+    "calibrations": "{n} calibration overdue | {n} calibrations overdue"
   }
 }

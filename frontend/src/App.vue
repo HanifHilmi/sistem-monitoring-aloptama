@@ -56,8 +56,17 @@ watch(
   },
 )
 
-const wall = computed(() => route.meta.wall === true)
-watch(wall, (w) => document.documentElement.classList.toggle('wall', w), { immediate: true })
+// The wall screens: one system's board keeps a slim top bar, the screen of all systems has a head of its own.
+const wall = computed(() => route.meta.wall === 'board')
+const wallAll = computed(() => route.meta.wall === 'all')
+watch(
+  [wall, wallAll],
+  ([board, all]) => {
+    document.documentElement.classList.toggle('wall', board)
+    document.documentElement.classList.toggle('wall-all', all)
+  },
+  { immediate: true },
+)
 
 const theme = ref<ThemeChoice>(savedTheme())
 applyTheme(theme.value)
@@ -105,7 +114,7 @@ const upcoming = computed(() =>
     <a href="#main" class="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:bg-surface focus:p-2">{{
       t('nav.skip')
     }}</a>
-    <header class="sticky top-0 z-30 border-b border-line bg-surface">
+    <header v-if="!wallAll" class="sticky top-0 z-30 border-b border-line bg-surface">
       <div
         class="mx-auto flex h-12 items-center gap-3 px-3 sm:px-5"
         :class="wall ? 'max-w-none' : 'max-w-[100rem]'"
@@ -261,17 +270,20 @@ const upcoming = computed(() =>
 
     <main
       id="main"
-      class="mx-auto w-full flex-1 px-3 sm:px-5"
-      :class="wall ? 'max-w-none py-3' : 'max-w-[100rem] py-4 sm:py-5'"
+      class="mx-auto w-full flex-1"
+      :class="wallAll ? '' : ['px-3 sm:px-5', wall ? 'max-w-none py-3' : 'max-w-[100rem] py-4 sm:py-5']"
     >
       <RouterView :key="pageKey" />
     </main>
-    <footer v-if="!wall" class="border-t border-line px-5 py-2.5 text-center text-[0.6875rem] text-ink-3">
+    <footer
+      v-if="!wall && !wallAll"
+      class="border-t border-line px-5 py-2.5 text-center text-[0.6875rem] text-ink-3"
+    >
       {{ t('app.footer') }} ·
       <RouterLink to="/definitions" class="tap hover:text-accent hover:underline">{{
         t('app.definitions')
       }}</RouterLink>
     </footer>
-    <ProblemsDrawer :open="problemsOpen" @close="problemsOpen = false" />
+    <ProblemsDrawer v-if="!wallAll" :open="problemsOpen" @close="problemsOpen = false" />
   </div>
 </template>
