@@ -81,6 +81,7 @@ test('more problems than fit: the worst ones by name, the rest as a number', asy
 })
 
 test('signed in, the METARs and the network lines stand at the foot', async ({ page, t }) => {
+  await page.clock.install({ time: '2027-01-02T10:20:00Z' })
   await scene(page, 'simola-sample-wall', 'normal')
   await scene(page, 'simola-sample-network', 'lan-down')
   await signedIn(page, t)
@@ -98,6 +99,14 @@ test('signed in, the METARs and the network lines stand at the foot', async ({ p
   await expect(page.getByTestId('wall-total')).not.toContainText(t('wall.allNormal'))
   await expect(column(page, 'AWOS CAT.III WIDN')).toHaveAttribute('data-tone', 'ok')
   await expectNoPageScroll(page)
+})
+
+test('a SPECI since the last METAR stands there in its place', async ({ page, t }) => {
+  await page.clock.install({ time: '2027-01-02T10:45:00Z' })
+  await signedIn(page, t)
+  await expect(page.getByTestId('wall-metar').first()).toContainText('SPECI WIDN')
+  // WIDB's sample ends weeks ago: the last report is named by its own kind, with its time
+  await expect(page.getByTestId('wall-metar').nth(1)).toContainText(/(METAR|SPECI) .*WIDB .*UTC/)
 })
 
 test('when the sign-in runs out, the public view comes back by itself', async ({ page, t }) => {

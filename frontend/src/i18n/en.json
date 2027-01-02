@@ -2631,7 +2631,7 @@
     "notSent": "{n} not sent | {n} not sent",
     "aftnStopped": "not sending",
     "notMeasured": "not measured",
-    "lateMetar": "Last METAR of {station} {time} UTC, {ago} ago",
+    "lateMetar": "Last {kind} of {station} {time} UTC, {ago} ago",
     "lost": "This screen has received no new data since {time} UTC",
     "lostNote": "What you see below is how things were {ago} ago and may have changed. The screen keeps trying by itself.",
     "never": "This screen hasn't received any data from SIMOLA yet",

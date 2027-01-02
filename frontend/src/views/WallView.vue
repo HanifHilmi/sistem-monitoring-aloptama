@@ -192,6 +192,7 @@ const foot = computed(() => {
               code: m.code,
               late: true,
               text: t('wall.lateMetar', {
+                kind: m.newest!.kind, // the last one may be a SPECI
                 station: m.station,
                 time: when(m.newest!.logged_at, now.value, lc.value),
                 ago,

@@ -108,7 +108,7 @@ export function lamps(net: NetworkResponse | null, problems: Problem[], fresh: b
   return [...lines, { key: 'aftn', tone, ...(tone === 'warn' ? { unsent } : {}) }]
 }
 
-/** The newest METAR of a station, and whether the next one should have come by now. */
+/** The newest METAR or SPECI of a station, and whether the next one should have come by now. */
 export function metarLine(newest: ReportEntry | null, now: number): { text: string; late: boolean } | null {
   if (!newest) return null
   return { text: newest.text, late: now - Date.parse(newest.logged_at) > REPORT_LATE_MS }

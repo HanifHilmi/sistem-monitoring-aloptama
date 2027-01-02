@@ -2631,7 +2631,7 @@
     "notSent": "{n} tidak terkirim | {n} tidak terkirim",
     "aftnStopped": "tidak terkirim",
     "notMeasured": "tidak diukur",
-    "lateMetar": "METAR {station} terakhir {time} UTC, {ago} lalu",
+    "lateMetar": "{kind} {station} terakhir {time} UTC, {ago} lalu",
     "lost": "Layar ini tidak menerima data baru sejak {time} UTC",
     "lostNote": "Yang tampil di bawah adalah keadaan {ago} lalu dan mungkin sudah berubah. Layar mencoba lagi sendiri.",
     "never": "Layar ini belum menerima data dari SIMOLA",
