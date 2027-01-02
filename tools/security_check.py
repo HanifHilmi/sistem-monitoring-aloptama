@@ -21,6 +21,7 @@ Checks (each prints PASS or FAIL; the exit code is 1 on any FAIL):
   keys      what other applications read with their key (FR-INT-002) is not served by the web server nor through
             the public hostname, and a wrong key opens nothing (FR-INT-001)
   exposure  with --containers: no SIMOLA container publishes a port on the host (NFR-SEC-001)
+  secrets   with --containers: the web container holds no password or key (NFR-SEC-002)
 
 Never commit the addresses you pass in: the repository is public (NFR-SEC-010).
 """
@@ -605,6 +606,45 @@ def check_exposure(app: str) -> None:
         )
 
 
+# A variable with one of these in its name holds a password or a key.
+SECRET_NAMES = ("PASSWORD", "AUTHKEY", "SECRET", "TOKEN", "API_KEY", "PRIVATE_KEY")
+NOT_GIVEN = ("", "none")  # what docker-compose.yml writes in their place
+
+
+def check_web_secrets(app: str) -> None:
+    """The web container faces the internet and needs no password: it must hold none. Only names are ever printed."""
+    docker = shutil.which("docker")
+    if docker is None:
+        raise SystemExit("docker is not on PATH (needed for --containers)")
+    names = subprocess.run(  # noqa: S603
+        [docker, "ps", "--filter", f"name=web-{app}", "--format", "{{.Names}}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    if not names:
+        report(False, "secrets", "web: container not found")
+        return
+    env = subprocess.run(  # noqa: S603
+        [docker, "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", names[0]],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    held = [
+        name
+        for name, _, value in (line.partition("=") for line in env)
+        if any(word in name.upper() for word in SECRET_NAMES) and value not in NOT_GIVEN
+    ]
+    # a password inside an address: postgresql://user:password@host
+    held += [line.partition("=")[0] for line in env if re.search(r"://[^/\s:@]+:[^/\s@]+@", line)]
+    report(
+        not held,
+        "secrets",
+        "web: holds no password or key" + (f" ({', '.join(sorted(set(held)))})" if held else ""),
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--web", required=True, help="base URL of the web container, e.g. http://<address>:8080")
@@ -619,7 +659,10 @@ def main() -> int:
         action="store_true",
         help="with --public: this machine's internet address is in SIMOLA_REPORTS_OPEN_TO, so the latest reports answer",
     )
-    ap.add_argument("--containers", help="Coolify application UUID; checks its containers publish no port")
+    ap.add_argument(
+        "--containers",
+        help="Coolify application UUID; checks its containers publish no port and the web one holds no password",
+    )
     args = ap.parse_args()
     web = args.web.rstrip("/")
 
@@ -634,6 +677,7 @@ def main() -> int:
         check_access(args.public.rstrip("/"), args.admin_access, args.reports_open_here)
     if args.containers:
         check_exposure(args.containers)
+        check_web_secrets(args.containers)
 
     print(f"\n{'FAILED' if failures else 'PASSED'}: {len(failures)} failure(s)")
     return 1 if failures else 0

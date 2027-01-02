@@ -277,6 +277,14 @@ services:
       - /tmp
     build: ./frontend
     restart: unless-stopped
+    # Coolify hands every container all variables of this application, and this one faces the internet: it only serves
+    # files and passes requests on, so it gets a word in place of each password and key. Not an empty value: Coolify
+    # fills that in again. A new secret of this application belongs here too (tools/security_check.py looks for it).
+    environment:
+      POSTGRES_PASSWORD: none
+      SIMOLA_APP_DB_PASSWORD: none
+      SIMOLA_DIGI_PASSWORD: none
+      SIMOLA_TS_AUTHKEY: none
     depends_on:
       api:
         condition: service_healthy
