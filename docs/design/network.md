@@ -90,6 +90,8 @@ the day's minutes per line; the delay; and the speed tests of the period as a ch
   SIMOLA's worker reads them into the database every 15 seconds.
 - **Passwords:** Coolify gives every container of an application all of its variables, passwords included (found while
   building). So the checker starts itself again with only the few settings it needs, before it opens any connection.
+  Since PRD v2.45 it isn't handed a password at all (`x-no-secrets` in `docker-compose.yml`); the restart stays as a
+  second safeguard.
 - **Off-limits addresses:** every connection it makes goes through one function that refuses the ranges in
   `SIMOLA_FORBIDDEN_NETS`. With an intranet server set but no such range, it doesn't start. `SIMOLA_NET_ALLOWED`
   names the single addresses inside such a range that the intranet check may reach (N12): no range and no name, and only

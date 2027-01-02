@@ -73,9 +73,12 @@ For each of **simola-staging** (branch `staging`) and **simola-production** (bra
      `SIMOLA_TS_AUTHKEY`, `SIMOLA_DIGI_*`): no build needs them, and Coolify hands a build everything that is on. Docker
      then keeps the values in plain text in its build records (`docker buildx history inspect`) and in the images'
      history. To look into a failed build use `docker buildx history logs <id>`, which doesn't print them.
-   - A new password or key also gets a line with the word `none` under `web` in `docker-compose.yml`: Coolify hands every
-     container all variables, and the one that faces the internet must hold no secret. Never an empty value, which
-     Coolify fills in again. `tools/security_check.py --containers <app-uuid>` fails when one is left.
+   - Coolify hands every container all variables, so `docker-compose.yml` starts every service from the block `x-no-secrets`,
+     which puts the word `none` in place of each password and key, and a service names only the ones it needs. A new
+     password or key goes into that block, into `.env.example`, and into `NEEDED` of `tools/security_check.py` for the
+     containers that use it; a unit test compares the three. Never an empty value, which Coolify fills in again.
+     `tools/security_check.py --containers <app-uuid>` fails when a container holds one it doesn't need.
+   - Run `simola` commands that read AWS Digi in the worker: no other container has its password.
    - Use different passwords per environment, generated with `openssl rand -hex 24` (hex only: `/`, `+` or `@` would break the database URL).
 5. Deploy. Startup order is `db` → `migrate` (exits 0) → `api`, `worker`, `backup` → `web`.
 

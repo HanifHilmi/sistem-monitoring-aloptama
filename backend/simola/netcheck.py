@@ -12,8 +12,9 @@ A connection is tied to a line with SO_BINDTODEVICE, which needs no special righ
 found by connecting to it: a refused connection is an answer too. When it drops them all, the server's own list of
 neighbours tells (a ping would need a right this program doesn't have).
 
-Coolify gives every container all of the application's variables, passwords included. So the program first starts
-itself again with only the settings it needs, before it opens a connection.
+Coolify gives every container all of the application's variables. docker-compose.yml puts a word in place of the
+passwords, and as a second safeguard the program first starts itself again with only the settings it needs, before it
+opens a connection.
 
 The public address a line leaves from is never written or logged: only a fingerprint, made with a secret that stays in
 the folder, so that "the same as before" and "the same as the other line" can be told (FR-NET-003).

@@ -45,7 +45,8 @@ class Settings(BaseSettings):
 
     # AWS Digi (FR-ING-018): the server's web app on the station LAN, http://<address>:<port>, and the account SIMOLA
     # signs in with. Deployment configuration entered in Coolify by the Product Owner, the password as a secret
-    # (H-6): never logged, shown or kept in the repository. Empty: AWS Digi is not fetched in this environment.
+    # (H-6): never logged, shown or kept in the repository. Empty: AWS Digi is not fetched in this environment. Only the
+    # worker is given the password.
     digi_url: str | None = None
     digi_username: str | None = None
     digi_password: SecretStr | None = None
@@ -88,6 +89,13 @@ class Settings(BaseSettings):
         if not v.startswith("postgresql+asyncpg://"):
             raise ValueError("SIMOLA_DATABASE_URL must use the postgresql+asyncpg:// scheme")
         return v
+
+    @field_validator("digi_password", "app_db_password", mode="before")
+    @classmethod
+    def _not_given(cls, v: object) -> object:
+        """docker-compose.yml puts the word ``none`` in place of a password this container doesn't need. It must never
+        be taken for one: a command run in the wrong container would try to sign in to AWS Digi with it."""
+        return None if v == "none" else v
 
     @field_validator("reports_open_to")
     @classmethod

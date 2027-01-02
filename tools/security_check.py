@@ -21,7 +21,7 @@ Checks (each prints PASS or FAIL; the exit code is 1 on any FAIL):
   keys      what other applications read with their key (FR-INT-002) is not served by the web server nor through
             the public hostname, and a wrong key opens nothing (FR-INT-001)
   exposure  with --containers: no SIMOLA container publishes a port on the host (NFR-SEC-001)
-  secrets   with --containers: the web container holds no password or key (NFR-SEC-002)
+  secrets   with --containers: each container holds only the passwords and keys it needs (NFR-SEC-002)
 
 Never commit the addresses you pass in: the repository is public (NFR-SEC-010).
 """
@@ -610,39 +610,58 @@ def check_exposure(app: str) -> None:
 SECRET_NAMES = ("PASSWORD", "AUTHKEY", "SECRET", "TOKEN", "API_KEY", "PRIVATE_KEY")
 NOT_GIVEN = ("", "none")  # what docker-compose.yml writes in their place
 
+# The passwords and keys each container needs; a container that isn't listed needs none (NFR-SEC-002).
+NEEDED: dict[str, frozenset[str]] = {
+    "db": frozenset({"POSTGRES_PASSWORD"}),
+    "migrate": frozenset({"SIMOLA_DATABASE_URL", "SIMOLA_APP_DB_PASSWORD"}),
+    "api": frozenset({"SIMOLA_DATABASE_URL"}),
+    "worker": frozenset({"SIMOLA_DATABASE_URL", "SIMOLA_DIGI_PASSWORD"}),
+    "tailscale": frozenset({"TS_AUTHKEY"}),
+    "backup": frozenset({"PGPASSWORD"}),
+    "netcheck": frozenset(),
+    "pictures": frozenset(),
+    "web": frozenset(),
+}
 
-def check_web_secrets(app: str) -> None:
-    """The web container faces the internet and needs no password: it must hold none. Only names are ever printed."""
+
+def secrets_held(env: list[str]) -> set[str]:
+    """The names, never the values, of the variables (NAME=value) that hold a password or a key."""
+    held = set()
+    for name, _, value in (line.partition("=") for line in env):
+        named = any(word in name.upper() for word in SECRET_NAMES) and value not in NOT_GIVEN
+        # a password inside an address: postgresql://user:password@host
+        if named or re.search(r"://[^/\s:@]+:[^/\s@]+@", value):
+            held.add(name)
+    return held
+
+
+def check_secrets(app: str) -> None:
+    """Coolify hands every container all variables: each may hold only the passwords and keys it needs."""
     docker = shutil.which("docker")
     if docker is None:
         raise SystemExit("docker is not on PATH (needed for --containers)")
+    # -a: the migrate container has finished, but what it was given can still be read from it
     names = subprocess.run(  # noqa: S603
-        [docker, "ps", "--filter", f"name=web-{app}", "--format", "{{.Names}}"],
+        [docker, "ps", "-a", "--filter", f"name={app}", "--format", "{{.Names}}"],
         capture_output=True,
         text=True,
         check=True,
     ).stdout.split()
-    if not names:
-        report(False, "secrets", "web: container not found")
-        return
-    env = subprocess.run(  # noqa: S603
-        [docker, "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", names[0]],
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout.splitlines()
-    held = [
-        name
-        for name, _, value in (line.partition("=") for line in env)
-        if any(word in name.upper() for word in SECRET_NAMES) and value not in NOT_GIVEN
-    ]
-    # a password inside an address: postgresql://user:password@host
-    held += [line.partition("=")[0] for line in env if re.search(r"://[^/\s:@]+:[^/\s@]+@", line)]
-    report(
-        not held,
-        "secrets",
-        "web: holds no password or key" + (f" ({', '.join(sorted(set(held)))})" if held else ""),
-    )
+    found = {name.split("-", 1)[0]: name for name in names}
+    for service in sorted(NEEDED.keys() - found.keys()):
+        report(False, "secrets", f"{service}: container not found")
+    for service, name in sorted(found.items()):
+        env = subprocess.run(  # noqa: S603
+            [docker, "inspect", "--format", "{{range .Config.Env}}{{println .}}{{end}}", name],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.splitlines()
+        needed = NEEDED.get(service, frozenset())
+        extra = secrets_held(env) - needed
+        what = f"only the passwords and keys it needs ({len(needed)})" if needed else "no password or key"
+        detail = f"also holds {', '.join(sorted(extra))}, which it doesn't need" if extra else f"holds {what}"
+        report(not extra, "secrets", f"{service}: {detail}")
 
 
 def main() -> int:
@@ -677,7 +696,7 @@ def main() -> int:
         check_access(args.public.rstrip("/"), args.admin_access, args.reports_open_here)
     if args.containers:
         check_exposure(args.containers)
-        check_web_secrets(args.containers)
+        check_secrets(args.containers)
 
     print(f"\n{'FAILED' if failures else 'PASSED'}: {len(failures)} failure(s)")
     return 1 if failures else 0

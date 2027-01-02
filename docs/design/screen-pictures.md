@@ -63,7 +63,8 @@ web pages the same day. Internal addresses are left out: this repository is publ
 3. **The worker stores** the picture with its system, CDP, the page's time and ours. The browser runs on WIB,
    so AWS Digi's left clock is right.
 4. **The two talk over a socket file** in a folder they share. The service's container has no network at all, and it
-   drops the application's passwords before it opens a page (Coolify gives every container all variables).
+   gets no password or key (PRD v2.45); as a second safeguard it drops everything but its own settings before it opens
+   a page (Coolify gives every container all variables).
 5. **The page's own time** comes from what the page was given: the AWOS's value file, the text page's update time, and
    for AWS Digi its server's clock, but never later than its values are valid, so a stopped logger shows as old.
 6. **At midnight** the AWOS's page is about a minute behind and still shows 23:59. SIMOLA tries again every minute until

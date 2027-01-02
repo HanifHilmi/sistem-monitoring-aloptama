@@ -51,4 +51,4 @@ The same release takes the passwords out of the web container. Coolify passes ev
 container, and this container is the one the internet reaches. It only serves files and passes requests on. Its
 `environment` in `docker-compose.yml` sets each of them to the word `none`: an empty value would be filled in again by
 Coolify, and a fixed word is neither stored nor changed by it. `tools/security_check.py --containers` lists by name what
-the container still holds.
+the container still holds. PRD v2.45 does the same for every other container, each with only what it needs.

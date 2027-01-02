@@ -26,7 +26,19 @@ x-hardened: &hardened
   cap_drop:
     - ALL
 
+# Coolify hands every container all variables of this application, its passwords and keys included. So every service
+# starts from this block, a word in place of each of them, and names only the ones it needs itself (NFR-SEC-002). Not an
+# empty value: Coolify fills that in again. A new password or key belongs here, in .env.example and in NEEDED of
+# tools/security_check.py; a unit test compares the three.
+x-no-secrets: &no-secrets
+  POSTGRES_PASSWORD: none
+  SIMOLA_APP_DB_PASSWORD: none
+  SIMOLA_DIGI_PASSWORD: none
+  SIMOLA_TS_AUTHKEY: none
+
+# The API and the worker use the database as the everyday account; its password stands in the address.
 x-backend-env: &backend-env
+  <<: *no-secrets
   SIMOLA_ENVIRONMENT: ${SIMOLA_ENVIRONMENT:?set production or staging}
   SIMOLA_VERSION: ${SOURCE_COMMIT:-dev}
   SIMOLA_LOG_LEVEL: ${SIMOLA_LOG_LEVEL:-INFO}
@@ -38,6 +50,7 @@ services:
     image: timescale/timescaledb:2.30.2-pg17
     restart: unless-stopped
     environment:
+      <<: *no-secrets
       POSTGRES_USER: ${POSTGRES_USER:-simola_owner}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
       POSTGRES_DB: ${POSTGRES_DB:-simola}
@@ -62,6 +75,7 @@ services:
     restart: "no"
     command: ["simola", "migrate"]
     environment:
+      <<: *no-secrets
       SIMOLA_ENVIRONMENT: ${SIMOLA_ENVIRONMENT:?}
       SIMOLA_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-simola_owner}:${POSTGRES_PASSWORD:?}@db:5432/${POSTGRES_DB:-simola}
       SIMOLA_APP_DB_USER: ${SIMOLA_APP_DB_USER:?}
@@ -177,8 +191,8 @@ services:
     # Checks the station's internet and intranet lines every minute (FR-NET, docs/design/network.md). It runs on the
     # server's own network: only there can a program choose between the LAN and the WLAN, every other container
     # always leaves through the LAN. It creates no Docker network and no route, has no open port and doesn't use the
-    # database: it writes its results to a folder that the worker reads. Coolify passes it every variable of this
-    # application, like any container; it starts itself again without them before it opens a connection.
+    # database: it writes its results to a folder that the worker reads. It gets no password or key, and starts itself
+    # again with only its own settings before it opens a connection.
     network_mode: host
     read_only: true
     tmpfs:
@@ -187,6 +201,7 @@ services:
     restart: unless-stopped
     command: ["python", "-m", "simola.netcheck"]
     environment:
+      <<: *no-secrets
       SIMOLA_LOG_LEVEL: ${SIMOLA_LOG_LEVEL:-INFO}
       # The names of the server's LAN and WLAN connections. Empty: that line isn't checked in this environment.
       SIMOLA_NET_LAN: ${SIMOLA_NET_LAN:-}
@@ -225,6 +240,7 @@ services:
       target: pictures
     restart: unless-stopped
     environment:
+      <<: *no-secrets
       SIMOLA_LOG_LEVEL: ${SIMOLA_LOG_LEVEL:-INFO}
       SIMOLA_PICTURES_SOCKET: /data/pictures/draw.sock
       HOME: /tmp
@@ -248,6 +264,7 @@ services:
     image: tailscale/tailscale:v1.104.7
     restart: unless-stopped
     environment:
+      <<: *no-secrets
       TS_AUTHKEY: ${SIMOLA_TS_AUTHKEY:-}
       TS_AUTH_ONCE: "true"
       TS_HOSTNAME: simola-${SIMOLA_ENVIRONMENT:?}
@@ -277,14 +294,9 @@ services:
       - /tmp
     build: ./frontend
     restart: unless-stopped
-    # Coolify hands every container all variables of this application, and this one faces the internet: it only serves
-    # files and passes requests on, so it gets a word in place of each password and key. Not an empty value: Coolify
-    # fills that in again. A new secret of this application belongs here too (tools/security_check.py looks for it).
+    # This one faces the internet. It only serves files and passes requests on, so it needs no password at all.
     environment:
-      POSTGRES_PASSWORD: none
-      SIMOLA_APP_DB_PASSWORD: none
-      SIMOLA_DIGI_PASSWORD: none
-      SIMOLA_TS_AUTHKEY: none
+      <<: *no-secrets
     depends_on:
       api:
         condition: service_healthy
@@ -300,6 +312,7 @@ services:
     build: ./deploy/backup
     restart: unless-stopped
     environment:
+      <<: *no-secrets
       PGHOST: db
       PGUSER: ${POSTGRES_USER:-simola_owner}
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
